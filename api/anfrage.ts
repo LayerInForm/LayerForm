@@ -3,7 +3,7 @@ import { Resend } from 'resend';
 import { inquiryGuard, deliveryError } from './_lib/inquiries.js';
 import { hubspotAktiv, legeLeadAn, materialWert } from './_lib/hubspot.js';
 import { inquiryStore } from './_lib/inquiries.js';
-import { anlegenFallsNeu, heute } from './_lib/crm.js';
+import { anlegenFallsNeu, heute, kontaktSichern } from './_lib/crm.js';
 
 /**
  * Preisrechner → eigenes CRM (layer-form.de/intern), HubSpot optional als Spiegel. Resend bestätigt nur dem Kunden.
@@ -61,15 +61,26 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     const stueck = plates.flatMap((p) => p.items).reduce((n, i) => n + (Number(i.qty) || 1), 0);
     const jetzt = new Date().toISOString();
     const betragZahl = Number(String(estimate).replace(/[^\d,.-]/g, '').replace(/\./g, '').replace(',', '.'));
-    const neu = await anlegenFallsNeu(inquiryStore(), 'kunden', 'r' + String(b.requestId).replace(/-/g, '').slice(0, 20), {
-      status: 'anfrage', name, email, adresse: `${street}, ${zip} ${city}`, kanal: 'Website', kundentyp: 'privat',
-      anliegen: `Preisrechner ${material}`.trim(), material,
+    const store = inquiryStore();
+    const auftragId = 'r' + String(b.requestId).replace(/-/g, '').slice(0, 20);
+    if (await store.exists('lf:doc:kunden/' + auftragId)) return res.status(200).json({ ok: true, destination: 'crm', duplicate: true });
+    const vorname = name.split(/\s+/)[0] || '';
+    const kontakt = await kontaktSichern(store, {
+      name, vorname, nachname: nachname === name ? '' : nachname, email, strasse: street, plz: zip, ort: city,
+      adresse: `${street}, ${zip} ${city}`, kundentyp: 'privat', quelle: 'preisrechner',
+    });
+    const neu = await anlegenFallsNeu(store, 'kunden', auftragId, {
+      status: 'anfrage', name, email, adresse: `${street}, ${zip} ${city}`, kanal: 'Preisrechner', kundentyp: 'privat',
+      anliegen: `Preisrechner ${material}`.trim(), material, kontaktId: kontakt.id, kundennr: kontakt.kundennr,
       betrag: Number.isFinite(betragZahl) && betragZahl > 0 ? Math.round(betragZahl * 100) / 100 : null,
-      notiz: [`Material: ${material} · Qualität: ${quality} · Infill: ${infill} % · Richtpreis Rechner: ${estimate}${stueck ? ` · ${stueck} Teile` : ''}`,
-        platesText, comment ? `Kommentar: ${comment}` : ''].filter(Boolean).join('\n\n').slice(0, 6000),
-      dateien: files.map((f) => ({ name: f.name, url: f.url })),
+      notiz: '',
+      anfrage: {
+        quelle: 'Preisrechner', email, strasse: street, plz: zip, ort: city, material, qualitaet: quality, infill,
+        richtpreis: estimate, stueckzahl: stueck ? String(stueck) : '', platten: plates, nachricht: comment, eingang: jetzt,
+      },
+      dateien: files.map((f) => ({ name: f.name, url: f.url, size: f.size })),
       statusSeit: jetzt, letzteAktivitaet: jetzt, neu: true, quelle: 'preisrechner',
-      verlauf: [`${heute()}: Anfrage über den Preisrechner (Richtpreis ${estimate || '–'})`],
+      verlauf: [`${heute()}: Anfrage über den Preisrechner (Richtpreis ${estimate || '–'})${kontakt.neu ? ', neuer Kunde ' + kontakt.kundennr : ', Bestandskunde ' + kontakt.kundennr}`],
     });
     duplicate = !neu;
     // 2. HubSpot nur noch als Spiegel

@@ -1,6 +1,6 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { db, fail, requireAuth } from '../_lib/intern.js';
-import { anlegenFallsNeu, BEZAHLT_AB, heute, type Status } from '../_lib/crm.js';
+import { anlegenFallsNeu, BEZAHLT_AB, findeKontakt, heute, holen, indexKontakt, naechsteKundennr, speichern, type Kontakt, type Status } from '../_lib/crm.js';
 
 /**
  * Einmalige (wiederholbare) Übernahme aus HubSpot: alle Deals werden Aufträge, alle Kontakte landen im Adressbuch.
@@ -35,7 +35,7 @@ async function alleSeiten(path: string): Promise<Obj[]> {
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   res.setHeader('Cache-Control', 'no-store');
   if (req.method !== 'POST') return fail(res, 405, 'method', 'Nur POST');
-  if (!requireAuth(req, res)) return;
+  if (!(await requireAuth(req, res))) return;
   if (!process.env.HUBSPOT_TOKEN) return fail(res, 503, 'not_configured', 'HUBSPOT_TOKEN fehlt in Vercel.');
   const r = db();
   if (!r) return fail(res, 503, 'db_not_configured', 'Datenbank nicht eingerichtet');
@@ -47,13 +47,35 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     const adresseOf = (p?: Record<string, string | null>) => [p?.address, [p?.zip, p?.city].filter(Boolean).join(' ')].filter(Boolean).join(', ');
 
     let neuKontakte = 0, neuAuftraege = 0;
-    for (const k of kontakte) {
+    const kontaktMap = new Map<string, string>();
+    const eineKontakt = async (k: Obj) => {
       const p = k.properties;
-      if (await anlegenFallsNeu(r, 'kontakte', 'hc' + k.id, {
-        name: nameOf(p), email: p.email || '', telefon: p.phone || p.mobilephone || '', firma: p.company || '', adresse: adresseOf(p),
-        angelegt: p.createdate || '', quelle: 'hubspot', hubspotId: k.id,
-      })) neuKontakte++;
-    }
+      const kid = 'hc' + k.id;
+      const daten: Kontakt = {
+        name: nameOf(p) || p.email || 'Unbekannt', vorname: p.firstname || '', nachname: p.lastname || '', email: p.email || '',
+        telefon: p.phone || p.mobilephone || '', firma: p.company || '', strasse: p.address || '', plz: p.zip || '', ort: p.city || '',
+        adresse: adresseOf(p), angelegt: p.createdate || '', letzteAnfrage: p.lastmodifieddate || p.createdate || '', quelle: 'hubspot', hubspotId: k.id,
+      };
+      let gespeichert: Kontakt | null;
+      // Gibt es den Kunden schon (z. B. aus einer Website-Anfrage)? Dann dort ergänzen statt doppelt anlegen.
+      const vorhanden = await findeKontakt(r, { email: daten.email, telefon: daten.telefon });
+      if (vorhanden && vorhanden.id !== kid) {
+        const merged: Kontakt = { ...vorhanden.kontakt };
+        for (const [key, v] of Object.entries(daten)) if (v && !merged[key]) merged[key] = v;
+        await speichern(r, 'kontakte', vorhanden.id, merged);
+        await indexKontakt(r, vorhanden.id, merged);
+        kontaktMap.set(k.id, vorhanden.id);
+        return;
+      }
+      kontaktMap.set(k.id, kid);
+      if (await anlegenFallsNeu(r, 'kontakte', kid, daten)) {
+        neuKontakte++;
+        gespeichert = { ...daten, kundennr: await naechsteKundennr(r) };
+        await speichern(r, 'kontakte', kid, gespeichert);
+      } else gespeichert = await holen<Kontakt>(r, 'kontakte', kid);
+      if (gespeichert) await indexKontakt(r, kid, gespeichert);
+    };
+    for (let i = 0; i < kontakte.length; i += 10) await Promise.all(kontakte.slice(i, i + 10).map(eineKontakt));
     for (const d of deals) {
       const p = d.properties;
       const ids = (d.associations?.contacts?.results || []).map((x) => x.id);
@@ -73,6 +95,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         weitereKontakte: kp.filter((x) => x !== haupt).map((x) => ({ name: nameOf(x), email: x.email || '' })),
         verlauf: [`${new Date(p.createdate || Date.now()).toLocaleDateString('de-DE')}: angelegt in HubSpot`, `${heute()}: aus HubSpot übernommen`],
         quelle: 'hubspot', hubspotId: d.id, neu: false,
+        kontaktId: (() => { const hid = ids.find((cid) => kById.get(cid) === haupt); return hid ? kontaktMap.get(hid) || 'hc' + hid : ''; })(),
       })) neuAuftraege++;
     }
     return res.json({ ok: true, auftraege: deals.length, kontakte: kontakte.length, neuAuftraege, neuKontakte });

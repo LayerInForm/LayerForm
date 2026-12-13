@@ -3,7 +3,7 @@ import { Resend } from 'resend';
 import { inquiryGuard, deliveryError } from './_lib/inquiries.js';
 import { hubspotAktiv, legeLeadAn, type Lead } from './_lib/hubspot.js';
 import { inquiryStore } from './_lib/inquiries.js';
-import { anlegenFallsNeu, heute } from './_lib/crm.js';
+import { anlegenFallsNeu, heute, kontaktSichern } from './_lib/crm.js';
 
 /**
  * Anfrageformular → als neue Anfrage ins eigene CRM (layer-form.de/intern).
@@ -65,23 +65,34 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   try {
       const vornameIn = clip(b.vorname, 80);
       const nachnameIn = clip(b.nachname, 80) || name.split(/\s+/).slice(1).join(' ') || name;
-      const adresse = [clip(b.street, 200), [clip(b.zip, 20), clip(b.city, 120)].filter(Boolean).join(' ')].filter(Boolean).join(', ');
-      const eckdaten = [topics.length ? `Thema: ${topics.join(', ')}` : '', b.quantity ? `Stückzahl: ${clip(b.quantity, 20)}` : '',
-        b.deadline ? `Wunschtermin: ${clip(b.deadline, 80)}` : '', b.filament ? `Filament: ${clip(b.filament, 30)}` : '',
-        b.farbe ? `Farbe: ${clip(b.farbe, 60)}` : ''].filter(Boolean).join(' · ');
+      const strasse = clip(b.street, 200), plz = clip(b.zip, 20), ort = clip(b.city, 120);
+      const adresse = [strasse, [plz, ort].filter(Boolean).join(' ')].filter(Boolean).join(', ');
       const dateien = (Array.isArray(b.dateien) ? b.dateien : []).slice(0, 20)
         .map((d) => ({ name: clip((d as { name?: unknown })?.name, 160), url: clip((d as { url?: unknown })?.url, 600) }))
         .filter((d) => d.name && /^https:\/\/[\w.-]+\.public\.blob\.vercel-storage\.com\//.test(d.url));
       const jetzt = new Date().toISOString();
-      // 1. Eigenes CRM (Pflicht). Gleiche Anfrage-ID legt nie einen zweiten Auftrag an.
-      const neu = await anlegenFallsNeu(inquiryStore(), 'kunden', 'w' + String(b.requestId).replace(/-/g, '').slice(0, 20), {
+      const store = inquiryStore();
+      const auftragId = 'w' + String(b.requestId).replace(/-/g, '').slice(0, 20);
+      if (await store.exists('lf:doc:kunden/' + auftragId)) return res.status(200).json({ ok: true, destination: 'crm', duplicate: true });
+      // 1. Kundenstamm: vorhandenen Kunden (gleiche E-Mail/Telefon) ergänzen oder neu anlegen
+      const kontakt = await kontaktSichern(store, {
+        name: [vornameIn, nachnameIn].filter(Boolean).join(' ') || name, vorname: vornameIn, nachname: nachnameIn,
+        email, telefon: phone, firma: company, strasse, plz, ort, adresse, kundentyp, quelle: 'website',
+      });
+      // 2. Auftrag mit allen Formularfeldern strukturiert. Gleiche Anfrage-ID legt nie einen zweiten Auftrag an.
+      const neu = await anlegenFallsNeu(store, 'kunden', auftragId, {
         status: 'anfrage', name: [vornameIn, nachnameIn].filter(Boolean).join(' ') || name, email, telefon: phone, firma: company, adresse,
         kanal: 'Website', kundentyp, anliegen: topics[0] && topics[0] !== 'Sonstiges' ? topics[0] : 'Anfrage über die Website',
-        betrag: null, notiz: [eckdaten, message].filter(Boolean).join('\n\n').slice(0, 6000), material: clip(b.filament, 30),
+        betrag: null, notiz: '', material: clip(b.filament, 30), kontaktId: kontakt.id, kundennr: kontakt.kundennr,
+        anfrage: {
+          quelle: 'Kontaktformular', themen: topics, kundentyp, vorname: vornameIn, nachname: nachnameIn, firma: company,
+          email, telefon: phone, strasse, plz, ort, stueckzahl: clip(b.quantity, 20), wunschtermin: clip(b.deadline, 80),
+          filament: clip(b.filament, 30), farbe: clip(b.farbe, 60), nachricht: message, eingang: jetzt,
+        },
         statusSeit: jetzt, letzteAktivitaet: jetzt, neu: true, quelle: 'website', dateien,
-        verlauf: [`${heute()}: Anfrage über das Website-Formular`],
+        verlauf: [`${heute()}: Anfrage über das Website-Formular${kontakt.neu ? ' (neuer Kunde ' + kontakt.kundennr + ')' : ' (Bestandskunde ' + kontakt.kundennr + ')'}`],
       });
-      // 2. HubSpot nur noch als Spiegel; Fehler dort blockieren die Anfrage nicht.
+      // 3. HubSpot nur noch als Spiegel; Fehler dort blockieren die Anfrage nicht.
       if (neu && hubspotAktiv() && process.env.CRM_HUBSPOT !== 'aus') try {
       const nachname = clip(b.nachname, 80) || name.split(/\s+/).slice(1).join(' ') || name;
       await legeLeadAn({
@@ -106,7 +117,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   const from = process.env.ANFRAGE_ABSENDER || 'LayerForm <rechner@layer-form.de>';
   const to = process.env.ANFRAGE_EMPFAENGER || 'auftrag@layer-form.de';
   const resend = key ? new Resend(key) : null;
-  // 3. Eingangsbestätigung an den Kunden (nur bei E-Mail; Fehler blockieren nichts)
+  // 4. Eingangsbestätigung an den Kunden (nur bei E-Mail; Fehler blockieren nichts)
   if (!result.duplicate && resend && process.env.ANFRAGE_BESTAETIGUNG !== 'aus') {
     const ctext = 'Vielen Dank für Ihre Anfrage. Hiermit bestätigen wir den Eingang Ihrer Anfrage.';
     try {

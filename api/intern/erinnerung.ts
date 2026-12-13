@@ -42,10 +42,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   const wv: Zeile[] = kunden.filter((k) => !DONE.has(k.status || '') && k.wiedervorlage && k.wiedervorlage <= heute)
     .map((k) => ({ text: k.naechster || 'Wiedervorlage', sub: wer(k) }));
   const neu: Zeile[] = kunden.filter((k) => k.neu && k.status === 'anfrage').map((k) => ({ text: k.anliegen || 'Neue Anfrage', sub: k.name || '' }));
+  const antworten: Zeile[] = kunden.filter((k) => k.neu && k.status !== 'anfrage' && !DONE.has(k.status || '')).map((k) => ({ text: 'Neue Nachricht', sub: wer(k) }));
   const bezahlt: Zeile[] = kunden.filter((k) => k.status === 'bezahlt').map((k) => ({ text: 'Druck starten', sub: wer(k) }));
   const versand: Zeile[] = kunden.filter((k) => k.status === 'versandbereit').map((k) => ({ text: 'Versenden', sub: wer(k) }));
 
-  const gruppen: [string, Zeile[]][] = [['Fällige Aufgaben', faellig], ['Wiedervorlagen', wv], ['Neue Anfragen', neu], ['Bezahlt, Druck starten', bezahlt], ['Versandbereit', versand]];
+  const gruppen: [string, Zeile[]][] = [['Fällige Aufgaben', faellig], ['Wiedervorlagen', wv], ['Neue Anfragen', neu], ['Antworten von Kunden', antworten], ['Bezahlt, Druck starten', bezahlt], ['Versandbereit', versand]];
   const voll = gruppen.filter(([, l]) => l.length);
   const anzahl = voll.reduce((s, [, l]) => s + l.length, 0);
   if (!anzahl) return res.json({ ok: true, gesendet: false });

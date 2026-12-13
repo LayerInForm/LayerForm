@@ -9,182 +9,294 @@
 <link rel="icon" href="/favicon.ico" sizes="48x48">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="LayerForm intern">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#040B1D">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
 :root{
-  --bg:#040B1D; --surface:#0A1731; --surface-2:#0F2044; --deep:#08246F;
-  --fg:#E8F1F7; --muted:#9AABC2; --subtle:#72839C; --line:rgba(232,241,247,.09);
-  --cyan:#00E5FF; --cyan-soft:#8CF1FF; --ink:#001C47; --warn:#FFB4A9;
-  --ease:cubic-bezier(.23,1,.32,1);
+  --bg:#040B1D; --surface:#0A1731; --surface-2:#0F2044; --surface-3:#142a57; --deep:#08246F;
+  --fg:#E8F1F7; --muted:#9AABC2; --subtle:#72839C; --line:rgba(232,241,247,.09); --line-2:rgba(232,241,247,.16);
+  --cyan:#00E5FF; --cyan-soft:#8CF1FF; --ink:#001C47; --warn:#FFB4A9; --ok:#7CF0B4; --amber:#FFD27A;
+  --r:18px; --ease:cubic-bezier(.23,1,.32,1);
+  --safe-b:env(safe-area-inset-bottom,0px); --safe-t:env(safe-area-inset-top,0px);
   color-scheme:dark;
 }
-:root:not([data-theme="light"]){color-scheme:dark}
-:root[data-theme="dark"]{color-scheme:dark}
 *{box-sizing:border-box;margin:0}
-:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
-html{scroll-padding-top:env(safe-area-inset-top,0px);background:var(--bg)}
-body{background:var(--bg);color:var(--fg);font-family:'Outfit',system-ui,-apple-system,'Segoe UI',Roboto,Arial,sans-serif;-webkit-font-smoothing:antialiased;line-height:1.45;min-height:100%}
+html{background:var(--bg);-webkit-text-size-adjust:100%}
+body{background:var(--bg);color:var(--fg);font-family:'Outfit',system-ui,-apple-system,'Segoe UI',Roboto,Arial,sans-serif;-webkit-font-smoothing:antialiased;line-height:1.45;min-height:100dvh}
 button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
+a{color:var(--cyan)}
+[hidden]{display:none!important}
 :focus-visible{outline:2px solid var(--cyan);outline-offset:2px;border-radius:8px}
-.wrap{max-width:1680px;margin:0 auto;padding:16px 16px 48px}
 svg.i{width:1.15em;height:1.15em;flex-shrink:0;fill:currentColor}
-
-/* Kopf */
-.top{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:6px 0 14px}
-.brand{display:flex;align-items:center;gap:10px;font-weight:600;font-size:1.1rem;min-width:0}
-.brand>span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-@media(max-width:520px){.brand .full{display:none}}
-@media(max-width:899px){.col.is-empty{display:none}}
-@media(max-width:360px){.brand{font-size:1rem}.sync{padding:0 13px}.cube{width:24px;height:24px}}
-.brand .l{color:var(--cyan)}
-.cube{width:28px;height:28px}
-.sync{flex-shrink:0;display:flex;align-items:center;gap:8px;height:44px;padding:0 16px;border-radius:999px;border:0;background:var(--cyan);color:var(--ink);font-weight:600;transition:background-color .2s,transform .16s var(--ease)}
-.sync:active{transform:scale(.97)}
-.sync[disabled]{opacity:.55;cursor:default}
-@media(hover:hover) and (pointer:fine){.sync:not([disabled]):hover{background:var(--cyan-soft)}}
-.spin{animation:spin 1s linear infinite}
-@keyframes spin{to{transform:rotate(360deg)}}
-
-.status-line{min-height:1.4em;color:var(--muted);font-size:.9rem;margin-bottom:12px}
-.status-line.err{color:var(--warn)}
-.status-line button{background:none;border:0;color:var(--cyan);font-weight:600;padding:0;text-decoration:underline;text-underline-offset:3px}
-
-/* Kennzahlen */
-.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:14px}
-.stat{background:var(--surface);border-radius:16px;padding:12px 14px;box-shadow:inset 0 0 0 1px var(--line)}
-.stat p{font-size:.78rem;color:var(--subtle)}
-.stat b{display:block;font-size:1.35rem;font-weight:600;font-variant-numeric:tabular-nums;margin-top:2px}
-
-/* Werkzeugleiste */
-.tools{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
-.btn-ghost{display:flex;align-items:center;gap:8px;height:42px;padding:0 14px;border-radius:999px;border:1px solid rgba(232,241,247,.16);background:transparent;font-weight:600;font-size:.92rem;transition:border-color .2s,transform .16s var(--ease)}
-.btn-ghost:active{transform:scale(.97)}
-@media(hover:hover) and (pointer:fine){.btn-ghost:hover{border-color:rgba(232,241,247,.4)}}
-.search{flex:1 1 200px;min-width:0;height:42px;border-radius:999px;border:1px solid rgba(232,241,247,.12);background:var(--surface);padding:0 16px;color:var(--fg);outline:none}
-.search:focus{border-color:var(--cyan)}
-.toggle{display:flex;align-items:center;gap:8px;font-size:.9rem;color:var(--muted);height:42px}
-.toggle input{width:18px;height:18px;accent-color:#00E5FF}
-
-/* Spalten */
-.board{display:flex;flex-direction:column;gap:12px}
-@media(min-width:900px){.board{flex-direction:row;overflow-x:auto;align-items:flex-start;padding-bottom:8px;scroll-snap-type:x proximity}}
-.col{background:rgba(10,23,49,.55);border-radius:20px;padding:10px;box-shadow:inset 0 0 0 1px var(--line)}
-@media(min-width:900px){.col{flex:1 0 176px;max-width:300px;scroll-snap-align:start}}
-.col-head{display:flex;align-items:center;justify-content:space-between;padding:4px 6px 8px;font-weight:600;font-size:.95rem;background:none;border:0;width:100%;text-align:left}
-.col-head .n{min-width:24px;height:24px;border-radius:8px;display:grid;place-items:center;font-size:.8rem;background:rgba(232,241,247,.08);color:var(--muted)}
-.col-head .dot{width:8px;height:8px;border-radius:50%;margin-right:8px;display:inline-block}
-.cards{display:flex;flex-direction:column;gap:8px}
-.col.collapsed .cards{display:none}
-@media(min-width:900px){.col.collapsed .cards{display:flex}}
-.empty{font-size:.85rem;color:var(--subtle);padding:6px}
-
-.card{background:var(--surface);border-radius:14px;box-shadow:inset 0 0 0 1px var(--line);transition:box-shadow .2s,opacity .2s;overflow:hidden}
-.card.dragging{opacity:.4}
-.card-main{display:block;text-align:left;width:100%;background:none;border:0;padding:12px 12px 10px;transition:transform .16s var(--ease)}
-.card-main:active{transform:scale(.985)}
-@media(hover:hover) and (pointer:fine){.card{cursor:grab}}
-.next{display:flex;align-items:center;justify-content:flex-end;gap:6px;width:100%;min-height:40px;border:0;border-top:1px solid var(--line);background:none;color:var(--cyan);font-size:.84rem;font-weight:600;padding:8px 12px}
-.next:active{background:rgba(0,229,255,.08)}
-.col.drop-target{box-shadow:inset 0 0 0 2px var(--cyan)}
-@media(hover:hover) and (pointer:fine){.card:hover{box-shadow:inset 0 0 0 1px rgba(0,229,255,.35)}}
-.card .row1{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
-.card .nm{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.card .amt{font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
-.card .what{color:var(--muted);font-size:.88rem;margin-top:3px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.card .meta{display:flex;gap:6px;align-items:center;margin-top:8px;font-size:.78rem;color:var(--subtle);flex-wrap:wrap}
-.tag{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:999px;background:rgba(232,241,247,.07);color:var(--muted)}
-.tag.new{background:rgba(0,229,255,.14);color:var(--cyan)}
-
-/* Dialog */
-dialog{border:0;padding:0;background:var(--surface-2);color:var(--fg);width:min(560px,calc(100% - 16px));max-height:calc(100dvh - 24px);border-radius:24px;box-shadow:0 40px 80px -30px rgba(0,0,0,.75)}
-dialog::backdrop{background:rgba(4,11,29,.72);backdrop-filter:blur(4px)}
-.dlg{padding:20px;display:flex;flex-direction:column;gap:12px;overflow:auto;max-height:calc(100dvh - 24px)}
-.dlg h2{font-size:1.25rem;font-weight:600;display:flex;justify-content:space-between;align-items:center}
-.x{width:40px;height:40px;border-radius:50%;border:0;background:transparent;color:var(--muted);display:grid;place-items:center}
-.x:active{background:rgba(232,241,247,.1)}
-.fld{display:flex;flex-direction:column;gap:5px;font-size:.85rem;font-weight:600;color:var(--muted);min-width:0}
-.fld input,.fld select,.fld textarea{width:100%;background:rgba(4,11,29,.7);border:1px solid rgba(232,241,247,.12);border-radius:12px;padding:11px 12px;font-size:16px;font-weight:400;color:var(--fg);outline:none}
-.fld textarea{resize:vertical;min-height:84px}
-.fld input:focus,.fld select:focus,.fld textarea:focus{border-color:var(--cyan)}
-.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.actions{display:flex;gap:8px;justify-content:space-between;align-items:center;margin-top:4px;flex-wrap:wrap}
-.btn{height:46px;padding:0 20px;border-radius:999px;border:0;background:var(--cyan);color:var(--ink);font-weight:600;transition:transform .16s var(--ease)}
-.btn:active{transform:scale(.97)}
-.btn[disabled]{opacity:.5}
-.danger{background:none;border:0;color:var(--warn);font-weight:600;padding:8px 0}
-.hint{font-size:.8rem;color:var(--subtle);font-weight:400}
-.log{font-size:.82rem;color:var(--subtle);border-top:1px solid var(--line);padding-top:10px;white-space:pre-wrap}
-.link{color:var(--cyan);font-weight:600;font-size:.88rem;text-decoration:none}
-.drop{border:1px dashed rgba(232,241,247,.25);border-radius:14px;padding:14px;text-align:center;color:var(--muted);font-size:.9rem}
-.drop.over{border-color:var(--cyan);background:rgba(0,229,255,.06)}
-.todo{background:linear-gradient(140deg,var(--deep),var(--surface) 70%);border-radius:20px;padding:14px;margin-bottom:14px;box-shadow:inset 0 1px 0 rgba(255,255,255,.08)}
-.todo h2{font-size:1rem;font-weight:600;display:flex;justify-content:space-between;align-items:center;margin:2px 4px 8px}
-.todo h2 span{font-size:.8rem;color:var(--muted);font-weight:500}
-.todo ul{list-style:none;padding:0;display:flex;flex-direction:column;gap:6px}
-.task{display:flex;align-items:center;gap:10px;width:100%;text-align:left;border:0;border-radius:12px;background:rgba(4,11,29,.45);padding:10px 12px;min-height:48px}
-.task:active{transform:scale(.99)}
-.task .lbl{flex:1;min-width:0}
-.task .lbl b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-weight:600;font-size:.95rem}
-@media(max-width:480px){.task .badge{display:none}}
-.task .lbl small{display:block;color:var(--muted);font-size:.82rem}
-.task .badge{flex-shrink:0;font-size:.75rem;font-weight:600;padding:3px 9px;border-radius:999px;background:rgba(0,229,255,.14);color:var(--cyan)}
-.task .badge.late{background:rgba(255,180,169,.14);color:var(--warn)}
-.todo .more{background:none;border:0;color:var(--cyan);font-weight:600;font-size:.88rem;padding:8px 4px 2px}
-.inbox{background:var(--surface)}
-.lead{display:flex;flex-direction:column;gap:8px;background:rgba(4,11,29,.45);border-radius:12px;padding:10px 12px}
-.lead .lbl b{display:block;font-weight:600;font-size:.95rem}
-.lead .lbl small{color:var(--muted);font-size:.82rem}
-.lead .lbl p{color:var(--subtle);font-size:.85rem;margin-top:4px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.lead-act{display:flex;gap:6px;flex-wrap:wrap}
-.mini{height:36px;padding:0 14px;border-radius:999px;border:1px solid rgba(232,241,247,.16);background:none;font-weight:600;font-size:.85rem;display:inline-flex;align-items:center;text-decoration:none;color:var(--fg)}
-.mini.primary{background:var(--cyan);border-color:var(--cyan);color:var(--ink)}
-.tag.late{background:rgba(255,180,169,.14);color:var(--warn)}
-.qa{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
-.qa a,.qa button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;height:60px;border-radius:14px;border:1px solid rgba(232,241,247,.12);background:rgba(4,11,29,.5);color:var(--fg);font-size:.78rem;font-weight:600;text-decoration:none}
-.qa a[aria-disabled="true"]{opacity:.35;pointer-events:none}
-.qa .i{width:1.35em;height:1.35em;color:var(--cyan)}
-.qa .wide{grid-column:1/-1;flex-direction:row;height:46px;background:var(--cyan);color:var(--ink);border-color:var(--cyan);font-size:.92rem}
-.qa .wide .i{color:var(--ink)}
-.files{display:flex;flex-direction:column;gap:4px;font-size:.88rem}
-.files b{font-size:.85rem;color:var(--muted)}
-.files a{color:var(--cyan);text-decoration:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.tpl-chips{display:flex;gap:6px;flex-wrap:wrap}
-.tpl-chips button{height:38px;padding:0 13px;border-radius:999px;border:1px solid rgba(232,241,247,.16);background:none;font-weight:600;font-size:.85rem;color:var(--fg)}
-.tpl-chips button[aria-checked="true"]{background:var(--cyan);border-color:var(--cyan);color:var(--ink)}
-.tpl-act{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px}
-.tpl-act .btn,.tpl-act .btn-ghost{display:flex;align-items:center;justify-content:center;text-decoration:none;padding:0 10px}
-.tpl-act a[aria-disabled="true"]{opacity:.35;pointer-events:none}
-.notice{background:var(--surface);border-radius:16px;padding:16px;box-shadow:inset 0 0 0 1px var(--line);color:var(--muted)}
+.num{font-variant-numeric:tabular-nums}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 
+/* ---------- Grundgerüst ---------- */
+.wrap{max-width:1440px;margin:0 auto;padding:calc(12px + var(--safe-t)) 20px 48px}
+.top{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:16px;padding:10px 0 12px;background:linear-gradient(var(--bg) 75%,rgba(4,11,29,0))}
+.brand{display:flex;align-items:center;gap:10px;font-weight:600;font-size:1.08rem;white-space:nowrap}
+.brand .l{color:var(--cyan)}
+.cube{width:28px;height:28px}
+.tabs{display:flex;gap:2px;background:var(--surface);border-radius:999px;padding:4px;box-shadow:inset 0 0 0 1px var(--line);margin:0 auto}
+.tabs button{border:0;background:none;height:38px;padding:0 15px;border-radius:999px;font-weight:600;font-size:.92rem;color:var(--muted);display:flex;align-items:center;gap:7px;transition:background-color .2s,color .2s;white-space:nowrap}
+.tabs button[aria-current="page"]{background:var(--cyan);color:var(--ink)}
+.badge{min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:rgba(0,229,255,.18);color:var(--cyan);font-size:.72rem;font-weight:700;display:inline-grid;place-items:center}
+.tabs button[aria-current="page"] .badge{background:var(--ink);color:var(--cyan)}
+.top-right{display:flex;align-items:center;gap:6px;margin-left:auto}
+.sync-dot{width:8px;height:8px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 3px rgba(124,240,180,.15)}
+.sync-dot.off{background:var(--warn);box-shadow:0 0 0 3px rgba(255,180,169,.15)}
+.icon-btn{width:42px;height:42px;border-radius:50%;border:0;background:none;color:var(--muted);display:grid;place-items:center}
+.icon-btn:active,.icon-round:active{background:rgba(232,241,247,.1)}
+.icon-round{width:42px;height:42px;border-radius:50%;border:0;background:none;color:var(--muted);display:grid;place-items:center;flex-shrink:0}
+@media(hover:hover){.icon-btn:hover{color:var(--fg);background:rgba(232,241,247,.06)}}
+.menu{position:absolute;right:0;top:52px;background:var(--surface-2);border-radius:16px;padding:6px;min-width:230px;box-shadow:0 24px 60px -20px rgba(0,0,0,.8),inset 0 0 0 1px var(--line);z-index:30}
+.menu button{display:block;width:100%;text-align:left;border:0;background:none;padding:11px 12px;border-radius:10px;font-weight:500}
+.menu button:hover{background:rgba(232,241,247,.06)}
+.menu .danger{color:var(--warn)}
+.view-head{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:6px 0 16px}
+.view-head h1{font-size:1.55rem;font-weight:600;letter-spacing:-.01em}
+.view-head p{color:var(--muted);font-size:.92rem}
+
+/* Handy-Navigation */
+.bottomnav{display:none}
+@media(max-width:820px){
+  .wrap{padding:calc(6px + var(--safe-t)) 14px calc(96px + var(--safe-b))}
+  .tabs{display:none}
+  .bottomnav{display:grid;grid-template-columns:repeat(6,1fr);position:fixed;left:0;right:0;bottom:0;z-index:40;background:rgba(8,18,40,.94);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border-top:1px solid var(--line);padding:6px 4px calc(6px + var(--safe-b))}
+  .bottomnav button{border:0;background:none;color:var(--subtle);display:flex;flex-direction:column;align-items:center;gap:2px;font-size:.68rem;font-weight:600;padding:6px 0;position:relative;border-radius:12px}
+  .bottomnav button svg{width:22px;height:22px}
+  .bottomnav button[aria-current="page"]{color:var(--cyan)}
+  .bottomnav .badge{position:absolute;top:0;left:calc(50% + 6px);min-width:17px;height:17px;font-size:.62rem;padding:0 4px;background:var(--cyan);color:var(--ink)}
+  .view-head h1{font-size:1.3rem}
+}
+
+/* ---------- Bausteine ---------- */
+.panel{background:var(--surface);border-radius:var(--r);padding:16px;box-shadow:inset 0 0 0 1px var(--line);min-width:0}
+.panel>h2{font-size:1rem;font-weight:600;display:flex;justify-content:space-between;align-items:center;gap:8px;margin:0 0 12px}
+.panel>h2 small{font-size:.8rem;color:var(--muted);font-weight:500}
+.panel>h2 .link-btn{font-size:.85rem}
+.grid{display:grid;gap:14px}
+.g-kpi{grid-template-columns:repeat(4,minmax(0,1fr))}
+.g-2{grid-template-columns:minmax(0,1.35fr) minmax(0,1fr)}
+@media(max-width:1100px){.g-kpi{grid-template-columns:repeat(2,minmax(0,1fr))}.g-2{grid-template-columns:minmax(0,1fr)}}
+.kpi{background:var(--surface);border-radius:var(--r);padding:14px 16px;box-shadow:inset 0 0 0 1px var(--line);min-width:0;text-align:left;border:0;width:100%}
+button.kpi:hover{box-shadow:inset 0 0 0 1px rgba(0,229,255,.35)}
+.kpi p{font-size:.8rem;color:var(--muted);font-weight:500}
+.kpi b{display:block;font-size:1.6rem;font-weight:600;letter-spacing:-.02em;margin-top:2px;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kpi small{display:block;color:var(--subtle);font-size:.78rem;margin-top:2px}
+.kpi small .up{color:var(--ok)} .kpi small .down{color:var(--warn)}
+.kpi.hero{background:linear-gradient(140deg,var(--deep),var(--surface) 75%)}
+@media(max-width:520px){.kpi b{font-size:1.3rem}.kpi{padding:12px 13px}}
+
+.btn{height:44px;padding:0 18px;border-radius:999px;border:0;background:var(--cyan);color:var(--ink);font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap;transition:transform .16s var(--ease),background-color .2s;text-decoration:none}
+.btn:active{transform:scale(.97)}
+.btn[disabled]{opacity:.5;cursor:default}
+@media(hover:hover){.btn:not([disabled]):hover{background:var(--cyan-soft)}}
+.btn.ghost{background:transparent;color:var(--fg);box-shadow:inset 0 0 0 1px var(--line-2)}
+@media(hover:hover){.btn.ghost:not([disabled]):hover{background:rgba(232,241,247,.06)}}
+.btn.sm{height:36px;padding:0 13px;font-size:.86rem}
+.btn.danger{background:transparent;color:var(--warn);box-shadow:inset 0 0 0 1px rgba(255,180,169,.35)}
+.link-btn{background:none;border:0;color:var(--cyan);font-weight:600;padding:0;font-size:.9rem}
+.chip{display:inline-flex;align-items:center;gap:5px;padding:2px 9px;border-radius:999px;background:rgba(232,241,247,.07);color:var(--muted);font-size:.76rem;font-weight:500;white-space:nowrap}
+.chip.cy{background:rgba(0,229,255,.14);color:var(--cyan)}
+.chip.warn{background:rgba(255,180,169,.14);color:var(--warn)}
+.chip.ok{background:rgba(124,240,180,.13);color:var(--ok)}
+.dot{width:8px;height:8px;border-radius:50%;display:inline-block;flex-shrink:0}
+.new-dot{width:8px;height:8px;border-radius:50%;background:var(--cyan);box-shadow:0 0 0 3px rgba(0,229,255,.18);flex-shrink:0}
+.note{font-size:.82rem;color:var(--subtle)}
+.empty{color:var(--subtle);font-size:.9rem;padding:8px 2px}
+.toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+.search{flex:1 1 220px;min-width:0;height:44px;border-radius:999px;border:1px solid var(--line-2);background:var(--surface);padding:0 18px;color:var(--fg);outline:none;font-size:16px}
+.search:focus{border-color:var(--cyan)}
+.filters{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
+.filters::-webkit-scrollbar{display:none}
+.filters button{height:36px;padding:0 13px;border-radius:999px;border:1px solid var(--line-2);background:none;font-weight:600;font-size:.84rem;color:var(--muted);white-space:nowrap;display:flex;align-items:center;gap:6px}
+.filters button[aria-pressed="true"]{background:var(--fg);border-color:var(--fg);color:var(--bg)}
+.toggle{display:flex;align-items:center;gap:8px;font-size:.88rem;color:var(--muted);height:40px;white-space:nowrap}
+.toggle input{width:18px;height:18px;accent-color:#00E5FF}
+
+/* Listen */
+.rows{list-style:none;padding:0;display:flex;flex-direction:column}
+.row{display:flex;align-items:center;gap:12px;padding:11px 6px;border-top:1px solid var(--line);min-height:56px;width:100%;text-align:left;background:none;border-left:0;border-right:0;border-bottom:0;color:var(--fg);border-radius:0}
+.rows>li:first-child>.row,.rows>.row:first-child{border-top:0}
+button.row:hover{background:rgba(232,241,247,.03)}
+.row .main{flex:1;min-width:0}
+.row .main b{display:flex;align-items:center;gap:8px;font-weight:600;min-width:0}
+.row .main b span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row .main small{display:block;color:var(--muted);font-size:.84rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row .side{text-align:right;flex-shrink:0;display:flex;flex-direction:column;align-items:flex-end;gap:3px}
+.row .side b{font-weight:600;font-variant-numeric:tabular-nums}
+.row .side small{color:var(--subtle);font-size:.78rem}
+
+/* Anfragen */
+.inq{border-top:1px solid var(--line)}
+.inq:first-child{border-top:0}
+.inq-head{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;gap:12px;align-items:center;width:100%;background:none;border:0;text-align:left;padding:13px 6px;color:var(--fg)}
+.inq-head:hover{background:rgba(232,241,247,.03)}
+.inq-head .who b{display:block;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.inq-head .who small{display:block;color:var(--muted);font-size:.85rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.inq-head .meta{display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
+.inq-head .when{color:var(--subtle);font-size:.8rem;white-space:nowrap;text-align:right;min-width:72px}
+.chev{transition:transform .2s var(--ease);color:var(--subtle)}
+.inq.open .chev{transform:rotate(180deg)}
+.inq-body{padding:2px 6px 16px 26px;display:grid;gap:12px}
+@media(max-width:640px){.inq-head{grid-template-columns:auto minmax(0,1fr) auto}.inq-head .meta{display:none}.inq-body{padding-left:6px}}
+.fields{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px}
+.field{background:rgba(4,11,29,.5);border-radius:12px;padding:9px 11px;min-width:0}
+.field span{display:block;font-size:.72rem;color:var(--subtle);font-weight:500;text-transform:uppercase;letter-spacing:.04em}
+.field b{display:block;font-weight:500;font-size:.93rem;overflow-wrap:anywhere}
+.msgbox{background:rgba(4,11,29,.5);border-radius:12px;padding:11px 13px;white-space:pre-wrap;overflow-wrap:anywhere;font-size:.93rem;color:var(--fg);max-height:340px;overflow:auto}
+.actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.pager{display:flex;gap:6px;align-items:center;justify-content:center;flex-wrap:wrap;margin-top:14px}
+.pager button{min-width:40px;height:40px;border-radius:12px;border:1px solid var(--line-2);background:none;font-weight:600;color:var(--muted)}
+.pager button[aria-current="page"]{background:var(--cyan);border-color:var(--cyan);color:var(--ink)}
+.pager button[disabled]{opacity:.35;cursor:default}
+.pager .info{color:var(--subtle);font-size:.82rem;width:100%;text-align:center;margin-top:2px}
+
+/* Kanban */
+.board{display:flex;gap:12px;overflow-x:auto;align-items:flex-start;padding-bottom:10px;scroll-snap-type:x proximity}
+.col{flex:1 0 240px;max-width:320px;background:rgba(10,23,49,.55);border-radius:20px;padding:10px;box-shadow:inset 0 0 0 1px var(--line);scroll-snap-align:start}
+.col-head{display:flex;align-items:center;justify-content:space-between;padding:4px 6px 10px;font-weight:600;font-size:.95rem}
+.col-head small{color:var(--subtle);font-weight:500;font-size:.78rem}
+.col.drop{box-shadow:inset 0 0 0 2px var(--cyan)}
+.cards{display:flex;flex-direction:column;gap:8px;min-height:30px}
+.card{background:var(--surface);border-radius:14px;box-shadow:inset 0 0 0 1px var(--line);overflow:hidden}
+.card.dragging{opacity:.4}
+@media(hover:hover) and (pointer:fine){.card{cursor:grab}.card:hover{box-shadow:inset 0 0 0 1px rgba(0,229,255,.35)}}
+.card-main{display:block;width:100%;text-align:left;background:none;border:0;padding:12px;color:var(--fg)}
+.card .r1{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.card .nm{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.card .amt{font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.card .what{color:var(--muted);font-size:.86rem;margin-top:3px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.card .meta{display:flex;gap:6px;align-items:center;margin-top:8px;font-size:.76rem;color:var(--subtle);flex-wrap:wrap}
+.card .next{display:flex;align-items:center;justify-content:flex-end;gap:6px;width:100%;min-height:38px;border:0;border-top:1px solid var(--line);background:none;color:var(--cyan);font-size:.82rem;font-weight:600;padding:8px 12px}
+.stage-pick{display:none}
+.stage-list{display:none}
+@media(max-width:820px){.board{display:none}.stage-pick{display:flex}.stage-list{display:block}}
+
+/* Dashboard */
+.todo{background:linear-gradient(150deg,var(--deep),var(--surface) 70%)}
+.task{display:flex;align-items:center;gap:10px;width:100%;text-align:left;border:0;border-radius:12px;background:rgba(4,11,29,.45);padding:10px 12px;min-height:52px;color:var(--fg);margin-top:6px}
+.task:first-of-type{margin-top:0}
+.task .lbl{flex:1;min-width:0}
+.task .lbl b{display:block;font-weight:600;font-size:.95rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.task .lbl small{display:block;color:var(--muted);font-size:.82rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pipe{display:flex;flex-direction:column;gap:9px}
+.pipe button{display:grid;grid-template-columns:118px minmax(0,1fr) 86px;gap:10px;align-items:center;background:none;border:0;padding:2px 0;color:var(--fg);text-align:left}
+.pipe .lab{font-size:.86rem;color:var(--muted);display:flex;align-items:center;gap:7px;white-space:nowrap}
+.pipe .track{height:10px;border-radius:999px;background:rgba(232,241,247,.06);overflow:hidden}
+.pipe .fill{display:block;height:100%;border-radius:999px;background:var(--cyan);min-width:3px}
+.pipe .val{text-align:right;font-size:.84rem;font-variant-numeric:tabular-nums}
+.pipe .val small{color:var(--subtle)}
+.chart{position:relative;display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:6px;align-items:end;height:190px;padding:18px 2px 0;border-bottom:1px solid var(--line)}
+.chart .avg{position:absolute;left:0;right:0;border-top:1px dashed rgba(232,241,247,.22);pointer-events:none}
+.chart .avg span{position:absolute;right:0;top:-18px;font-size:.7rem;color:var(--subtle);background:var(--surface);padding:0 4px}
+.bar{position:relative;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;border:0;background:none;padding:0;cursor:default}
+.bar i{display:block;width:100%;max-width:34px;border-radius:4px 4px 0 0;background:var(--cyan);min-height:2px;opacity:.85;transition:opacity .15s}
+.bar.cur i{opacity:1;background:var(--cyan-soft)}
+.bar:hover i,.bar:focus-visible i{opacity:1}
+.bar .tip{position:absolute;bottom:calc(100% + 6px);left:50%;transform:translateX(-50%);background:var(--fg);color:var(--bg);font-size:.76rem;font-weight:600;padding:4px 8px;border-radius:8px;white-space:nowrap;pointer-events:none;opacity:0;transition:opacity .12s;z-index:2}
+.bar:hover .tip,.bar:focus-visible .tip{opacity:1}
+.chart-x{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:6px;padding:6px 2px 0}
+.chart-x span{text-align:center;font-size:.72rem;color:var(--subtle)}
+.mini-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:14px}
+.mini-stats div{background:rgba(4,11,29,.45);border-radius:12px;padding:9px 11px}
+.mini-stats span{display:block;font-size:.74rem;color:var(--subtle)}
+.mini-stats b{font-size:1.05rem;font-weight:600;font-variant-numeric:tabular-nums}
+
+/* Dialoge */
+dialog{margin:auto;border:0;padding:0;background:var(--surface-2);color:var(--fg);width:min(560px,calc(100% - 16px));max-height:calc(100dvh - 24px);border-radius:24px;box-shadow:0 40px 80px -30px rgba(0,0,0,.75)}
+dialog::backdrop{background:rgba(4,11,29,.72);backdrop-filter:blur(4px)}
+dialog.wide{width:min(1040px,calc(100% - 24px));height:min(860px,calc(100dvh - 24px))}
+.dlg{display:flex;flex-direction:column;height:100%;max-height:inherit}
+.dlg-head{display:flex;align-items:flex-start;gap:10px;padding:16px 18px 10px;border-bottom:1px solid var(--line)}
+.dlg-head .ttl{flex:1;min-width:0}
+.dlg-head h2{font-size:1.25rem;font-weight:600;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.dlg-head p{color:var(--muted);font-size:.88rem;margin-top:2px}
+.dlg-body{padding:16px 18px;overflow:auto;flex:1;display:flex;flex-direction:column;gap:14px}
+.dlg-foot{padding:12px 18px calc(12px + var(--safe-b));border-top:1px solid var(--line);display:flex;gap:8px;justify-content:space-between;align-items:center;flex-wrap:wrap}
+@media(max-width:820px){
+  dialog,dialog.wide{width:100%;max-width:100%;height:100dvh;max-height:100dvh;border-radius:0;margin:0}
+  .dlg-head{padding-top:calc(12px + var(--safe-t))}
+}
+.subtabs{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;padding:8px 18px 0;border-bottom:1px solid var(--line)}
+.subtabs::-webkit-scrollbar{display:none}
+.subtabs button{border:0;background:none;padding:10px 12px 11px;font-weight:600;font-size:.9rem;color:var(--muted);border-bottom:2px solid transparent;white-space:nowrap;display:flex;gap:6px;align-items:center}
+.subtabs button[aria-selected="true"]{color:var(--fg);border-bottom-color:var(--cyan)}
+.status-sel{height:34px;border-radius:999px;border:1px solid var(--line-2);background:var(--surface-3);color:var(--fg);padding:0 12px;font-weight:600;font-size:.86rem}
+.nextbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;background:rgba(0,229,255,.06);border-radius:16px;padding:10px 12px;box-shadow:inset 0 0 0 1px rgba(0,229,255,.18)}
+.nextbar p{flex:1 1 200px;font-size:.9rem;color:var(--muted)}
+.nextbar p b{color:var(--fg)}
+.fld{display:flex;flex-direction:column;gap:5px;font-size:.84rem;font-weight:600;color:var(--muted);min-width:0}
+.fld input,.fld select,.fld textarea{width:100%;background:rgba(4,11,29,.7);border:1px solid rgba(232,241,247,.12);border-radius:12px;padding:11px 12px;font-size:16px;font-weight:400;color:var(--fg);outline:none}
+.fld textarea{resize:vertical;min-height:90px}
+.fld input:focus,.fld select:focus,.fld textarea:focus{border-color:var(--cyan)}
+.form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.form .full{grid-column:1/-1}
+@media(max-width:560px){.form{grid-template-columns:minmax(0,1fr)}}
+.thread{display:flex;flex-direction:column;gap:10px}
+.msg{max-width:min(620px,92%);border-radius:16px;padding:10px 13px;background:var(--surface-3);align-self:flex-start;box-shadow:inset 0 0 0 1px var(--line)}
+.msg.aus{align-self:flex-end;background:rgba(0,229,255,.1);box-shadow:inset 0 0 0 1px rgba(0,229,255,.22)}
+.msg .mh{display:flex;justify-content:space-between;gap:10px;font-size:.76rem;color:var(--subtle);margin-bottom:4px}
+.msg .mt{font-weight:600;font-size:.88rem;margin-bottom:4px;overflow-wrap:anywhere}
+.msg .mb{white-space:pre-wrap;overflow-wrap:anywhere;font-size:.92rem}
+.msg .mb.clamp{max-height:9.5em;overflow:hidden;-webkit-mask-image:linear-gradient(#000 70%,transparent)}
+.composer{background:rgba(4,11,29,.5);border-radius:16px;padding:12px;display:flex;flex-direction:column;gap:10px;box-shadow:inset 0 0 0 1px var(--line)}
+.tpl-chips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none}
+.tpl-chips::-webkit-scrollbar{display:none}
+.tpl-chips button{height:32px;padding:0 11px;border-radius:999px;border:1px solid var(--line-2);background:none;font-weight:600;font-size:.8rem;color:var(--muted);white-space:nowrap}
+.tpl-chips button[aria-pressed="true"]{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+.files{display:flex;flex-direction:column;gap:6px}
+.files a{display:flex;gap:8px;align-items:center;color:var(--cyan);text-decoration:none;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.92rem}
+.log{font-size:.82rem;color:var(--subtle);white-space:pre-wrap;line-height:1.6}
+.steps{counter-reset:s;display:flex;flex-direction:column;gap:12px}
+.step{position:relative;padding:14px 14px 14px 50px;background:rgba(4,11,29,.45);border-radius:16px}
+.step::before{counter-increment:s;content:counter(s);position:absolute;left:14px;top:14px;width:26px;height:26px;border-radius:50%;background:var(--surface-3);display:grid;place-items:center;font-weight:700;font-size:.85rem;color:var(--cyan)}
+.step h3{font-size:.98rem;font-weight:600;margin-bottom:6px}
+.copybox{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.84rem;white-space:pre-wrap;background:rgba(4,11,29,.6);border-radius:10px;padding:10px 12px;margin:6px 0 8px;overflow-wrap:anywhere}
+.pos{width:100%;border-collapse:collapse;font-size:.88rem;font-variant-numeric:tabular-nums}
+.pos th{text-align:right;font-weight:500;color:var(--subtle);font-size:.74rem;padding:4px 6px}
+.pos th:first-child,.pos td:first-child{text-align:left}
+.pos td{padding:7px 6px;border-top:1px solid var(--line);text-align:right;vertical-align:top}
+.pos td small{display:block;color:var(--subtle);font-size:.72rem}
+.pos tfoot td{font-weight:600}
+.kalk-item{display:flex;gap:10px;align-items:center;background:rgba(4,11,29,.45);border-radius:14px;padding:10px 12px;flex-wrap:wrap}
+.kalk-item .main{flex:1 1 200px;min-width:0}
+.kalk-item .main b{display:block;font-weight:600}
+.kalk-item .main small{color:var(--subtle);font-size:.82rem}
+.toast{position:fixed;left:50%;bottom:calc(24px + var(--safe-b));transform:translateX(-50%) translateY(20px);background:var(--fg);color:var(--bg);padding:11px 16px;border-radius:14px;font-weight:600;font-size:.9rem;box-shadow:0 20px 50px -20px rgba(0,0,0,.8);opacity:0;pointer-events:none;transition:opacity .2s,transform .2s var(--ease);z-index:100;max-width:calc(100% - 32px)}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+.toast.err{background:var(--warn);color:#2a0600}
+@media(max-width:820px){.toast{bottom:calc(84px + var(--safe-b))}}
+
 /* Sperrbildschirm */
-.lock{position:fixed;inset:0;z-index:50;background:var(--bg);display:grid;place-items:center;padding:24px}
-.lock form{width:100%;max-width:320px;text-align:center}
+.lock{position:fixed;inset:0;z-index:200;background:radial-gradient(120% 80% at 50% 0%,#0b2152,var(--bg) 60%);display:grid;place-items:center;padding:24px;overflow:auto}
+.lock form{width:100%;max-width:340px;text-align:center}
 .lock h1{font-size:1.5rem;font-weight:600;margin-top:16px}
-.lock p{color:var(--muted);margin-top:6px}
-.lock input{margin-top:22px;width:100%;height:58px;border-radius:16px;border:1px solid rgba(232,241,247,.14);background:rgba(4,11,29,.7);text-align:center;font-size:1.3rem;letter-spacing:.15em;color:var(--fg);outline:none}
+.lock p{color:var(--muted);margin-top:6px;font-size:.95rem}
+.lock input[type=password],.lock input.code{margin-top:14px;width:100%;height:56px;border-radius:16px;border:1px solid rgba(232,241,247,.14);background:rgba(4,11,29,.7);text-align:center;font-size:1.2rem;color:var(--fg);outline:none}
+.lock input.code{letter-spacing:.35em;font-variant-numeric:tabular-nums}
 .lock input:focus{border-color:var(--cyan)}
-.lock input.bad{border-color:var(--warn)}
-.lock .btn{width:100%;margin-top:12px;height:54px}
-.lock .err{color:var(--warn);font-size:.9rem;min-height:1.3em;margin-top:8px}
-/* Tabs */
-.tabs[hidden],.sync[hidden]{display:none!important}
-.tabs{display:flex;gap:4px;background:var(--surface);border-radius:999px;padding:4px;box-shadow:inset 0 0 0 1px var(--line)}
-.tabs button{border:0;background:none;height:38px;padding:0 16px;border-radius:999px;font-weight:600;font-size:.92rem;color:var(--muted);transition:background-color .2s,color .2s}
-.tabs button[aria-selected="true"]{background:var(--cyan);color:var(--ink)}
-.top-right{display:flex;align-items:center;gap:8px}
-.icon-round{width:42px;height:42px;border-radius:50%;border:0;background:none;color:var(--muted);display:grid;place-items:center}
-.icon-round:active{background:rgba(232,241,247,.1)}
-.top{flex-wrap:wrap}
-@media(max-width:560px){.top{gap:10px}.brand{order:1}.top-right{order:2}.tabs{order:3;width:100%}.tabs button{flex:1}.sync span{display:none}.sync{padding:0 13px}}
-/* Kalkulator */
-.kalk{max-width:640px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
-.res{position:sticky;top:0;z-index:5;background:rgba(4,11,29,.9);backdrop-filter:blur(16px);margin:0 -16px;padding:8px 16px 10px}
+.lock .btn{width:100%;margin-top:14px;height:54px}
+.lock .err{color:var(--warn);font-size:.9rem;min-height:1.3em;margin-top:10px}
+.lock .toggle{justify-content:center;margin-top:8px}
+.lock .qr{background:#fff;border-radius:16px;padding:10px;width:220px;height:220px;margin:16px auto 6px;display:block}
+.lock .key{font-family:ui-monospace,Menlo,monospace;font-size:.86rem;color:var(--fg);background:rgba(4,11,29,.7);border-radius:10px;padding:8px;margin-top:6px;word-break:break-all;user-select:all}
+.lock .warnbox{background:rgba(255,180,169,.1);color:var(--warn);border-radius:12px;padding:8px 10px;font-size:.84rem;margin-top:12px}
+
+/* Kalkulator (unverändert übernommen) */
+.kalk{max-width:660px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
+.ctxbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:rgba(0,229,255,.08);border-radius:16px;padding:10px 14px;box-shadow:inset 0 0 0 1px rgba(0,229,255,.25)}
+.ctxbar p{flex:1 1 180px;font-size:.9rem;color:var(--muted)}
+.ctxbar p b{color:var(--fg)}
+.res{position:sticky;top:64px;z-index:5;background:rgba(4,11,29,.9);backdrop-filter:blur(16px);margin:0 -14px;padding:8px 14px 10px}
+@media(max-width:820px){.res{top:0}}
 .res-card{background:linear-gradient(140deg,var(--deep),var(--surface) 70%);border-radius:22px;padding:16px;box-shadow:inset 0 1px 0 rgba(255,255,255,.08)}
 .res-row{display:flex;align-items:flex-end;justify-content:space-between;gap:10px;flex-wrap:wrap}
 .res-row>div{min-width:0}
@@ -199,21 +311,21 @@ dialog::backdrop{background:rgba(4,11,29,.72);backdrop-filter:blur(4px)}
 .tile b{font-size:.92rem;font-weight:600;font-variant-numeric:tabular-nums}
 .tile.win b{color:var(--cyan)}
 .two-btn{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px}
-.ghost2{height:42px;border-radius:999px;border:1px solid rgba(232,241,247,.16);background:none;font-weight:600;font-size:.88rem;display:flex;align-items:center;justify-content:center;gap:6px}
+.ghost2{height:42px;border-radius:999px;border:1px solid rgba(232,241,247,.16);background:none;font-weight:600;font-size:.88rem;display:flex;align-items:center;justify-content:center;gap:6px;color:var(--fg)}
 .ghost2:active{background:rgba(232,241,247,.08)}
+.ghost2.cy{border-color:rgba(0,229,255,.5);color:var(--cyan)}
 .toggle-row{display:flex;justify-content:space-between;align-items:center;width:100%;background:none;border:0;color:var(--muted);font-weight:600;font-size:.88rem;margin-top:10px;padding:4px 0}
 .bd{margin-top:6px;border-top:1px solid var(--line);padding-top:6px;font-size:.92rem;max-height:46vh;overflow:auto}
 .bd .r{display:flex;justify-content:space-between;gap:12px;padding:4px 0;color:var(--muted)}
 .bd .r.s{font-weight:600;color:var(--fg)}
 .bd .r.sub{padding:1px 0 1px 12px;font-size:.8rem;color:var(--subtle)}
 .bd .r span:last-child{font-variant-numeric:tabular-nums;white-space:nowrap}
-.note{font-size:.8rem;color:var(--subtle)}
 .cyan-note{font-size:.85rem;color:var(--cyan);margin-top:8px}
 .assign{display:flex;gap:6px;margin-top:8px}
 .assign select{flex:1;min-width:0;height:42px;border-radius:999px;border:1px solid rgba(232,241,247,.16);background:var(--surface-2);color:var(--fg);padding:0 12px;font-size:.88rem}
 .plate{display:flex;flex-direction:column;gap:14px}
 .plate.boxed{border-radius:20px;padding:14px;box-shadow:inset 0 0 0 1px var(--line)}
-.plate-h{display:flex;justify-content:space-between;align-items:center;font-weight:600}
+.plate-h{display:flex;justify-content:space-between;align-items:center;font-weight:600;gap:8px}
 .mats{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}
 .mats button{height:52px;border-radius:14px;border:1px solid rgba(232,241,247,.12);background:none;font-weight:600;font-size:.92rem;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1}
 .mats button small{font-size:.66rem;font-weight:500;color:var(--subtle)}
@@ -226,26 +338,28 @@ dialog::backdrop{background:rgba(4,11,29,.72);backdrop-filter:blur(4px)}
 .inp input{flex:1;width:100%;min-width:0;height:100%;background:none;border:0;outline:none;padding:0 14px;font-size:1.2rem;font-weight:600;color:var(--fg);font-variant-numeric:tabular-nums}
 .inp input::placeholder{color:var(--subtle);font-weight:400}
 .inp span{color:var(--subtle)}
+.inp input.txt{font-size:1rem;font-weight:500}
+.name-inp{height:50px;border-color:rgba(0,229,255,.35)}
+.name-inp input.txt{font-size:1.05rem;font-weight:600}
 .grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
 .grid2>div{min-width:0}
 .dash{height:48px;border-radius:16px;border:1px dashed rgba(232,241,247,.22);background:none;color:var(--muted);font-weight:600;display:flex;align-items:center;justify-content:center;gap:6px}
 .dash.cy{border-color:rgba(0,229,255,.45);color:var(--cyan);height:52px}
 .sub-box{border-radius:16px;background:rgba(232,241,247,.03);padding:12px;display:flex;flex-direction:column;gap:12px}
-.step{display:flex;align-items:center;justify-content:space-between;height:48px;border-radius:999px;border:1px solid rgba(232,241,247,.12)}
-.step button{width:46px;height:100%;border:0;background:none;color:var(--muted);font-size:1.2rem;border-radius:999px}
-.step button:active{background:rgba(232,241,247,.1)}
-.step b{font-variant-numeric:tabular-nums}
-.step.qty{height:54px}
-.step.qty input{flex:1;min-width:0;width:100%;height:100%;border:0;background:none;text-align:center;font-size:1.25rem;font-weight:600;color:var(--fg);outline:none;font-variant-numeric:tabular-nums}
-.step.qty button{width:56px}
+.step-ctl{display:flex;align-items:center;justify-content:space-between;height:48px;border-radius:999px;border:1px solid rgba(232,241,247,.12)}
+.step-ctl button{width:46px;height:100%;border:0;background:none;color:var(--muted);font-size:1.2rem;border-radius:999px}
+.step-ctl b{font-variant-numeric:tabular-nums}
+.step-ctl.qty{height:54px}
+.step-ctl.qty input{flex:1;min-width:0;width:100%;height:100%;border:0;background:none;text-align:center;font-size:1.25rem;font-weight:600;color:var(--fg);outline:none;font-variant-numeric:tabular-nums}
+.step-ctl.qty button{width:56px}
 .box{border-radius:20px;padding:14px;box-shadow:inset 0 0 0 1px var(--line)}
-.box-h{display:flex;justify-content:space-between;align-items:center;width:100%;background:none;border:0;text-align:left;padding:0}
+.box-h{display:flex;justify-content:space-between;align-items:center;width:100%;background:none;border:0;text-align:left;padding:0;color:var(--fg)}
 .box-h b{font-weight:600}
 .box-h small{display:block;font-size:.82rem;color:var(--subtle)}
 .box-h small.chg{color:var(--cyan)}
-.chips{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
-.chips button{height:46px;border-radius:14px;border:1px solid rgba(232,241,247,.12);background:none;font-weight:600}
-.chips button[aria-checked="true"]{background:var(--cyan);border-color:var(--cyan);color:var(--ink)}
+.chips4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+.chips4 button{height:46px;border-radius:14px;border:1px solid rgba(232,241,247,.12);background:none;font-weight:600}
+.chips4 button[aria-checked="true"]{background:var(--cyan);border-color:var(--cyan);color:var(--ink)}
 .ex{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--line)}
 .ex:first-child{border-top:0}
 .ex .nm{flex:1;min-width:0}
@@ -254,1595 +368,78 @@ dialog::backdrop{background:rgba(4,11,29,.72);backdrop-filter:blur(4px)}
 .ex .nm small.miss{color:var(--warn)}
 .ex-edit{display:grid;grid-template-columns:minmax(0,1fr) 6.2rem auto;gap:6px;align-items:center}
 .ex-edit input{height:44px;border-radius:12px;border:1px solid rgba(232,241,247,.12);background:rgba(4,11,29,.7);color:var(--fg);padding:0 10px;font-size:16px;outline:none;min-width:0}
-.ex-edit input:focus{border-color:var(--cyan)}
+.hist{list-style:none;padding:0;margin-top:8px}
 .hist li{display:flex;align-items:center;gap:6px;border-top:1px solid var(--line)}
 .hist li:first-child{border-top:0}
-.hist .open{flex:1;min-width:0;text-align:left;background:none;border:0;padding:10px 0}
+.hist .open{flex:1;min-width:0;text-align:left;background:none;border:0;padding:10px 0;color:var(--fg)}
 .hist .open b{display:flex;justify-content:space-between;gap:10px}
 .hist .open b span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .hist .open small{display:block;color:var(--subtle);font-size:.82rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.hist{list-style:none;padding:0;margin-top:8px}
 .save-row{display:flex;gap:6px;margin-top:10px}
 .save-row input{flex:1;min-width:0;height:46px;border-radius:999px;border:1px solid rgba(232,241,247,.12);background:rgba(4,11,29,.7);color:var(--fg);padding:0 16px;font-size:16px;outline:none}
-.save-row input:focus{border-color:var(--cyan)}
-.pos{width:100%;border-collapse:collapse;margin-top:10px;font-size:.88rem;font-variant-numeric:tabular-nums}
-.pos th{text-align:right;font-weight:500;color:var(--subtle);font-size:.75rem;padding:4px 4px}
-.pos th:first-child,.pos td:first-child{text-align:left}
-.pos td{padding:7px 4px;border-top:1px solid var(--line);text-align:right;vertical-align:top}
-.pos td small{display:block;color:var(--subtle);font-size:.72rem}
-.pos tfoot td{font-weight:600;color:var(--fg)}
-.inp input.txt{font-size:1rem;font-weight:500}
-.name-inp{height:50px;border-color:rgba(0,229,255,.35)}
-.name-inp input.txt{font-size:1.05rem;font-weight:600}
-.plate-h{gap:8px}
 .linkbtn{background:none;border:0;color:var(--muted);font-weight:600;font-size:.88rem;text-decoration:underline;text-underline-offset:4px;align-self:flex-start;padding:4px 0}
-/* CRM */
-[hidden]{display:none!important}
-.tabs{overflow-x:auto;scrollbar-width:none}
-.tabs::-webkit-scrollbar{display:none}
-.tabs button{white-space:nowrap;padding:0 14px}
-@media(max-width:560px){.tabs button{flex:0 0 auto;padding:0 12px}}
-.stats.four{grid-template-columns:repeat(4,minmax(0,1fr))}
-@media(max-width:700px){.stats.four{grid-template-columns:repeat(2,minmax(0,1fr))}}
-.stat small{display:block;color:var(--subtle);font-size:.76rem;margin-top:2px}
-.dash-grid{display:grid;gap:14px}
-@media(min-width:1000px){.dash-grid{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);align-items:start}}
-.panel{background:var(--surface);border-radius:20px;padding:14px;box-shadow:inset 0 0 0 1px var(--line)}
-.panel h2{font-size:1rem;font-weight:600;display:flex;justify-content:space-between;align-items:center;margin:2px 4px 10px}
-.panel h2 span{font-size:.8rem;color:var(--muted);font-weight:500}
-.bars{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;align-items:end;height:150px;padding:0 4px}
-.bar{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:4px;height:100%;min-width:0}
-.bar i{display:block;width:100%;max-width:44px;border-radius:8px 8px 3px 3px;background:var(--cyan);min-height:3px}
-.bar.cur i{background:var(--cyan-soft)}
-.bar b{font-size:.72rem;font-weight:600;font-variant-numeric:tabular-nums;color:var(--fg);white-space:nowrap}
-.bar small{font-size:.72rem;color:var(--subtle)}
-.rows{list-style:none;padding:0;display:flex;flex-direction:column}
-.rows li{display:flex;align-items:center;gap:10px;padding:10px 4px;border-top:1px solid var(--line);min-height:52px}
-.rows li:first-child{border-top:0}
-.rows .lbl{flex:1;min-width:0;text-align:left;background:none;border:0;padding:0;color:var(--fg)}
-.rows .lbl b{display:block;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.rows .lbl small{display:block;color:var(--muted);font-size:.82rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.rows .amt{font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
-.chk{width:26px;height:26px;border-radius:8px;border:2px solid rgba(232,241,247,.3);background:none;flex-shrink:0;display:grid;place-items:center;color:var(--ink);padding:0}
-.chk.on{background:var(--cyan);border-color:var(--cyan)}
-.rows li.done .lbl b{text-decoration:line-through;color:var(--subtle)}
-.addrow{display:grid;grid-template-columns:minmax(0,1fr) 150px;gap:8px;margin-bottom:12px}
-.addrow input,.addrow select{height:46px;border-radius:14px;border:1px solid rgba(232,241,247,.12);background:rgba(4,11,29,.7);color:var(--fg);padding:0 12px;font-size:16px;outline:none;min-width:0}
-.addrow input:focus,.addrow select:focus{border-color:var(--cyan)}
-.addrow .full{grid-column:1/-1}
-@media(min-width:760px){.addrow{grid-template-columns:minmax(0,1fr) 160px 220px auto}.addrow .full{grid-column:auto}}
-.msgs{display:flex;flex-direction:column;gap:6px;font-size:.85rem}
-.msgs details{background:rgba(4,11,29,.45);border-radius:12px;padding:8px 10px}
-.msgs summary{cursor:pointer;color:var(--fg);font-weight:600}
-.msgs summary small{color:var(--subtle);font-weight:400}
-.msgs pre{white-space:pre-wrap;font:inherit;color:var(--muted);margin-top:6px}
-.ctasks{display:flex;flex-direction:column;gap:6px}
-.ctasks .addrow{margin:0;grid-template-columns:minmax(0,1fr) 140px auto}
-.btn.sm{height:46px;padding:0 16px}
-.tpl-act.four{grid-template-columns:1fr 1fr 1fr 1fr}
-@media(max-width:480px){.tpl-act.four{grid-template-columns:1fr 1fr}}
 </style>
 </head>
 <body>
 <div class="lock" id="lock">
-  <form id="lockForm" autocomplete="off">
+  <form id="lockForm" autocomplete="on">
     <svg class="cube" style="width:56px;height:56px" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3 28 9.5v13L16 29 4 22.5v-13z" fill="#0b3a8f"/><path d="M16 3 28 9.5 16 16 4 9.5z" fill="#00E5FF"/><path d="M16 16v13L4 22.5v-13z" fill="#1366c9"/></svg>
     <h1>LayerForm intern</h1>
-    <p>Bitte Passwort eingeben</p>
-    <input type="password" id="lockPw" aria-label="Passwort" autocapitalize="none" autocorrect="off" spellcheck="false">
+    <div id="lockStep1">
+      <p>Anmeldung mit Passwort und Code aus deiner Authenticator-App</p>
+      <input type="text" name="username" value="intern" autocomplete="username" hidden>
+      <input type="password" id="lockPw" aria-label="Passwort" placeholder="Passwort" autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false">
+      <input class="code" id="lockCode" aria-label="6-stelliger Code" placeholder="000000" inputmode="numeric" autocomplete="one-time-code" maxlength="7">
+    </div>
+    <div id="lockSetup" hidden>
+      <p><b>Authenticator-App einrichten.</b> Scanne den QR-Code mit Google Authenticator, Microsoft Authenticator oder 1Password und gib den angezeigten Code ein.</p>
+      <img class="qr" id="setupQr" alt="QR-Code für die Authenticator-App">
+      <p class="note">Oder Schlüssel manuell eingeben:</p>
+      <div class="key" id="setupKey"></div>
+      <input class="code" id="setupCode" aria-label="Code aus der App" placeholder="000000" inputmode="numeric" autocomplete="one-time-code" maxlength="7">
+    </div>
+    <label class="toggle"><input type="checkbox" id="lockRemember"> Auf diesem Gerät 30 Tage angemeldet bleiben</label>
     <p class="err" id="lockErr" role="alert"></p>
-    <button class="btn" type="submit">Öffnen</button>
+    <button class="btn" type="submit" id="lockBtn">Anmelden</button>
+    <div class="warnbox" id="lockWarn" hidden>Dein Passwort in Vercel (INTERN_PASSWORT) ist kürzer als 12 Zeichen. Bitte ein längeres festlegen.</div>
   </form>
 </div>
+
 <div class="wrap" id="app" hidden>
   <header class="top">
-    <div class="brand">
-      <svg class="cube" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3 28 9.5v13L16 29 4 22.5v-13z" fill="#0b3a8f"/><path d="M16 3 28 9.5 16 16 4 9.5z" fill="#00E5FF"/><path d="M16 16v13L4 22.5v-13z" fill="#1366c9"/></svg>
-      <span><span class="l">Layer</span>Form</span>
-    </div>
-    <div class="tabs" role="tablist" aria-label="Bereiche">
-      <button role="tab" id="tabBtnStart" data-tab="start" aria-selected="true">Übersicht</button>
-      <button role="tab" id="tabBtnKunden" data-tab="kunden" aria-selected="false">Aufträge</button>
-      <button role="tab" id="tabBtnKontakte" data-tab="kontakte" aria-selected="false">Kontakte</button>
-      <button role="tab" id="tabBtnAufgaben" data-tab="aufgaben" aria-selected="false">Aufgaben</button>
-      <button role="tab" id="tabBtnKalk" data-tab="kalk" aria-selected="false">Kalkulator</button>
-    </div>
-    <div class="top-right">
-    <button class="sync" id="syncBtn" disabled hidden>
-      <svg class="i" id="syncIcon" viewBox="0 0 256 256"><path d="M224 48v48a8 8 0 0 1-8 8h-48a8 8 0 0 1 0-16h28.69l-14.63-14.63A80 80 0 0 0 52.86 77.3a8 8 0 1 1-14.68-6.32A96 96 0 0 1 193.38 62L208 76.69V48a8 8 0 0 1 16 0Zm-6.18 137.07a8 8 0 0 0-10.5 4.21A80 80 0 0 1 73.94 182.63L59.31 168H88a8 8 0 0 0 0-16H40a8 8 0 0 0-8 8v48a8 8 0 0 0 16 0v-28.69L62.62 194A96 96 0 0 0 222 195.58a8 8 0 0 0-4.18-10.51Z"/></svg>
-      <span id="syncLabel">Gmail abgleichen</span>
-    </button>
-    <button class="icon-round" id="lockBtn" aria-label="Sperren"><svg class="i" viewBox="0 0 256 256"><path d="M208 80h-32V56a48 48 0 0 0-96 0v24H48a16 16 0 0 0-16 16v112a16 16 0 0 0 16 16h160a16 16 0 0 0 16-16V96a16 16 0 0 0-16-16ZM96 56a32 32 0 0 1 64 0v24H96Zm112 152H48V96h160v112Z"/></svg></button>
+    <div class="brand"><svg class="cube" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3 28 9.5v13L16 29 4 22.5v-13z" fill="#0b3a8f"/><path d="M16 3 28 9.5 16 16 4 9.5z" fill="#00E5FF"/><path d="M16 16v13L4 22.5v-13z" fill="#1366c9"/></svg><span><span class="l">Layer</span>Form</span></div>
+    <nav class="tabs" id="tabs" aria-label="Bereiche"></nav>
+    <div class="top-right" style="position:relative">
+      <span class="sync-dot" id="syncDot" title="Verbunden"></span>
+      <button class="icon-btn" id="newBtn" aria-label="Neuer Auftrag"><svg class="i" viewBox="0 0 256 256"><path d="M224 128a8 8 0 0 1-8 8h-80v80a8 8 0 0 1-16 0v-80H40a8 8 0 0 1 0-16h80V40a8 8 0 0 1 16 0v80h80a8 8 0 0 1 8 8Z"/></svg></button>
+      <button class="icon-btn" id="menuBtn" aria-label="Menü" aria-expanded="false"><svg class="i" viewBox="0 0 256 256"><path d="M140 128a12 12 0 1 1-12-12 12 12 0 0 1 12 12Zm-12-56a12 12 0 1 0-12-12 12 12 0 0 0 12 12Zm0 112a12 12 0 1 0 12 12 12 12 0 0 0-12-12Z"/></svg></button>
+      <div class="menu" id="menu" hidden>
+        <button data-m="sync">Jetzt aktualisieren</button>
+        <button data-m="hubspot">Aus HubSpot übernehmen</button>
+        <button data-m="kundenstamm">Kundenstamm aus Aufträgen aufbauen</button>
+        <button data-m="export">Daten sichern (Export)</button>
+        <button data-m="import">Daten importieren</button>
+        <button data-m="logout">Abmelden</button>
+        <button data-m="logoutAll" class="danger">Auf allen Geräten abmelden</button>
+      </div>
+      <input type="file" id="importFile" accept=".json,application/json" hidden>
     </div>
   </header>
 
-  <p class="status-line" id="kalkLine" aria-live="polite"></p>
-  <div id="tabStart" hidden>
-    <div class="stats four" aria-label="Umsatz">
-      <div class="stat"><p>Umsatz diesen Monat</p><b id="kMonat">–</b><small id="kMonatSub"></small></div>
-      <div class="stat"><p>Umsatz dieses Jahr</p><b id="kJahr">–</b><small id="kJahrSub"></small></div>
-      <div class="stat"><p>Offene Angebote</p><b id="kAngebot">–</b><small id="kAngebotSub"></small></div>
-      <div class="stat"><p>Offene Rechnungen</p><b id="kRechnung">–</b><small id="kRechnungSub"></small></div>
-    </div>
-    <div class="dash-grid">
-      <div style="display:flex;flex-direction:column;gap:14px;min-width:0">
-        <section class="todo" id="todo" aria-label="Heute zu tun" hidden></section>
-        <section class="panel" id="newPanel"></section>
-      </div>
-      <div style="display:flex;flex-direction:column;gap:14px;min-width:0">
-        <section class="panel"><h2>Umsatz letzte 6 Monate <span>bezahlte Aufträge</span></h2><div class="bars" id="bars"></div></section>
-        <section class="panel" id="workPanel"></section>
-      </div>
-    </div>
-    <section class="panel" style="margin-top:14px">
-      <h2>Daten</h2>
-      <div style="display:flex;gap:8px;flex-wrap:wrap">
-        <button class="btn-ghost" id="hsImportBtn">Aus HubSpot übernehmen</button>
-        <button class="btn-ghost" id="exportBtn">Daten sichern (Export)</button>
-        <label class="btn-ghost" style="cursor:pointer">Daten importieren<input type="file" id="importFile" accept=".json,application/json" hidden></label>
-      </div>
-      <p class="note" id="storageNote" style="margin-top:8px">Holt alle Deals und Kontakte aus HubSpot. Schon übernommene Einträge werden nicht doppelt angelegt, du kannst es also bis zur Umstellung beliebig oft ausführen.</p>
-    </section>
-  </div>
-  <div id="tabKunden" hidden>
-
-  <p class="status-line" id="statusLine" aria-live="polite">Wird geladen …</p>
-
-  <section class="todo inbox" id="inbox" aria-label="Mögliche Leads" hidden></section>
-
-  <div class="stats" aria-label="Kennzahlen">
-    <div class="stat"><p>Aktive Aufträge</p><b id="stActive">–</b></div>
-    <div class="stat"><p>Anfragen</p><b id="stOpen">–</b></div>
-    <div class="stat"><p>In Arbeit</p><b id="stWork">–</b></div>
-  </div>
-
-  <div class="tools">
-    <input class="search" id="search" type="search" placeholder="Auftrag suchen …" aria-label="Auftrag suchen">
-    <button class="btn-ghost" id="addBtn"><svg class="i" viewBox="0 0 256 256"><path d="M224 128a8 8 0 0 1-8 8h-80v80a8 8 0 0 1-16 0v-80H40a8 8 0 0 1 0-16h80V40a8 8 0 0 1 16 0v80h80a8 8 0 0 1 8 8Z"/></svg>Auftrag</button>
-    <button class="btn-ghost" id="waBtn" hidden><svg class="i" viewBox="0 0 256 256"><path d="m187.58 144.84-32-16a8 8 0 0 0-8 .5l-14.69 9.8a40.55 40.55 0 0 1-16-16l9.8-14.69a8 8 0 0 0 .5-8l-16-32A8 8 0 0 0 104 64a40 40 0 0 0-40 40 88.1 88.1 0 0 0 88 88 40 40 0 0 0 40-40 8 8 0 0 0-4.42-7.16ZM152 176a72.08 72.08 0 0 1-72-72 24 24 0 0 1 19.29-23.54l11.48 23L101 118a8 8 0 0 0-.73 7.51 56.47 56.47 0 0 0 30.15 30.15A8 8 0 0 0 138 155l14.62-9.74 23 11.48A24 24 0 0 1 152 176ZM128 24a104 104 0 0 0-91.82 152.88l-11.35 34.05a16 16 0 0 0 20.24 20.24l34.05-11.35A104 104 0 1 0 128 24Zm0 192a87.87 87.87 0 0 1-44.06-11.81 8 8 0 0 0-6.54-.67L40 216l12.47-37.4a8 8 0 0 0-.66-6.54A88 88 0 1 1 128 216Z"/></svg>WhatsApp-Chat</button>
-    <label class="toggle"><input type="checkbox" id="showDone"> Abgeschlossene</label>
-  </div>
-
-  <div class="board" id="board"></div>
-  </div>
-
-  <div id="tabKontakte" hidden>
-    <div class="tools">
-      <input class="search" id="kSearch" type="search" placeholder="Kontakt suchen …" aria-label="Kontakt suchen">
-      <button class="btn-ghost" id="kAdd"><svg class="i" viewBox="0 0 256 256"><path d="M224 128a8 8 0 0 1-8 8h-80v80a8 8 0 0 1-16 0v-80H40a8 8 0 0 1 0-16h80V40a8 8 0 0 1 16 0v80h80a8 8 0 0 1 8 8Z"/></svg>Kontakt</button>
-      <label class="toggle"><input type="checkbox" id="kOnlyOrders"> Nur mit Auftrag</label>
-    </div>
-    <section class="panel"><ul class="rows" id="kList"></ul></section>
-  </div>
-
-  <div id="tabAufgaben" hidden>
-    <form class="addrow" id="aForm">
-      <input class="full" name="titel" placeholder="Neue Aufgabe, z. B. Filament bestellen" required autocomplete="off" aria-label="Aufgabe">
-      <input name="faellig" type="date" aria-label="Fällig am">
-      <select name="kundeId" id="aKunde" aria-label="Zu Auftrag"></select>
-      <button class="btn sm" type="submit">Hinzufügen</button>
-    </form>
-    <section class="panel"><h2>Offen <span id="aCount"></span></h2><ul class="rows" id="aList"></ul></section>
-    <section class="panel" style="margin-top:14px"><h2>Erledigt <button class="linkbtn" id="aDoneToggle" style="padding:0">Anzeigen</button></h2><ul class="rows" id="aDone" hidden></ul></section>
-  </div>
-
-  <div id="tabKalk"><div class="kalk" id="kalk"></div></div>
+  <main>
+    <section id="v-start" hidden></section>
+    <section id="v-anfragen" hidden></section>
+    <section id="v-auftraege" hidden></section>
+    <section id="v-kunden" hidden></section>
+    <section id="v-aufgaben" hidden></section>
+    <section id="v-kalk" hidden><div class="view-head"><div><h1>Kalkulator</h1><p>Preise berechnen und als Angebot an einen Auftrag hängen</p></div></div><div class="kalk" id="kalk"></div></section>
+  </main>
+  <nav class="bottomnav" id="bottomnav" aria-label="Bereiche"></nav>
 </div>
 
-<!-- Kunde bearbeiten -->
-<dialog id="editDlg" aria-labelledby="editTitle">
-  <form class="dlg" id="editForm" method="dialog">
-    <h2><span id="editTitle">Kunde</span><button type="button" class="x" data-close aria-label="Schließen"><svg class="i" viewBox="0 0 256 256"><path d="M205.66 194.34a8 8 0 0 1-11.32 11.32L128 139.31l-66.34 66.35a8 8 0 0 1-11.32-11.32L116.69 128 50.34 61.66a8 8 0 0 1 11.32-11.32L128 116.69l66.34-66.35a8 8 0 0 1 11.32 11.32L139.31 128Z"/></svg></button></h2>
-    <div class="qa" id="quickActions"></div>
-    <label class="fld">Status<select name="status" id="statusSel"></select></label>
-    <label class="fld">Name<input name="name" required autocomplete="off"></label>
-    <div class="two">
-      <label class="fld">E-Mail<input name="email" type="email" autocomplete="off"></label>
-      <label class="fld">Telefon<input name="telefon" inputmode="tel" autocomplete="off"></label>
-    </div>
-    <div class="two">
-      <label class="fld">Kanal<select name="kanal"><option>E-Mail</option><option>WhatsApp</option><option>Website</option><option>Preisrechner</option><option>Kleinanzeigen</option><option>Etsy</option><option>Telefon</option><option>Persönlich</option><option>Sonstiges</option></select></label>
-      <label class="fld">Betrag €<input name="betrag" inputmode="decimal" autocomplete="off"></label>
-    </div>
-    <label class="fld">Worum geht es<input name="anliegen" autocomplete="off"></label>
-    <div class="two">
-      <label class="fld">Firma<input name="firma" autocomplete="off"></label>
-      <label class="fld">Rechnungsnummer<input name="rechnungsnr" autocomplete="off"></label>
-    </div>
-    <label class="fld">Adresse<input name="adresse" autocomplete="off" placeholder="Straße Nr., PLZ Ort"></label>
-    <div class="two">
-      <label class="fld">Nächster Schritt<input name="naechster" autocomplete="off" placeholder="z. B. Datei anfordern"></label>
-      <label class="fld">Wiedervorlage<input name="wiedervorlage" type="date"></label>
-    </div>
-    <label class="fld">Notiz<textarea name="notiz"></textarea></label>
-    <div id="fileList" class="files" hidden></div>
-    <div class="ctasks" id="cTasks" hidden>
-      <b style="font-size:.85rem;color:var(--muted)">Aufgaben</b>
-      <ul class="rows" id="cTaskList"></ul>
-      <div class="addrow"><input id="cTaskTitel" placeholder="Aufgabe zu diesem Auftrag" autocomplete="off" aria-label="Aufgabe"><input id="cTaskDate" type="date" aria-label="Fällig am"><button type="button" class="btn sm" id="cTaskAdd">+</button></div>
-    </div>
-    <div class="msgs" id="msgList" hidden></div>
-    <a class="link" id="mailLink" target="_blank" rel="noopener" hidden>In Gmail öffnen ↗</a>
-    <p class="log" id="verlauf" hidden></p>
-    <div class="actions">
-      <button type="button" class="danger" id="delBtn">Löschen</button>
-      <button type="submit" class="btn" id="saveBtn">Speichern</button>
-    </div>
-  </form>
-</dialog>
-
-<!-- Nachricht aus Vorlage -->
-<dialog id="tplDlg" aria-labelledby="tplTitle">
-  <div class="dlg">
-    <h2><span id="tplTitle">Nachricht senden</span><button type="button" class="x" data-close aria-label="Schließen"><svg class="i" viewBox="0 0 256 256"><path d="M205.66 194.34a8 8 0 0 1-11.32 11.32L128 139.31l-66.34 66.35a8 8 0 0 1-11.32-11.32L116.69 128 50.34 61.66a8 8 0 0 1 11.32-11.32L128 116.69l66.34-66.35a8 8 0 0 1 11.32 11.32L139.31 128Z"/></svg></button></h2>
-    <div class="tpl-chips" id="tplChips" role="radiogroup" aria-label="Vorlage"></div>
-    <label class="fld">Betreff<input id="tplSubject" autocomplete="off"></label>
-    <label class="fld">Nachricht<textarea id="tplText" rows="11"></textarea></label>
-    <p class="hint" id="tplHint" aria-live="polite"></p>
-    <div class="tpl-act four">
-      <button type="button" class="btn" id="tplSend">Senden</button>
-      <a class="btn-ghost" id="tplWa" target="_blank" rel="noopener">WhatsApp</a>
-      <a class="btn-ghost" id="tplMail">Mail-App</a>
-      <button type="button" class="btn-ghost" id="tplCopy">Kopieren</button>
-    </div>
-    <p class="hint">„Senden“ verschickt die E-Mail direkt von layer-form.de und speichert sie beim Auftrag.</p>
-  </div>
-</dialog>
-
-<!-- Kontakt -->
-<dialog id="kDlg" aria-labelledby="kTitle">
-  <form class="dlg" id="kForm" method="dialog">
-    <h2><span id="kTitle">Kontakt</span><button type="button" class="x" data-close aria-label="Schließen"><svg class="i" viewBox="0 0 256 256"><path d="M205.66 194.34a8 8 0 0 1-11.32 11.32L128 139.31l-66.34 66.35a8 8 0 0 1-11.32-11.32L116.69 128 50.34 61.66a8 8 0 0 1 11.32-11.32L128 116.69l66.34-66.35a8 8 0 0 1 11.32 11.32L139.31 128Z"/></svg></button></h2>
-    <label class="fld">Name<input name="name" autocomplete="off"></label>
-    <div class="two"><label class="fld">E-Mail<input name="email" type="email" autocomplete="off"></label><label class="fld">Telefon<input name="telefon" inputmode="tel" autocomplete="off"></label></div>
-    <label class="fld">Firma<input name="firma" autocomplete="off"></label>
-    <label class="fld">Adresse<input name="adresse" autocomplete="off"></label>
-    <label class="fld">Notiz<textarea name="notiz"></textarea></label>
-    <div class="files" id="kOrders" hidden></div>
-    <div class="actions">
-      <button type="button" class="danger" id="kDel">Löschen</button>
-      <span style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn-ghost" id="kNewOrder">Auftrag anlegen</button><button type="submit" class="btn">Speichern</button></span>
-    </div>
-  </form>
-</dialog>
-
-<!-- WhatsApp-Chat einlesen -->
-<dialog id="waDlg" aria-labelledby="waTitle">
-  <div class="dlg">
-    <h2><span id="waTitle">WhatsApp-Chat einlesen</span><button type="button" class="x" data-close aria-label="Schließen"><svg class="i" viewBox="0 0 256 256"><path d="M205.66 194.34a8 8 0 0 1-11.32 11.32L128 139.31l-66.34 66.35a8 8 0 0 1-11.32-11.32L116.69 128 50.34 61.66a8 8 0 0 1 11.32-11.32L128 116.69l66.34-66.35a8 8 0 0 1 11.32 11.32L139.31 128Z"/></svg></button></h2>
-    <p class="hint">In WhatsApp den Chat öffnen, oben auf den Namen tippen, „Chat exportieren“ → „Ohne Medien“. Die Datei hier ablegen oder den Chatverlauf unten einfügen.</p>
-    <label class="drop" id="waDrop">Datei (.txt) hier ablegen oder <u>auswählen</u><input type="file" id="waFile" accept=".txt,text/plain" hidden></label>
-    <label class="fld">Chatverlauf<textarea id="waText" rows="7" placeholder="Nachrichten hier einfügen …"></textarea></label>
-    <p class="hint" id="waMsg" aria-live="polite"></p>
-    <p class="hint">Die Auswertung nutzt die KI und verbraucht dabei etwas von deinem Claude-Kontingent. Alternativ legst du den Kunden über „+ Kunde“ von Hand an.</p>
-    <div class="actions"><span></span><button class="btn" id="waGo">Mit KI auswerten</button></div>
-  </div>
-</dialog>
-
-<script>
-(() => {
-/* ---------- Grunddaten ---------- */
-const STATUS = [
-  { id: 'anfrage',      label: 'Anfrage',            color: '#00E5FF' },
-  { id: 'angebot',      label: 'Angebot',            color: '#5AB8FF' },
-  { id: 'rechnung',     label: 'Rechnung',           color: '#FF9EDB' },
-  { id: 'bezahlt',      label: 'Bezahlt',            color: '#7CF0B4' },
-  { id: 'druck',        label: 'Im Druck',           color: '#9B8CFF' },
-  { id: 'versandbereit',label: 'Versandbereit',      color: '#FFD27A' },
-  { id: 'abgeschlossen',label: 'Abgeschlossen',      color: '#72839C' },
-  { id: 'abgesagt',     label: 'Abgesagt',           color: '#FFB4A9' },
-];
-const ORDER = Object.fromEntries(STATUS.map((s, i) => [s.id, i]));
-/* frühere Spalten auf die neuen übertragen */
-const LEGACY = { neu: 'anfrage', klaerung: 'anfrage', austausch: 'anfrage', zugesagt: 'rechnung', versendet: 'abgeschlossen' };
-const BEZAHLT_AB = new Set(['bezahlt', 'druck', 'versandbereit', 'abgeschlossen']);
-/* beim Wechsel in einen bezahlten Status das Zahlungsdatum merken (für den Umsatz) */
-const paidPatch = (c, status) => (BEZAHLT_AB.has(status) && !c?.bezahltAm ? { bezahltAm: new Date().toISOString() } : {});
-const DONE = new Set(['abgeschlossen', 'abgesagt']);
-const OWN = ['benjamin.ridel@layer-form.de', 'info@layer-form.de', 'auftrag@layer-form.de', 'rechner@layer-form.de'];
-const GMAIL = 'Gmail';
-
-const $ = (id) => document.getElementById(id);
-const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const euro = (v) => (v == null || v === '' || isNaN(v)) ? '' : Number(v).toLocaleString('de-DE', { style: 'currency', currency: 'EUR' });
-const ago = (iso) => {
-  if (!iso) return '';
-  const d = (Date.now() - new Date(iso).getTime()) / 86400000;
-  if (d < 1) return 'heute';
-  if (d < 2) return 'gestern';
-  if (d < 14) return `vor ${Math.floor(d)} Tagen`;
-  return new Date(iso).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' });
-};
-const norm = (s) => String(s || '').trim().toLowerCase();
-const parseNum = (s) => { const t = String(s ?? '').trim().replace(/\s|€/g, '').replace(/\.(?=\d{3}(\D|$))/g, '').replace(',', '.'); const v = parseFloat(t); return isFinite(v) ? v : null; };
-
-let db = null, mcp = null, sample = null;
-let TOKEN = '';                                   // nur im Speicher: bei jedem Öffnen neue Anmeldung
-
-/* ---------- Verbindung zu den eigenen Server-Funktionen (Vercel) ---------- */
-async function api(path, body) {
-  const res = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + TOKEN }, body: JSON.stringify(body || {}) });
-  let data = null; try { data = await res.json(); } catch {}
-  if (!res.ok) { const err = new Error(data?.error || 'Fehler ' + res.status); err.code = data?.code || (res.status === 401 ? 'unauthorized' : 'server_unavailable'); err.retryable = res.status >= 500; throw err; }
-  return data;
-}
-const snap = (path, data) => ({ id: path.split('/').pop(), exists: data != null, data: () => (data == null ? undefined : JSON.parse(JSON.stringify(data))) });
-/* Speicherung vorerst nur in diesem Browser (localStorage). Später gegen eine Datenbank austauschbar. */
-const LS = 'lf-intern:';
-const lsGet = (path) => { try { const v = localStorage.getItem(LS + path); return v ? JSON.parse(v) : null; } catch { return null; } };
-const lsSet = (path, data) => { try { localStorage.setItem(LS + path, JSON.stringify(data)); } catch (e) { const err = new Error('Speicher voll'); err.code = 'storage_full'; throw err; } };
-const lsDel = (path) => { try { localStorage.removeItem(LS + path); } catch {} };
-const lsList = (col) => {
-  const out = [];
-  for (let i = 0; i < localStorage.length; i++) {
-    const k = localStorage.key(i);
-    if (k && k.startsWith(LS + col + '/')) { const id = k.slice(LS.length + col.length + 1); if (!id.includes('/')) out.push({ id, data: lsGet(col + '/' + id) }); }
-  }
-  return out;
-};
-const listeners = new Map();
-function fireCollection(col) { const r = colGet(col); for (const cb of listeners.get(col) || []) { try { cb(r); } catch {} } }
-function colGet(col, orderBy) {
-  const docs = lsList(col).filter((d) => d.data).map((d) => snap(col + '/' + d.id, d.data));
-  if (orderBy) docs.sort((a, b) => { const x = a.data()[orderBy.f], y = b.data()[orderBy.f]; return (orderBy.dir === 'desc' ? -1 : 1) * ((x > y) - (x < y)); });
-  return { docs, size: docs.length, empty: !docs.length };
-}
-/* Zentrale Speicherung auf dem Server (wenn in Vercel eine Datenbank verbunden ist): auf allen Geräten gleich */
-const srvListeners = new Map();
-async function srvColGet(col, orderBy) {
-  const r = await api('/api/intern/db', { op: 'list', path: col });
-  const docs = (r.docs || []).map((d) => snap(col + '/' + d.id, d.data));
-  if (orderBy) docs.sort((a, b) => { const x = a.data()[orderBy.f], y = b.data()[orderBy.f]; return (orderBy.dir === 'desc' ? -1 : 1) * ((x > y) - (x < y)); });
-  return { docs, size: docs.length, empty: !docs.length };
-}
-async function srvFire(col) { if (!srvListeners.has(col)) return; try { const r = await srvColGet(col); srvListeners.get(col).forEach((cb) => cb(r)); } catch {} }
-function makeServerDb() {
-  const parent = (path) => path.split('/').slice(0, -1).join('/');
-  return {
-    doc: (path) => ({
-      id: path.split('/').pop(), path,
-      get: async () => snap(path, (await api('/api/intern/db', { op: 'get', path })).data),
-      set: async (data) => { await api('/api/intern/db', { op: 'set', path, data }); srvFire(parent(path)); },
-      update: async (data) => { await api('/api/intern/db', { op: 'update', path, data }); srvFire(parent(path)); },
-      delete: async () => { await api('/api/intern/db', { op: 'delete', path }); srvFire(parent(path)); },
-    }),
-    collection: (col) => ({
-      get: () => srvColGet(col),
-      orderBy: (f, dir) => ({ get: () => srvColGet(col, { f, dir }) }),
-      onSnapshot: (cb, onErr) => {
-        if (!srvListeners.has(col)) srvListeners.set(col, []);
-        srvListeners.get(col).push(cb);
-        srvColGet(col).then(cb, onErr);
-        // regelmäßig nachladen, damit Änderungen von anderen Geräten erscheinen
-        setInterval(() => { if (!document.hidden) srvColGet(col).then(cb).catch(() => {}); }, 30000);
-        document.addEventListener('visibilitychange', () => { if (!document.hidden) srvColGet(col).then(cb).catch(() => {}); });
-        return () => {};
-      },
-    }),
-  };
-}
-let storageMode = 'lokal';
-function makeDb() {
-  const parent = (path) => path.split('/').slice(0, -1).join('/');
-  return {
-    doc: (path) => ({
-      id: path.split('/').pop(), path,
-      get: async () => snap(path, lsGet(path)),
-      set: async (data) => { lsSet(path, data); fireCollection(parent(path)); },
-      update: async (data) => { const cur = lsGet(path); if (!cur) { const e = new Error('fehlt'); e.code = 'not_found'; throw e; } lsSet(path, { ...cur, ...data }); fireCollection(parent(path)); },
-      delete: async () => { lsDel(path); fireCollection(parent(path)); },
-    }),
-    collection: (col) => ({
-      get: async () => colGet(col),
-      orderBy: (f, dir) => ({ get: async () => colGet(col, { f, dir }) }),
-      onSnapshot: (cb) => { if (!listeners.has(col)) listeners.set(col, []); listeners.get(col).push(cb); setTimeout(() => cb(colGet(col)), 0); return () => {}; },
-    }),
-  };
-}
-const gmailApi = { callTool: async (_server, tool, input) => ({ payload: await api('/api/intern/gmail', { tool, input }) }) };
-let customers = [];     // [{id, ...data}]
-let meta = { processed: {}, lastSync: null };
-let editing = null;
-const migrated = new Set();
-function migrateStatus(list) {
-  for (const c of list) {
-    const to = LEGACY[c.status];
-    if (!to) continue;
-    c.status = to;
-    if (!migrated.has(c.id) && db) { migrated.add(c.id); db.doc('kunden/' + c.id).update({ status: to }).catch(() => {}); }
-  }
-  return list;
-}
-let dragId = null;
-async function moveTo(id, status) {
-  const c = customers.find((x) => x.id === id); if (!c || c.status === status) return;
-  const label = STATUS[ORDER[status]].label;
-  try { await save(id, { status, ...paidPatch(c, status), statusSeit: new Date().toISOString(), statusManuell: true, neu: false, verlauf: [...(c.verlauf || []), `${new Date().toLocaleDateString('de-DE')}: von Hand auf „${label}“ gesetzt`].slice(-20) }); }
-  catch (err) { setLine(dbMessage(err), true); }
-}
-
-/* ---------- Statuszeile ---------- */
-function setLine(text, isErr = false, action = null) {
-  const el = $('tabKunden').hidden ? $('kalkLine') : $('statusLine');
-  el.className = 'status-line' + (isErr ? ' err' : '');
-  el.textContent = text;
-  if (action) {
-    const b = document.createElement('button'); b.textContent = action.label; b.onclick = action.fn;
-    el.append(' ', b);
-  }
-}
-
-/* ---------- Heute zu tun ---------- */
-const DAY = 86400000;
-const todayStr = () => new Date().toISOString().slice(0, 10);
-const daysSince = (iso) => iso ? Math.floor((Date.now() - new Date(iso).getTime()) / DAY) : 0;
-const PRIO = { wv: 0, aufgabe: 0, versandbereit: 1, bezahlt: 2, anfrage: 3, rechnung: 4, angebot: 5, druck: 6 };
-function taskFor(c) {
-  if (DONE.has(c.status)) return null;
-  const wv = c.wiedervorlage;
-  if (wv && wv <= todayStr()) return { c, prio: PRIO.wv, text: c.naechster || 'Wiedervorlage', sub: wv < todayStr() ? `fällig seit ${new Date(wv).toLocaleDateString('de-DE')}` : 'heute fällig', late: wv < todayStr() };
-  if (wv && wv > todayStr()) return null; // bewusst zurückgestellt
-  const d = daysSince(c.statusSeit || c.letzteAktivitaet);
-  const t = (text, sub, late = false) => ({ c, prio: PRIO[c.status] ?? 9, text: c.naechster || text, sub, late });
-  switch (c.status) {
-    case 'anfrage': {
-      if (c.neu) return t('Antworten', d ? `neue Anfrage seit ${d} ${d === 1 ? 'Tag' : 'Tagen'}` : 'neue Anfrage heute', d >= 1);
-      const a = daysSince(c.letzteAktivitaet);
-      return a >= 3 ? t('Nachhaken', `keine Bewegung seit ${a} Tagen`, a >= 7) : null;
-    }
-    case 'angebot': return d >= 4 ? t('Zum Angebot nachfragen', `Angebot seit ${d} Tagen offen`, d >= 10) : null;
-    case 'rechnung': return d >= 5 ? t('Zahlung prüfen', `Rechnung seit ${d} Tagen offen`, d >= 14) : null;
-    case 'bezahlt': return t('Druck starten', d ? `bezahlt seit ${d} ${d === 1 ? 'Tag' : 'Tagen'}` : 'heute bezahlt', d >= 2);
-    case 'druck': return d >= 3 ? t('Druck prüfen', `im Druck seit ${d} Tagen`, d >= 5) : null;
-    case 'versandbereit': return t('Versenden oder übergeben', d ? `bereit seit ${d} ${d === 1 ? 'Tag' : 'Tagen'}` : 'heute fertig', d >= 2);
-  }
-  return null;
-}
-let showAllTasks = false;
-function renderTodo() {
-  const own = aufgaben.filter((a) => !a.erledigt && a.faellig && a.faellig <= todayStr()).map((a) => {
-    const c = customers.find((x) => x.id === a.kundeId);
-    return { aufgabe: a, c, prio: PRIO.aufgabe, text: a.titel, sub: a.faellig < todayStr() ? `fällig seit ${new Date(a.faellig).toLocaleDateString('de-DE')}` : 'heute fällig', late: a.faellig < todayStr() };
-  });
-  const tasks = [...own, ...customers.map(taskFor).filter(Boolean)].sort((a, b) => (b.late - a.late) || (a.prio - b.prio));
-  const box = $('todo');
-  box.hidden = !tasks.length;
-  if (!tasks.length) return;
-  const shown = showAllTasks ? tasks : tasks.slice(0, 5);
-  box.innerHTML = `<h2>Heute zu tun <span>${tasks.length} ${tasks.length === 1 ? 'Aufgabe' : 'Aufgaben'}</span></h2><ul></ul>`;
-  const ul = box.querySelector('ul');
-  for (const k of shown) {
-    const li = document.createElement('li');
-    const b = document.createElement('button');
-    b.className = 'task';
-    b.innerHTML = `<span class="lbl"><b>${esc(k.text)}</b><small>${k.c ? esc(k.c.name || k.c.email || 'Kunde') + ' · ' : ''}${esc(k.sub)}</small></span><span class="badge${k.late ? ' late' : ''}">${esc(k.aufgabe ? 'Aufgabe' : (STATUS[ORDER[k.c.status]]?.label || ''))}</span>`;
-    b.onclick = () => k.aufgabe && !k.c ? showTab('aufgaben') : openEdit(k.c);
-    li.append(b); ul.append(li);
-  }
-  if (tasks.length > 5) {
-    const m = document.createElement('button'); m.className = 'more';
-    m.textContent = showAllTasks ? 'Weniger anzeigen' : `Alle ${tasks.length} anzeigen`;
-    m.onclick = () => { showAllTasks = !showAllTasks; renderTodo(); };
-    box.append(m);
-  }
-}
-
-/* ---------- Darstellung ---------- */
-const collapsed = new Set(['abgeschlossen', 'abgesagt']);
-function render() {
-  const q = norm($('search').value);
-  const showDone = $('showDone').checked;
-  const list = customers.filter((c) => !q || [c.name, c.email, c.telefon, c.anliegen, c.rechnungsnr].some((f) => norm(f).includes(q)));
-  const active = customers.filter((c) => !DONE.has(c.status));
-  $('stActive').textContent = active.length;
-  const open = customers.filter((c) => c.status === 'anfrage');
-  const openSum = open.reduce((s, c) => s + (Number(c.betrag) || 0), 0);
-  $('stOpen').textContent = String(open.length);
-  $('stWork').textContent = customers.filter((c) => ['bezahlt', 'druck', 'versandbereit'].includes(c.status)).length;
-
-  renderTodo(); renderStart(); fillKundeSelect();
-  const board = $('board'); board.innerHTML = '';
-  for (const s of STATUS) {
-    if (DONE.has(s.id) && !showDone) continue;
-    const items = list.filter((c) => c.status === s.id).sort((a, b) => String(b.letzteAktivitaet || '').localeCompare(String(a.letzteAktivitaet || '')));
-    if (!items.length && q) continue;
-    const col = document.createElement('section');
-    col.className = 'col' + (collapsed.has(s.id) && !q ? ' collapsed' : '') + (items.length ? '' : ' is-empty');
-    col.setAttribute('aria-label', s.label);
-    col.innerHTML = `<button class="col-head" aria-expanded="${!col.classList.contains('collapsed')}"><span><span class="dot" style="background:${s.color}"></span>${esc(s.label)}</span><span class="n">${items.length}</span></button><div class="cards"></div>`;
-    col.querySelector('.col-head').onclick = () => {
-      if (collapsed.has(s.id)) collapsed.delete(s.id); else collapsed.add(s.id);
-      render();
-    };
-    const box = col.querySelector('.cards');
-    // Karten per Ziehen in eine andere Spalte verschieben (PC)
-    col.addEventListener('dragover', (e) => { if (dragId) { e.preventDefault(); col.classList.add('drop-target'); } });
-    col.addEventListener('dragleave', (e) => { if (!col.contains(e.relatedTarget)) col.classList.remove('drop-target'); });
-    col.addEventListener('drop', (e) => { e.preventDefault(); col.classList.remove('drop-target'); if (dragId) moveTo(dragId, s.id); dragId = null; });
-    if (!items.length) box.innerHTML = '<p class="empty">Keine Aufträge</p>';
-    const idx = ORDER[s.id];
-    const next = !DONE.has(s.id) && STATUS[idx + 1] && !DONE.has(STATUS[idx + 1].id) ? STATUS[idx + 1] : (s.id === 'versandbereit' ? STATUS[ORDER.abgeschlossen] : null);
-    for (const c of items) {
-      const card = document.createElement('div');
-      card.className = 'card'; card.draggable = true;
-      card.addEventListener('dragstart', (e) => { dragId = c.id; card.classList.add('dragging'); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', c.id); });
-      card.addEventListener('dragend', () => { dragId = null; card.classList.remove('dragging'); document.querySelectorAll('.drop-target').forEach((x) => x.classList.remove('drop-target')); });
-      const b = document.createElement('button');
-      b.className = 'card-main';
-      b.innerHTML = `<div class="row1"><span class="nm">${esc(c.name || c.email || c.telefon || 'Unbekannt')}</span><span class="amt">${esc(euro(c.betrag))}</span></div>
-        ${c.anliegen ? `<div class="what">${esc(c.anliegen)}</div>` : ''}
-        <div class="meta">${c.neu ? '<span class="tag new">neu</span>' : ''}${c.wiedervorlage ? `<span class="tag${c.wiedervorlage <= todayStr() ? ' late' : ''}">${esc(new Date(c.wiedervorlage).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' }))}${c.naechster ? ' · ' + esc(c.naechster) : ''}</span>` : ''}<span class="tag">${esc(c.kanal || 'E-Mail')}</span>${((c.anhaenge || []).length + (c.dateien || []).length) ? `<span class="tag">📎 ${(c.anhaenge || []).length + (c.dateien || []).length}</span>` : ''}${c.rechnungsnr ? `<span class="tag">${esc(c.rechnungsnr)}</span>` : ''}<span>${esc(ago(c.letzteAktivitaet))}</span></div>`;
-      b.onclick = () => openEdit(c);
-      card.append(b);
-      if (next) {
-        const nb = document.createElement('button');
-        nb.className = 'next';
-        nb.innerHTML = `${esc(next.label)} <svg class="i" viewBox="0 0 256 256"><path d="m221.66 133.66-72 72a8 8 0 0 1-11.32-11.32L196.69 136H40a8 8 0 0 1 0-16h156.69l-58.35-58.34a8 8 0 0 1 11.32-11.32l72 72a8 8 0 0 1 0 11.32Z"/></svg>`;
-        nb.setAttribute('aria-label', `${c.name || 'Kunde'} verschieben nach ${next.label}`);
-        nb.onclick = () => moveTo(c.id, next.id);
-        card.append(nb);
-      }
-      box.append(card);
-    }
-    board.append(col);
-  }
-  if (!customers.length) {
-    board.innerHTML = '<div class="notice">Noch keine Aufträge. Neue Anfragen von der Website und Etsy-Bestellungen erscheinen hier automatisch. Bestehende Daten holst du in der Übersicht mit „Aus HubSpot übernehmen“.</div>';
-  }
-}
-$('search').oninput = render;
-$('showDone').onchange = render;
-
-/* ---------- Bearbeiten ---------- */
-$('statusSel').innerHTML = STATUS.map((s) => `<option value="${s.id}">${esc(s.label)}</option>`).join('');
-document.querySelectorAll('[data-close]').forEach((b) => b.onclick = () => b.closest('dialog').close());
-
-/* ---------- Schnellaktionen und Vorlagen ---------- */
-const GOOGLE_BEWERTUNG = 'https://www.google.com/maps/search/?api=1&query=LayerForm+3D+Druck+Service+Bargteheide';
-const intlPhone = (t) => { let d = String(t || '').replace(/[^\d+]/g, ''); if (d.startsWith('+')) d = d.slice(1); else if (d.startsWith('00')) d = d.slice(2); else if (d.startsWith('0')) d = '49' + d.slice(1); return d.length >= 8 ? d : ''; };
-const ICON = {
-  tel: '<svg class="i" viewBox="0 0 256 256"><path d="m222.37 158.46-47.11-21.11-.13-.06a16 16 0 0 0-15.17 1.4 8.12 8.12 0 0 0-.75.56L134.87 160c-15.42-7.49-31.34-23.29-38.83-38.51l20.78-24.71c.2-.25.39-.5.57-.77a16 16 0 0 0 1.32-15.06v-.12L97.54 33.64a16 16 0 0 0-16.62-9.52A56.26 56.26 0 0 0 32 80c0 79.4 64.6 144 144 144a56.26 56.26 0 0 0 55.88-48.92 16 16 0 0 0-9.51-16.62Z"/></svg>',
-  wa: '<svg class="i" viewBox="0 0 256 256"><path d="m187.58 144.84-32-16a8 8 0 0 0-8 .5l-14.69 9.8a40.55 40.55 0 0 1-16-16l9.8-14.69a8 8 0 0 0 .5-8l-16-32A8 8 0 0 0 104 64a40 40 0 0 0-40 40 88.1 88.1 0 0 0 88 88 40 40 0 0 0 40-40 8 8 0 0 0-4.42-7.16ZM128 24a104 104 0 0 0-91.82 152.88l-11.35 34.05a16 16 0 0 0 20.24 20.24l34.05-11.35A104 104 0 1 0 128 24Z"/></svg>',
-  mail: '<svg class="i" viewBox="0 0 256 256"><path d="M224 48H32a8 8 0 0 0-8 8v136a16 16 0 0 0 16 16h176a16 16 0 0 0 16-16V56a8 8 0 0 0-8-8Zm-20.57 16L128 133.15 52.57 64ZM216 192H40V74.19l82.59 75.71a8 8 0 0 0 10.82 0L216 74.19V192Z"/></svg>',
-  gmail: '<svg class="i" viewBox="0 0 256 256"><path d="M224 104a8 8 0 0 1-16 0V59.32l-66.33 66.34a8 8 0 0 1-11.32-11.32L196.68 48H152a8 8 0 0 1 0-16h64a8 8 0 0 1 8 8Zm-40 24a8 8 0 0 0-8 8v72H48V80h72a8 8 0 0 0 0-16H48a16 16 0 0 0-16 16v128a16 16 0 0 0 16 16h128a16 16 0 0 0 16-16v-72a8 8 0 0 0-8-8Z"/></svg>',
-  chat: '<svg class="i" viewBox="0 0 256 256"><path d="M216 48H40a16 16 0 0 0-16 16v160a15.84 15.84 0 0 0 9.25 14.5A16.05 16.05 0 0 0 40 240a15.89 15.89 0 0 0 10.25-3.78l.09-.07L83 208h133a16 16 0 0 0 16-16V64a16 16 0 0 0-16-16Z"/></svg>',
-};
-function renderQuick(c) {
-  const box = $('quickActions');
-  if (!c) { box.innerHTML = ''; box.hidden = true; return; }
-  box.hidden = false;
-  const tel = intlPhone(c.telefon);
-  const a = (href, icon, label, ext) => `<a href="${href ? esc(href) : '#'}" ${href ? '' : 'aria-disabled="true"'} ${ext ? 'target="_blank" rel="noopener"' : ''}>${ICON[icon]}${label}</a>`;
-  box.innerHTML = a(tel ? 'tel:+' + tel : '', 'tel', 'Anrufen') + a(tel ? 'https://wa.me/' + tel : '', 'wa', 'WhatsApp', true)
-    + a(c.email ? 'mailto:' + c.email : '', 'mail', 'Mail-App') + `<button type="button" id="qaSend" ${c.email ? '' : 'disabled style="opacity:.35"'}>${ICON.chat}Mail senden</button>`
-    + `<button type="button" class="wide" id="tplOpen">${ICON.chat} Nachricht aus Vorlage</button>`;
-  $('tplOpen').onclick = () => openTemplates(c);
-  $('qaSend').onclick = () => openTemplates(c, 'frei');
-}
-const TEMPLATES = [
-  { id: 'rueckfrage', label: 'Rückfrage', betreff: 'Ihre Anfrage bei LayerForm', text: (c) =>
-`Hallo ${c.name || ''},
-
-vielen Dank für Ihre Anfrage${c.anliegen ? ` (${c.anliegen})` : ''}. Damit ich Ihnen ein genaues Angebot machen kann, schicken Sie mir bitte noch:
-- die 3D-Datei (STL oder STEP) oder ein Foto mit Maßen
-- die gewünschte Stückzahl
-- falls bekannt: Material und Farbe
-
-Viele Grüße
-LayerForm
-www.layer-form.de` },
-  { id: 'angebot', label: 'Angebot', betreff: 'Ihr Angebot von LayerForm', text: (c) =>
-`Hallo ${c.name || ''},
-
-vielen Dank für Ihre Anfrage. Gerne fertige ich Ihr Teil im 3D-Druck${c.anliegen ? `: ${c.anliegen}` : ''}.
-
-Preis: ${c.betrag ? euro(c.betrag) : '[Preis]'}
-Gemäß § 19 UStG wird keine Umsatzsteuer berechnet.
-
-Wenn das für Sie passt, geben Sie mir kurz Bescheid. Ich erstelle Ihnen dann die Rechnung und starte den Druck, sobald die Zahlung eingegangen ist.
-
-Für die Rechnung benötige ich Ihren Vor- und Nachnamen, Ihre Adresse und Ihre E-Mail-Adresse. Falls Sie mir diese Daten noch nicht geschickt haben, senden Sie sie mir gerne direkt mit Ihrer Zusage.
-
-Viele Grüße
-LayerForm
-www.layer-form.de` },
-  { id: 'erinnerung', label: 'Zahlungserinnerung', betreff: 'Erinnerung zu Ihrer Rechnung', text: (c) =>
-`Hallo ${c.name || ''},
-
-ich wollte kurz an die Rechnung${c.rechnungsnr ? ` ${c.rechnungsnr}` : ''}${c.betrag ? ` über ${euro(c.betrag)}` : ''} erinnern. Sobald die Zahlung eingegangen ist, starte ich den Druck.
-
-Falls Sie bereits überwiesen haben, betrachten Sie diese Nachricht einfach als erledigt.
-
-Viele Grüße
-LayerForm
-www.layer-form.de` },
-  { id: 'zahlung', label: 'Zahlung erhalten', betreff: 'Zahlung erhalten, Druck startet', text: (c) =>
-`Hallo ${c.name || ''},
-
-vielen Dank, Ihre Zahlung ist eingegangen. Ich starte jetzt den Druck und melde mich, sobald Ihr Auftrag versandbereit ist.
-
-Viele Grüße
-LayerForm
-www.layer-form.de` },
-  { id: 'versand', label: 'Versand', betreff: 'Ihr Auftrag ist unterwegs', text: (c) =>
-`Hallo ${c.name || ''},
-
-Ihr Auftrag ist fertig und heute auf dem Weg zu Ihnen. [Sendungsnummer]
-
-Bei Fragen melden Sie sich jederzeit gerne.
-
-Viele Grüße
-LayerForm
-www.layer-form.de` },
-  { id: 'bewertung', label: 'Bewertung', betreff: 'Wie zufrieden sind Sie?', text: (c) =>
-`Hallo ${c.name || ''},
-
-ich hoffe, Ihr Teil ist gut angekommen und passt. Wenn Sie zufrieden sind, würde ich mich sehr über eine kurze Bewertung bei Google freuen, das hilft mir als kleinem Betrieb enorm:
-${GOOGLE_BEWERTUNG}
-
-Vielen Dank und viele Grüße
-LayerForm
-www.layer-form.de` },
-];
-TEMPLATES.unshift({ id: 'frei', label: 'Freier Text', betreff: 'Nachricht von LayerForm', text: (c) => `Hallo ${c.name || ''},\n\n\n\nViele Grüße\nLayerForm\nwww.layer-form.de` });
-const STATUS_TPL = { anfrage: 'rueckfrage', angebot: 'angebot', rechnung: 'erinnerung', bezahlt: 'zahlung', druck: 'zahlung', versandbereit: 'versand', abgeschlossen: 'bewertung' };
-let tplCustomer = null, tplCurrent = null;
-function openTemplates(c, start, preset) {
-  tplCustomer = c;
-  $('tplChips').innerHTML = TEMPLATES.map((t) => `<button type="button" role="radio" data-t="${t.id}">${t.label}</button>`).join('');
-  $('tplChips').querySelectorAll('button').forEach((b) => b.onclick = () => pickTemplate(b.dataset.t));
-  pickTemplate(start || (c.status === 'anfrage' && c.betrag ? 'angebot' : (STATUS_TPL[c.status] || 'rueckfrage')));
-  if (preset) { $('tplText').value = preset.text; $('tplSubject').value = preset.betreff; updateTplLinks(); }
-  if (!$('tplDlg').open) $('tplDlg').showModal();
-}
-function pickTemplate(id) {
-  tplCurrent = TEMPLATES.find((t) => t.id === id);
-  $('tplChips').querySelectorAll('button').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.t === id)));
-  $('tplText').value = tplCurrent.text(tplCustomer).replace(/Hallo ,/, 'Hallo,');
-  $('tplSubject').value = tplCurrent.betreff;
-  updateTplLinks();
-}
-function updateTplLinks() {
-  const c = tplCustomer, text = $('tplText').value, tel = intlPhone(c.telefon);
-  const wa = $('tplWa'), mail = $('tplMail');
-  wa.href = tel ? `https://wa.me/${tel}?text=${encodeURIComponent(text)}` : '#'; wa.setAttribute('aria-disabled', String(!tel));
-  mail.href = c.email ? `mailto:${c.email}?subject=${encodeURIComponent($('tplSubject').value)}&body=${encodeURIComponent(text)}` : '#'; mail.setAttribute('aria-disabled', String(!c.email));
-  $('tplSend').disabled = !c.email;
-  $('tplHint').textContent = !tel && !c.email ? 'Beim Kunden ist weder Telefon noch E-Mail hinterlegt. Text kopieren und einfügen.' : (text.includes('[') ? 'Platzhalter in eckigen Klammern noch ausfüllen.' : '');
-}
-$('tplText').addEventListener('input', updateTplLinks);
-$('tplSubject').addEventListener('input', updateTplLinks);
-$('tplSend').onclick = async () => {
-  const c = tplCustomer; if (!c?.email) return;
-  const text = $('tplText').value.trim(), betreff = $('tplSubject').value.trim();
-  if (text.includes('[')) { $('tplHint').textContent = 'Bitte zuerst die Platzhalter in eckigen Klammern ausfüllen.'; return; }
-  if (!betreff || text.length < 5) { $('tplHint').textContent = 'Betreff und Nachricht dürfen nicht leer sein.'; return; }
-  if (!confirm(`E-Mail „${betreff}“ jetzt an ${c.email} senden?`)) return;
-  const btn = $('tplSend'); btn.disabled = true; btn.textContent = 'Sendet …';
-  try {
-    await api('/api/intern/mail', { kundeId: c.id, an: c.email, betreff, text, vorlage: tplCurrent?.label || '' });
-    const patch = {};
-    if (tplCurrent?.id === 'angebot' && c.status === 'anfrage') { patch.status = 'angebot'; patch.statusSeit = new Date().toISOString(); }
-    if (Object.keys(patch).length) await save(c.id, patch); else srvFire('kunden');
-    $('tplDlg').close(); setLine(`E-Mail an ${c.email} gesendet.`);
-    if ($('editDlg').open) $('editDlg').close();
-  } catch (e) { $('tplHint').textContent = e.message || 'Senden fehlgeschlagen.'; }
-  finally { btn.disabled = false; btn.textContent = 'Senden'; }
-};
-$('tplCopy').onclick = async (e) => { try { await navigator.clipboard.writeText($('tplText').value); e.target.textContent = 'Kopiert'; setTimeout(() => e.target.textContent = 'Kopieren', 1500); } catch {} };
-const logTemplate = async () => { if (!tplCustomer) return; try { await save(tplCustomer.id, { verlauf: [...(tplCustomer.verlauf || []), `${new Date().toLocaleDateString('de-DE')}: Nachricht „${tplCurrent.label}“ gesendet`].slice(-20) }); } catch {} };
-$('tplWa').addEventListener('click', logTemplate); $('tplMail').addEventListener('click', logTemplate);
-
-function openEdit(c) {
-  editing = c || null;
-  const f = $('editForm');
-  $('editTitle').textContent = c ? (c.name || 'Kunde') : 'Neuer Kunde';
-  f.status.value = LEGACY[c?.status] || c?.status || 'anfrage';
-  f.name.value = c?.name || ''; f.email.value = c?.email || ''; f.telefon.value = c?.telefon || '';
-  f.kanal.value = c?.kanal || 'E-Mail'; f.betrag.value = c?.betrag != null ? String(c.betrag).replace('.', ',') : '';
-  f.anliegen.value = c?.anliegen || ''; f.rechnungsnr.value = c?.rechnungsnr || ''; f.notiz.value = c?.notiz || '';
-  f.firma.value = c?.firma || ''; f.adresse.value = c?.adresse || '';
-  renderQuick(c);
-  const fl = $('fileList'); const ds = c?.dateien || [], an = c?.anhaenge || []; fl.hidden = !ds.length && !an.length;
-  fl.innerHTML = (ds.length || an.length) ? '<b>Dateien und Anhänge</b>'
-    + ds.map((d) => `<a href="${esc(d.url)}" target="_blank" rel="noopener">📎 ${esc(d.name)}</a>`).join('')
-    + an.map((x) => `<a href="${esc(anhangUrl(x))}" target="_blank" rel="noopener">📎 ${esc(x.name)}${x.size ? ` (${Math.max(1, Math.round(x.size / 1024))} KB)` : ''}</a>`).join('') : '';
-  f.naechster.value = c?.naechster || ''; f.wiedervorlage.value = c?.wiedervorlage || '';
-  const ml = $('mailLink'); ml.hidden = !c?.gmailUrl; if (c?.gmailUrl) ml.href = c.gmailUrl;
-  const vl = $('verlauf'); vl.hidden = !c?.verlauf?.length; vl.textContent = (c?.verlauf || []).slice(-8).join('\n');
-  const ms = (c?.nachrichten || []).slice().reverse(); const ml2 = $('msgList'); ml2.hidden = !ms.length;
-  ml2.innerHTML = ms.length ? '<b style="font-size:.85rem;color:var(--muted)">Gesendete E-Mails</b>' + ms.map((m) => `<details><summary>${esc(m.betreff)} <small>· ${esc(new Date(m.datum).toLocaleDateString('de-DE'))}</small></summary><pre>${esc(m.text)}</pre></details>`).join('') : '';
-  renderCustomerTasks();
-  $('delBtn').hidden = !c;
-  $('editDlg').showModal();
-  if (c?.neu) save(c.id, { neu: false }).catch(() => {});
-}
-$('addBtn').onclick = () => openEdit(null);
-$('editForm').onsubmit = async (e) => {
-  e.preventDefault();
-  const f = e.target;
-  const data = {
-    status: f.status.value, name: f.name.value.trim(), email: f.email.value.trim(), telefon: f.telefon.value.trim(),
-    kanal: f.kanal.value, betrag: parseNum(f.betrag.value), anliegen: f.anliegen.value.trim(),
-    firma: f.firma.value.trim(), adresse: f.adresse.value.trim(),
-    rechnungsnr: f.rechnungsnr.value.trim(), notiz: f.notiz.value.trim(),
-    naechster: f.naechster.value.trim(), wiedervorlage: f.wiedervorlage.value || '',
-  };
-  if (!data.name && !data.email && !data.telefon) { f.name.focus(); return; }
-  $('saveBtn').disabled = true;
-  try {
-    if (editing) {
-      if (data.status !== editing.status) { data.statusManuell = true; data.statusSeit = new Date().toISOString(); Object.assign(data, paidPatch(editing, data.status)); }
-      await save(editing.id, { ...data, letzteAktivitaet: editing.letzteAktivitaet || new Date().toISOString() });
-    } else {
-      await create({ ...data, ...paidPatch(null, data.status), statusSeit: new Date().toISOString(), letzteAktivitaet: new Date().toISOString(), verlauf: [`${new Date().toLocaleDateString('de-DE')}: von Hand angelegt`] });
-    }
-    $('editDlg').close();
-  } catch (err) { setLine(dbMessage(err), true); }
-  finally { $('saveBtn').disabled = false; }
-};
-$('delBtn').onclick = async () => {
-  if (!editing || !confirm(`${editing.name || 'Diesen Auftrag'} wirklich löschen? Das kann nicht rückgängig gemacht werden.`)) return;
-  try { await db.doc('kunden/' + editing.id).delete(); $('editDlg').close(); } catch (err) { setLine(dbMessage(err), true); }
-};
-
-/* ---------- Datenbank ---------- */
-const dbMessage = (e) => e?.code === 'storage_full' ? 'Der Speicher dieses Browsers ist voll. Bitte Daten exportieren und alte Einträge löschen.' : 'Speichern fehlgeschlagen. Bitte noch einmal versuchen.';
-async function save(id, data) { await db.doc('kunden/' + id).update(data); }
-async function create(data) {
-  const id = 'k' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-  await db.doc('kunden/' + id).set(data);
-  return id;
-}
-
-/* ---------- Kunden zusammenführen ---------- */
-function findCustomer(u) {
-  if (u.kundeId) { const c = customers.find((x) => x.id === u.kundeId); if (c) return c; }
-  if (u.email) { const c = customers.find((x) => norm(x.email) === norm(u.email)); if (c) return c; }
-  if (u.telefon) {
-    const t = String(u.telefon).replace(/\D/g, '').slice(-9);
-    const c = customers.find((x) => x.telefon && String(x.telefon).replace(/\D/g, '').slice(-9) === t);
-    if (c) return c;
-  }
-  if (u.name) { const c = customers.find((x) => norm(x.name) === norm(u.name)); if (c) return c; }
-  return null;
-}
-async function applyUpdate(u, sourceNote) {
-  if (u && LEGACY[u.status]) u = { ...u, status: LEGACY[u.status] };
-  if (!u || !STATUS.some((s) => s.id === u.status)) return 'skip';
-  const now = new Date().toLocaleDateString('de-DE');
-  const ex = findCustomer(u);
-  const line = `${now}: ${sourceNote}${u.zusammenfassung ? ' – ' + u.zusammenfassung : ''}`;
-  if (!ex) {
-    await create({
-      name: u.name || '', email: u.email || '', telefon: u.telefon || '', kanal: u.kanal || 'E-Mail',
-      anliegen: u.anliegen || '', status: u.status, statusSeit: u.datum || new Date().toISOString(), betrag: typeof u.betrag === 'number' ? u.betrag : null,
-      rechnungsnr: u.rechnungsnr || '', notiz: '', letzteAktivitaet: u.datum || new Date().toISOString(),
-      gmailUrl: u.gmailUrl || '', verlauf: [line], neu: true,
-    });
-    return 'neu';
-  }
-  const patch = { verlauf: [...(ex.verlauf || []), line].slice(-20) };
-  // Status nur nach vorne bewegen (oder auf „Abgesagt“), nie automatisch zurück
-  const forward = u.status === 'abgesagt' || (ORDER[u.status] ?? -1) > (ORDER[ex.status] ?? -1);
-  if (forward && !DONE.has(ex.status)) { patch.status = u.status; patch.statusSeit = u.datum || new Date().toISOString(); patch.neu = true; }
-  for (const k of ['name', 'email', 'telefon', 'anliegen', 'rechnungsnr']) if (!ex[k] && u[k]) patch[k] = u[k];
-  if (typeof u.betrag === 'number' && u.betrag > 0 && (!ex.betragAusRechnung || u.status === 'rechnung')) {
-    patch.betrag = u.betrag;
-    if (u.status === 'rechnung' || u.rechnungsnr) patch.betragAusRechnung = true;
-  }
-  if (u.gmailUrl) patch.gmailUrl = u.gmailUrl;
-  if (u.datum && String(u.datum) > String(ex.letzteAktivitaet || '')) patch.letzteAktivitaet = u.datum;
-  await save(ex.id, patch);
-  return patch.status ? 'status' : 'aktualisiert';
-}
-
-/* ---------- KI-Auswertung ---------- */
-const RULES = `Du pflegst die Kundenübersicht von LayerForm (3D-Druck und CAD-Konstruktion, Inhaber Benjamin Ridel, Kleinunternehmer).
-Eigene Adressen: ${OWN.join(', ')}. Nachrichten von diesen Adressen hat Benjamin geschrieben.
-Statuswerte in Reihenfolge:
-- neu: Kunde fragt erstmals an (auch E-Mails „Neue Anfrage über den Preisrechner“ / „Druckanfrage von …“; dann ist der Kunde die Person in der Anfrage, Kanal „Preisrechner“).
-- klaerung: Rückfragen laufen, noch kein Preis genannt.
-- angebot: Benjamin hat einen Preis oder ein Angebot geschickt.
-- zugesagt: Kunde hat das Angebot angenommen.
-- rechnung: Rechnung wurde verschickt (z. B. „Rechnung RE2026-… von LayerForm“ aus Lexware an den Kunden), Zahlung offen. Rechnungsnummer übernehmen. Der Rechnungsbetrag aus dieser Mail (z. B. „Betrag“, „Gesamtbetrag“, „Rechnungsbetrag“, „… €“) ist der verbindliche Preis: immer als betrag übernehmen.
-- Angebote aus Lexware (z. B. „Angebot AG… von LayerForm“) bedeuten Status angebot; ein darin genannter Betrag ist der Angebotspreis.
-- bezahlt: Zahlung des Kunden ist eindeutig eingegangen bzw. bestätigt; Druck läuft.
-- versendet: Ware verschickt oder übergeben (Versandbestätigung, Sendungsnummer, Abholung).
-- abgeschlossen: Auftrag erledigt, z. B. Kunde bestätigt Erhalt.
-- abgesagt: Kunde lehnt ab oder bricht ab.
-Ignoriere alles, was kein Kunde von LayerForm ist: Banken, PayPal, Shops und Lieferanten (auch Filamentkäufe), Newsletter, Software-Dienste (Resend, Vercel, Google, Lexware-Systemmails ohne Kunde), Sicherheits- und Kontomeldungen, private Mails.
-Antworte NUR mit JSON: {"updates":[{"kundeId":string|null,"name":string,"email":string,"telefon":string,"kanal":"E-Mail"|"Preisrechner"|"WhatsApp"|"Kleinanzeigen"|"Sonstiges","anliegen":string (max. 60 Zeichen, worum es geht),"status":string,"betrag":number|null (Euro, falls genannt),"rechnungsnr":string,"datum":string (ISO der letzten relevanten Nachricht),"zusammenfassung":string (max. 80 Zeichen, was zuletzt passiert ist),"ref":string}]}
-Ein Eintrag pro Kunde und Vorgang. Ist ein Kunde schon in der Liste „Bekannte Kunden“, setze dessen kundeId. Erfinde nichts; unbekannte Felder als leeren Text bzw. null.`;
-
-function knownList() {
-  return customers.slice(0, 150).map((c) => ({ kundeId: c.id, name: c.name, email: c.email, telefon: c.telefon, status: c.status }));
-}
-
-/* ---------- Gmail ---------- */
-function mcpProblem(e) {
-  switch (e?.code) {
-    case 'google_not_connected': return { text: 'Gmail ist noch nicht verbunden.', action: { label: 'Gmail verbinden', fn: () => { location.href = '/api/intern/google-auth?t=' + encodeURIComponent(TOKEN); } } };
-    case 'unauthorized': return { text: 'Die Sitzung ist abgelaufen.', action: { label: 'Neu anmelden', fn: () => location.reload() } };
-    case 'not_configured': return { text: 'Die Gmail-Anbindung ist auf dem Server noch nicht eingerichtet (Google-Zugangsdaten fehlen).' };
-    case 'db_not_configured': return { text: 'Die Datenbank ist auf dem Server nicht erreichbar. Bitte in Vercel prüfen, ob Upstash mit dem Projekt verbunden ist.' };
-    case 'google_auth_error': case 'upstream_error': case 'server_error': return { text: e.message || 'Gmail meldet einen Fehler.', action: { label: 'Gmail neu verbinden', fn: () => { location.href = '/api/intern/google-auth?t=' + encodeURIComponent(TOKEN); } } };
-    case 'needs_reauth': return { text: 'Die Gmail-Verbindung ist abgelaufen.', action: { label: 'Gmail neu verbinden', fn: () => { location.href = '/api/intern/google-auth?t=' + encodeURIComponent(TOKEN); } } };
-    case 'blocked_by_policy': case 'approval_required': return { text: 'Gmail ist für diese Seite durch eine Richtlinie gesperrt.' };
-    case 'rate_limited': return { text: 'Gmail meldet zu viele Anfragen. Bitte in einer Minute noch einmal versuchen.' };
-    case 'tool_error': return { text: 'Gmail meldet einen Fehler: ' + (e.message || 'unbekannt') };
-    default: return { text: `Gmail ist gerade nicht erreichbar${e?.code ? ' (' + e.code + (e.message ? ': ' + e.message : '') + ')' : ''}. Bitte gleich noch einmal versuchen.` };
-  }
-}
-const payloadOf = (r) => {
-  if (r?.payload !== undefined) return r.payload;
-  const t = r?.content?.find?.((b) => b.type === 'text')?.text;
-  try { return t ? JSON.parse(t) : null; } catch { return null; }
-};
-async function gmail(tool, input) {
-  try { return payloadOf(await mcp.callTool(GMAIL, tool, input)); }
-  catch (e) {
-    if (e?.retryable) {
-      await new Promise((r) => setTimeout(r, Math.min(e.retryAfterMs || 1500, 8000) + Math.random() * 700));
-      return payloadOf(await mcp.callTool(GMAIL, tool, input));
-    }
-    throw e;
-  }
-}
-const strip = (t) => String(t || '').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/[ \t\u034f\ufeff]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
-
-let syncing = false;
-/* ---------- E-Mail auswerten (feste Regeln, keine KI) ---------- */
-function cleanBody(t) {
-  let x = String(t || '').replace(/\r/g, '');
-  const cut = x.search(/^(Am|On) .{4,160}(schrieb|wrote)|^-{2,} ?(Original|Ursprüngliche)|^Von: .+\n(Gesendet|Datum|An):|^From: .+\n(Sent|Date|To):|^-- $/mi);
-  if (cut > 0) x = x.slice(0, cut);
-  return x.split('\n').filter((l) => !/^\s*>/.test(l)).join('\n').replace(/\n{3,}/g, '\n\n').trim();
-}
-function analyseMail(full) {
-  const msgs = (full?.messages || []).filter((m) => !isOwn(m.sender));
-  if (!msgs.length) return null;
-  const firstC = msgs[0], lastC = msgs[msgs.length - 1];
-  const raw = msgs.map((m) => m.plaintextBody || m.snippet || '').join('\n');
-  let name = (firstC.senderName || '').replace(/["']/g, '').trim();
-  if (!name || name.includes('@')) name = '';
-  const phones = (raw.match(/(?:\+49|0049|\b0)\s?[1-9][\d\s\/()-]{6,16}\d/g) || []).map((p) => p.trim()).filter((p) => !p.replace(/\D/g, '').endsWith('17685922649'));
-  const menge = (raw.match(/\b(\d{1,5})\s*(?:stück|stk\.?|teile|exemplare)\b/i) || [])[1];
-  const material = [...new Set((raw.match(/\b(PLA|PETG|ABS|ASA|TPU)\b/gi) || []).map((m) => m.toUpperCase()))].join(', ');
-  const masse = (raw.match(/\d+(?:[.,]\d+)?\s*[x×]\s*\d+(?:[.,]\d+)?(?:\s*[x×]\s*\d+(?:[.,]\d+)?)?\s*(?:mm|cm)\b/i) || [])[0];
-  const termin = (raw.match(/\b(?:bis|zum|spätestens)\s+(?:zum\s+)?\d{1,2}\.\s?\d{1,2}\.(?:\s?\d{2,4})?/i) || [])[0];
-  const anhaenge = msgs.flatMap((m) => (m.attachments || []).filter((a) => a.attachmentId).map((a) => ({ name: a.filename, m: a.messageId || m.id, a: a.attachmentId, typ: a.mimeType, size: a.size || 0 })));
-  const eck = [menge && `Stückzahl: ${menge}`, material && `Material: ${material}`, masse && `Maße: ${masse}`, termin && `Termin: ${termin}`, anhaenge.length && `Anhänge: ${anhaenge.map((x) => x.name).join(', ')}`].filter(Boolean);
-  return {
-    name, telefon: phones[0] || '', anhaenge,
-    eckdaten: eck.length ? 'Erkannt: ' + eck.join(' · ') : '',
-    text: cleanBody(lastC.plaintextBody || lastC.snippet).slice(0, 2500),
-  };
-}
-const anhangUrl = (x) => `/api/intern/anhang?m=${encodeURIComponent(x.m)}&a=${encodeURIComponent(x.a)}&n=${encodeURIComponent(x.name)}&ty=${encodeURIComponent(x.typ || '')}&t=${encodeURIComponent(TOKEN)}`;
-
-/* Abgleich ohne KI: feste Regeln für Lexware- und Preisrechner-Mails, alles andere landet unter „Mögliche Leads“ */
-const ownRe = new RegExp(OWN.map((a) => a.replace(/[.]/g, '\\.')).join('|'), 'i');
-const isOwn = (addr) => ownRe.test(addr || '');
-const emailIn = (t) => (String(t || '').match(/[\w.+-]+@[\w-]+\.[\w.-]+/g) || []).find((a) => !isOwn(a)) || '';
-async function syncGmail() {
-  if (syncing || !mcp || !db) return;
-  syncing = true; $('syncBtn').disabled = true; $('syncIcon').classList.add('spin');
-  let made = 0, moved = 0, leads = 0;
-  try {
-    const since = meta.lastSync ? Math.max(2, Math.ceil((Date.now() - new Date(meta.lastSync)) / 86400000) + 1) : 60;
-    // nur Mails mit dem Gmail-Label „Lead“ (setzt der Gemini-Workflow in Google Workspace)
-    const query = `label:Lead newer_than:${Math.max(since, meta.lastSync ? since : 90)}d -in:spam -in:trash`;
-    setLine('Postfach wird abgeglichen …');
-    let threads = [], token;
-    const pages = meta.lastSync ? 4 : 2; // erster Abgleich kleiner, um das Google-Kontingent zu schonen
-    for (let page = 0; page < pages; page++) {
-      let res;
-      try { res = await gmail('search_threads', { query, pageSize: 50, known: meta.processed, ...(token ? { pageToken: token } : {}) }); }
-      catch (e) { if (e?.code === 'rate_limited' && threads.length) break; throw e; } // Teilergebnis verarbeiten, Rest beim nächsten Abgleich
-      threads.push(...(res?.threads || []));
-      token = res?.nextPageToken; if (!token) break;
-    }
-    // Jede Unterhaltung mit dem Label „Lead“ wird ein Kunde bzw. beim bekannten Kunden ergänzt. Keine weiteren Abrufe.
-    const stamp = (t) => t.historyId || (t.messages || []).slice(-1)[0]?.id;
-    const fresh = threads.filter((t) => !t.unchanged && (t.messages || []).length && meta.processed[t.id] !== stamp(t));
-
-    for (const t of fresh) {
-      const msgs = t.messages || [];
-      const last = msgs[msgs.length - 1];
-      const first = msgs[0];
-      const url = t.viewUrl || '';
-      const date = last?.date || new Date().toISOString();
-      let r = null;
-      const rechner = msgs.find((m) => /Druckanfrage von|Anfrage über den Preisrechner/i.test(m.subject || ''));
-      if (rechner) {
-        // Anfrage aus dem Preisrechner: Name aus dem Betreff, E-Mail aus dem Vorschautext
-        const name = ((rechner.subject || '').match(/Druckanfrage von (.+?)(?:\s*\(|$)/) || [])[1] || '';
-        const est = parseNum(((rechner.snippet || '').match(/Richtpreis[^:]*:\s*([\d.,]+)\s*€/) || [])[1]);
-        r = await applyUpdate({ name, email: emailIn(rechner.snippet), status: 'austausch', kanal: 'Preisrechner', anliegen: 'Anfrage über den Preisrechner', betrag: est ?? undefined, datum: rechner.date, zusammenfassung: 'Anfrage über den Preisrechner', gmailUrl: url }, 'Preisrechner');
-      } else {
-        const ext = msgs.flatMap((m) => [m.sender, ...(m.toRecipients || [])]).find((a) => a && !isOwn(a));
-        if (!ext) { meta.processed[t.id] = stamp(t); continue; }
-        // Mail vollständig lesen und auswerten: Name, Telefon, Nachricht, Eckdaten, Anhänge
-        let info = null;
-        try { info = analyseMail(await gmail('get_thread', { threadId: t.id, messageFormat: 'FULL_CONTENT' })); }
-        catch (e) { if (['needs_reauth', 'google_not_connected', 'unauthorized'].includes(e?.code)) throw e; }
-        const subj = (first?.subject || '').replace(/^((AW|RE|WG|FW|Fwd):\s*)+/i, '').slice(0, 80);
-        const known = customers.find((c) => norm(c.email) === norm(ext) && !DONE.has(c.status));
-        const stampLine = `${new Date(date).toLocaleDateString('de-DE')}: E-Mail „${(last.subject || '').slice(0, 60)}“${info?.anhaenge.length ? ` mit ${info.anhaenge.length} Anhang/Anhängen` : ''}`;
-        if (known) {
-          const seen = new Set((known.anhaenge || []).map((x) => x.a));
-          await save(known.id, {
-            letzteAktivitaet: date > (known.letzteAktivitaet || '') ? date : known.letzteAktivitaet, gmailUrl: url, neu: true,
-            telefon: known.telefon || info?.telefon || '', name: known.name || info?.name || '',
-            notiz: info?.text ? [known.notiz, `${new Date(date).toLocaleDateString('de-DE')}:\n${info.text}`].filter(Boolean).join('\n\n').slice(-4000) : known.notiz || '',
-            anhaenge: [...(known.anhaenge || []), ...(info?.anhaenge || []).filter((x) => !seen.has(x.a))].slice(-40),
-            verlauf: [...(known.verlauf || []), stampLine].slice(-20),
-          });
-          r = 'aktualisiert';
-        } else {
-          await create({
-            name: info?.name || '', email: ext, telefon: info?.telefon || '', firma: '', adresse: '', kanal: 'E-Mail',
-            anliegen: subj || 'Anfrage per E-Mail', status: 'austausch', statusSeit: date, betrag: null, rechnungsnr: '',
-            notiz: [info?.eckdaten, info?.text].filter(Boolean).join('\n\n').slice(0, 4000), anhaenge: info?.anhaenge || [], dateien: [],
-            letzteAktivitaet: date, gmailUrl: url, verlauf: [stampLine], neu: true,
-          });
-          r = 'neu';
-        }
-      }
-      if (r === 'neu') made++; else if (r === 'status') moved++; else if (r === 'aktualisiert') leads++;
-      meta.processed[t.id] = stamp(t);
-    }
-    fresh.forEach((t) => { meta.processed[t.id] = stamp(t); });
-    await finishSync();
-    await reloadCustomers(); await loadInbox();
-    const parts = [made && `${made} neue Kunden`, moved && `${moved} Statusänderungen`, leads && `${leads} Kunden aktualisiert`].filter(Boolean);
-    setLine(parts.length ? `Abgeglichen: ${parts.join(', ')}.` : `Abgeglichen, nichts Neues. ${new Date().toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })} Uhr`);
-  } catch (e) {
-    if (e && typeof e.code === 'string') { const p = mcpProblem(e); setLine(p.text, true, p.action); }
-    else setLine('Der Abgleich ist fehlgeschlagen. Bitte noch einmal versuchen.', true, { label: 'Erneut', fn: syncGmail });
-  } finally {
-    syncing = false; $('syncBtn').disabled = !mcp || !db; $('syncIcon').classList.remove('spin');
-  }
-}
-
-/* ---------- Mögliche Leads (ohne KI) ---------- */
-let inbox = [];
-async function loadInbox() {
-  try { const snap = await db.collection('posteingang').get(); inbox = snap.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => String(b.datum).localeCompare(String(a.datum))); }
-  catch { inbox = []; }
-  renderInbox();
-}
-function renderInbox() {
-  const box = $('inbox');
-  box.hidden = !inbox.length;
-  if (!inbox.length) { box.innerHTML = ''; return; }
-  box.innerHTML = `<h2>Mögliche Leads <span>${inbox.length} zum Prüfen</span></h2><ul></ul>`;
-  const ul = box.querySelector('ul');
-  for (const m of inbox.slice(0, 15)) {
-    const li = document.createElement('li'); li.className = 'lead';
-    li.innerHTML = `<div class="lbl"><b>${esc(m.betreff || '(ohne Betreff)')}</b><small>${esc(m.email)} · ${esc(ago(m.datum))}</small>${m.text ? `<p>${esc(m.text)}</p>` : ''}</div>
-      <div class="lead-act"><button class="mini primary">Als Kunde</button><button class="mini">Ignorieren</button>${m.url ? `<a class="mini" href="${esc(m.url)}" target="_blank" rel="noopener">Öffnen</a>` : ''}</div>`;
-    const [add, skip] = li.querySelectorAll('button');
-    add.onclick = async () => {
-      await create({ name: '', email: m.email, telefon: '', kanal: 'E-Mail', anliegen: (m.betreff || '').slice(0, 60), status: 'austausch', statusSeit: m.datum, betrag: null, rechnungsnr: '', notiz: '', letzteAktivitaet: m.datum, gmailUrl: m.url || '', verlauf: [`${new Date().toLocaleDateString('de-DE')}: aus E-Mail übernommen`], neu: true });
-      await db.doc('posteingang/' + m.id).delete(); await loadInbox(); await reloadCustomers();
-    };
-    skip.onclick = async () => { await db.doc('posteingang/' + m.id).delete(); await loadInbox(); };
-    ul.append(li);
-  }
-}
-
-async function finishSync() {
-  // nur die letzten 600 Unterhaltungen merken
-  const keys = Object.keys(meta.processed); if (keys.length > 600) keys.slice(0, keys.length - 600).forEach((k) => delete meta.processed[k]);
-  meta.lastSync = new Date().toISOString();
-  await db.doc('meta/sync').set({ processed: meta.processed, lastSync: meta.lastSync });
-}
-$('syncBtn').onclick = syncGmail;
-
-/* ---------- WhatsApp ---------- */
-$('waBtn').onclick = () => { $('waMsg').textContent = ''; $('waDlg').showModal(); };
-const waDrop = $('waDrop');
-['dragenter', 'dragover'].forEach((t) => waDrop.addEventListener(t, (e) => { e.preventDefault(); waDrop.classList.add('over'); }));
-['dragleave', 'drop'].forEach((t) => waDrop.addEventListener(t, (e) => { e.preventDefault(); waDrop.classList.remove('over'); }));
-waDrop.addEventListener('drop', (e) => readWa(e.dataTransfer.files[0]));
-$('waFile').onchange = (e) => readWa(e.target.files[0]);
-async function readWa(file) {
-  if (!file) return;
-  if (file.size > 5 * 1024 * 1024) { $('waMsg').textContent = 'Die Datei ist zu groß. Bitte ohne Medien exportieren.'; return; }
-  $('waText').value = await file.text();
-  $('waMsg').textContent = `${file.name} geladen.`;
-}
-$('waGo').onclick = async () => {
-  const raw = $('waText').value.trim();
-  if (!raw) { $('waMsg').textContent = 'Bitte zuerst einen Chat einfügen.'; return; }
-  if (!sample || !db) { $('waMsg').textContent = 'Die Auswertung ist in dieser Ansicht nicht verfügbar.'; return; }
-  $('waGo').disabled = true; $('waMsg').textContent = 'Chat wird ausgewertet …';
-  try {
-    const chat = raw.length > 14000 ? raw.slice(-14000) : raw; // die neuesten Nachrichten zählen
-    const input = `${RULES}\nDies ist ein exportierter WhatsApp-Chat zwischen Benjamin (LayerForm) bzw. seinem KI-Agenten und genau einem Kunden. Kanal ist „WhatsApp“. Telefonnummer übernehmen, falls im Export sichtbar. ref = "whatsapp".\n\nBekannte Kunden:\n${JSON.stringify(knownList())}\n\nChat:\n${chat}`;
-    const out = await sample.json(input, { modelTier: 'default' });
-    const u = (out?.updates || [])[0];
-    if (!u) { $('waMsg').textContent = 'In diesem Chat wurde kein Kundenvorgang erkannt.'; return; }
-    const r = await applyUpdate({ ...u, kanal: 'WhatsApp' }, 'WhatsApp');
-    await reloadCustomers();
-    $('waMsg').textContent = r === 'neu' ? `${u.name || 'Kunde'} wurde angelegt.` : `${u.name || 'Kunde'} wurde aktualisiert.`;
-    $('waText').value = '';
-  } catch (e) {
-    $('waMsg').textContent = e?.code === 'not_granted' ? 'Die KI-Auswertung wurde nicht erlaubt.' : e?.code === 'rate_limited' ? 'Gerade ausgelastet, bitte gleich noch einmal.' : 'Die Auswertung ist fehlgeschlagen. Bitte noch einmal versuchen.';
-  } finally { $('waGo').disabled = false; }
-};
-
-/* ---------- Start ---------- */
-async function reloadCustomers() {
-  const snap = await db.collection('kunden').get();
-  customers = migrateStatus(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
-  render();
-}
-/* ===================== Kalkulator (Werte wie src/pricing.ts der Website) ===================== */
-const P = {
-  filament: { PLA: 15, PETG: 16, ABS: 18, ASA: 26 }, // € pro 1000 g, TPU manuell
-  ausschuss: 0.1, margeStd: 100, margeVorlagen: [50, 100, 150, 200],
-  satz: 2.0, pauschale: 3.0, arbeit: 30, cad: 45,
-  rabatt: [{ ab: 25, p: 10 }, { ab: 100, p: 20 }],
-  handling: 0.5,   // € pro Teil: abnehmen, entgraten, prüfen, einzeln verpacken
-  minStk: 2.0,     // € Mindestpreis pro Teil (ohne CAD und Versand)
-  strom: 0.25 * 0.40, verschleiss: 0.25, // Strom: 250 W × 0,40 € pro kWh = 0,10 € pro Druckstunde
-  zusatz: [
-    { id: 'paket-klein', name: 'Kleines Paket', preis: 0.32 },
-    { id: 'paket-gross', name: 'Großes Paket', preis: 0.4 },
-    { id: 'verpackung', name: 'Verpackungsmaterial', preis: 0.3 },
-    { id: 'versandtasche', name: 'Versandtasche', preis: 0.18 },
-  ],
-  mwst: 'Gemäß § 19 UStG wird keine Umsatzsteuer berechnet.',
-};
-const MATS = ['PLA', 'PETG', 'ABS', 'ASA', 'TPU'];
-const num = (x) => { let t = String(x ?? '').trim().replace(/\s/g, ''); if (!t) return 0; if (t.includes(',') && t.includes('.')) t = t.replace(/\./g, ''); const v = parseFloat(t.replace(',', '.')); return isFinite(v) && v >= 0 ? v : NaN; };
-const cent = (v) => Math.round(v * 100) / 100;
-const fmtN = (v) => String(Math.round(v * 100) / 100).replace('.', ',');
-const newPlate = (mat = 'PLA') => ({ mat1: mat, tpu1: '', g1: '', h: '', m: '', multi: false, mat2: 'PETG', tpu2: '', g2: '', purge: '', teile: 1, mal: 1 });
-const emptyCalc = () => ({ plates: [newPlate()], nach: '', cad: '', mm: String(P.margeStd), satz: '2', pausch: '3', handling: '0,5', minStk: '2', extras: {} });
-let calc = emptyCalc();
-let extraStore = { items: null };      // eigene Zusatzpositionen (in der Datenbank, auf allen Geräten gleich)
-let kalkHist = [];
-const ui = { details: false, rates: false, editEx: false, label: '' };
-const extraList = () => extraStore.items || P.zusatz;
-const kgOf = (m, tpu) => (m === 'TPU' ? num(tpu) : P.filament[m]);
-
-function compute() {
-  const bad = (x) => Number.isNaN(x);
-  const n = { nach: num(calc.nach), arbeit: num(calc.arbeit ?? String(P.arbeit)), cad: num(calc.cad), mm: num(calc.mm), satz: num(calc.satz), pausch: num(calc.pausch), handling: num(calc.handling ?? P.handling), minStk: num(calc.minStk ?? P.minStk) };
-  if (Object.values(n).some(bad)) return null;
-  // erst jedes Teil einzeln, dann der Auftrag
-  const items = [];
-  for (const [idx, p] of calc.plates.entries()) {
-    const g1 = num(p.g1), h = num(p.h), m = num(p.m), g2 = num(p.g2), pu = num(p.purge);
-    if ([g1, h, m, g2, pu].some(bad) || !(g1 > 0) || !(h * 60 + m > 0)) return null;
-    const k1 = kgOf(p.mat1, p.tpu1); if (!(k1 > 0)) return null;
-    const mal = Math.max(1, p.mal), menge = Math.max(1, p.teile) * mal;
-    let einkauf = g1 / 1000 * k1 * mal, gramm = g1 * mal;
-    if (p.multi) {
-      const k2 = kgOf(p.mat2, p.tpu2); if (!(k2 > 0)) return null;
-      einkauf += (g2 / 1000 * k2 + pu / 1000 * (k1 + k2) / 2) * mal; gramm += (g2 + pu) * mal;
-    }
-    const stunden = (h + m / 60) * mal;
-    const mats = p.multi ? `${p.mat1} + ${p.mat2}` : p.mat1;
-    items.push({ name: (p.name || '').trim() || `Teil ${idx + 1}`, mats, menge, einkauf, gramm, stunden });
-  }
-  const teile = items.reduce((a, x) => a + x.menge, 0);
-  const einkauf = items.reduce((a, x) => a + x.einkauf, 0);
-  const gramm = items.reduce((a, x) => a + x.gramm, 0);
-  const stunden = items.reduce((a, x) => a + x.stunden, 0);
-  const mitAusschuss = einkauf * (1 + P.ausschuss);
-  const material = mitAusschuss * (1 + n.mm / 100);
-  const maschine = stunden * n.satz;
-  const produkt = material + maschine;
-  // Nacharbeit wird für den ganzen Auftrag eingetragen (nicht pro Teil)
-  const nacharbeit = n.nach / 60 * n.arbeit;
-  const cadK = n.cad / 60 * P.cad;
-  const chosen = extraList().filter((e) => (calc.extras[e.id] || 0) > 0);
-  const zusatz = chosen.reduce((a, e) => a + e.preis * calc.extras[e.id], 0);
-  const handling = n.handling * teile;
-  const pauschInPreis = !!calc.pauschInPreis;
-
-  // Jedes Teil wird für sich berechnet: Material, Druckzeit, Handling, Mengenrabatt und Mindestpreis.
-  // Danach werden die Teile nur addiert, es gibt keinen Durchschnitt über verschiedene Teile.
-  let rabatt = 0, minAufschlag = 0;
-  const rabattStufen = [];
-  const basisPositionen = items.map((x) => {
-    const mat = x.einkauf * (1 + P.ausschuss) * (1 + n.mm / 100);
-    const masch = x.stunden * n.satz;
-    const rP = P.rabatt.filter((r) => x.menge >= r.ab).reduce((a, r) => Math.max(a, r.p), 0);
-    const rab = (mat + masch) * rP / 100;
-    if (rP) rabattStufen.push(`${x.name}: ${rP} %`);
-    let teil = mat + masch - rab + n.handling * x.menge;
-    const minT = Math.max(0, x.menge * n.minStk - teil);
-    teil += minT;
-    rabatt += rab; minAufschlag += minT;
-    // Versand/Verpackung und auf Wunsch die Pauschale nach Stückzahl auf die Teile verteilen
-    teil += zusatz * x.menge / teile + (pauschInPreis ? n.pausch * x.menge / teile : 0);
-    return { ...x, teil, rabattP: rP };
-  });
-  // Nacharbeit proportional zu den bisherigen Positionskosten verteilen,
-  // vor der einmaligen Rundung der Stückpreise. Fixpositionen bleiben separat.
-  const basisSumme = basisPositionen.reduce((a, x) => a + x.teil, 0);
-  const positionen = basisPositionen.map((x) => {
-    const anteil = basisSumme > 0 ? x.teil / basisSumme : x.menge / teile;
-    const teil = x.teil + nacharbeit * anteil;
-    const einzel = Math.ceil(Math.round(teil / x.menge * 10000) / 100) / 100; // auf volle Cent aufrunden
-    return { name: x.name, mats: x.mats, menge: x.menge, einzel, summe: cent(einzel * x.menge), rabattP: x.rabattP };
-  });
-  const rabattP = items.length === 1 ? positionen[0].rabattP : 0;
-  if (!pauschInPreis && n.pausch > 0) positionen.push({ name: 'Bearbeitungspauschale', menge: 1, einzel: cent(n.pausch), summe: cent(n.pausch), fix: true });
-  if (cadK > 0) positionen.push({ name: `CAD-Konstruktion (${fmtN(n.cad)} min)`, menge: 1, einzel: cent(cadK), summe: cent(cadK), fix: true });
-  // Endpreis = Summe der Positionen, damit die Rechnung exakt aufgeht
-  const gesamt = cent(positionen.reduce((a, x) => a + x.summe, 0));
-  const kosten = mitAusschuss + stunden * (P.strom + P.verschleiss) + zusatz;
-  return {
-    einkauf: cent(einkauf), mitAusschuss: cent(mitAusschuss), material: cent(material), stunden, satz: n.satz, maschine: cent(maschine),
-    produkt: cent(produkt), rabattP, rabattStufen, sorten: items.length, rabatt: cent(rabatt), pausch: cent(n.pausch), nacharbeit: cent(nacharbeit), nachMin: n.nach, arbeitSatz: n.arbeit,
-    handling: cent(handling), handlingStk: n.handling, minAufschlag: cent(minAufschlag), minStk: n.minStk,
-    cad: cent(cadK), zusatz: cent(zusatz), chosen, gesamt, teile, gramm, proStueck: cent(gesamt / teile), mm: n.mm,
-    positionen, pauschInPreis,
-    kosten: { material: cent(mitAusschuss), strom: cent(stunden * P.strom), verschleiss: cent(stunden * P.verschleiss), zusatz: cent(zusatz), summe: cent(kosten) },
-    gewinn: cent(gesamt - kosten),
-  };
-}
-
-const positionsText = (r) => r.positionen.map((x, i) => `${i + 1}. ${x.name}${x.mats ? ` (${x.mats})` : ''}: ${x.menge} × ${euro(x.einzel)} = ${euro(x.summe)}`).join('\n') + `\nGesamt: ${euro(r.gesamt)}`;
-
-function offerText(r) {
-  const mats = [...new Set(calc.plates.flatMap((p) => (p.multi ? [p.mat1, p.mat2] : [p.mat1])))];
-  const matTxt = mats.length > 1 ? `${mats.slice(0, -1).join(', ')} und ${mats[mats.length - 1]}` : mats[0];
-  const L = ['Hallo,', '', 'vielen Dank für Ihre Anfrage. Gerne fertige ich Ihr Teil im 3D-Druck:', '', `Material: ${matTxt}`, `Stückzahl: ${r.teile}`];
-  if (r.cad > 0) L.push('inklusive CAD-Konstruktion');
-  if (r.nacharbeit > 0) L.push('inklusive Nacharbeit');
-  if (r.chosen.length) L.push('inklusive Verpackung');
-  const druckPos = r.positionen.filter((x) => !x.fix);
-  if (r.positionen.length > 1 || druckPos.some((x) => x.menge > 1)) {
-    L.push('', ...r.positionen.map((x) => `${x.name}: ${x.menge} × ${euro(x.einzel)} = ${euro(x.summe)}`), '', `Gesamtpreis: ${euro(r.gesamt)}`);
-  } else L.push('', `Preis: ${euro(r.gesamt)}`);
-  if (r.rabattStufen.length) L.push('Mengenrabatt ist bereits abgezogen.');
-  L.push(P.mwst, '', 'Wenn das für Sie passt, geben Sie mir kurz Bescheid. Ich erstelle Ihnen dann die Rechnung und starte den Druck, sobald die Zahlung eingegangen ist.', '',
-    'Für die Rechnung benötige ich Ihren Vor- und Nachnamen, Ihre Adresse und Ihre E-Mail-Adresse. Falls Sie mir diese Daten noch nicht geschickt haben, senden Sie sie mir gerne direkt mit Ihrer Zusage:',
-    '- Vor- und Nachname', '- Adresse', '- E-Mail-Adresse', '', 'Viele Grüße', 'LayerForm', 'www.layer-form.de');
-  return L.join('\n');
-}
-async function copyText(t) {
-  try { await navigator.clipboard.writeText(t); return true; }
-  catch { const ta = document.createElement('textarea'); ta.value = t; document.body.append(ta); ta.select(); let ok = false; try { ok = document.execCommand('copy'); } catch {} ta.remove(); return ok; }
-}
-function flash(btn, txt) { const old = btn.innerHTML; btn.textContent = txt; setTimeout(() => { btn.innerHTML = old; }, 1500); }
-
-/* ---------- Ergebnis oben ---------- */
-function renderPositions(r) {
-  const box = $('posBox'); if (!box) return;
-  if (!r) { box.innerHTML = '<b>Rechnungspositionen</b><p class="note" style="margin-top:6px">Erscheinen, sobald Gewicht und Druckzeit eingetragen sind.</p>'; return; }
-  box.innerHTML = `<div class="box-h"><b>Rechnungspositionen</b><button class="linkbtn" style="text-decoration:none;color:var(--cyan)" data-a="copyPos">Kopieren</button></div>
-    <table class="pos"><thead><tr><th>Position</th><th>Menge</th><th>Einzel</th><th>Gesamt</th></tr></thead><tbody>
-    ${r.positionen.map((x) => `<tr><td>${esc(x.name)}${x.mats ? `<small>${esc(x.mats)}</small>` : ''}</td><td>${x.menge}</td><td>${esc(euro(x.einzel))}</td><td>${esc(euro(x.summe))}</td></tr>`).join('')}
-    </tbody><tfoot><tr><td colspan="3">Gesamt</td><td>${esc(euro(r.gesamt))}</td></tr></tfoot></table>
-    ${r.zusatz > 0 ? `<p class="note" style="margin-top:8px">Versand und Verpackung (${esc(euro(r.zusatz))}) sind in den Stückpreisen enthalten.</p>` : ''}
-    <label class="toggle" style="height:auto;margin-top:10px"><input type="checkbox" data-a="pauschToggle" ${r.pauschInPreis ? 'checked' : ''}> Bearbeitungspauschale in die Stückpreise einrechnen</label>
-    <p class="note" style="margin-top:4px">${P.mwst}</p>`;
-}
-function renderResult() {
-  const r = compute();
-  renderPositions(r);
-  const box = $('kalkRes'); if (!box) return;
-  const tile = (k, v, win) => `<div class="tile${win ? ' win' : ''}"><p>${k}</p><b>${v != null ? esc(euro(v)) : '–'}</b></div>`;
-  const row = (k, v, cls = '') => `<div class="r ${cls}"><span>${esc(k)}</span><span>${esc(v)}</span></div>`;
-  const active = customers.filter((c) => !DONE.has(c.status)).sort((a, b) => String(a.name || a.email).localeCompare(String(b.name || b.email)));
-  box.innerHTML = `<div class="res-card">
-    <div class="res-row"><div><small>Endpreis${r && r.teile > 1 ? ` für ${r.teile} Teile` : ''}${r && r.sorten > 1 ? ` (${r.sorten} verschiedene)` : ''}</small><div class="price">${r ? esc(euro(r.gesamt)) : '– €'}</div>${r && r.sorten === 1 && r.teile > 1 ? `<div class="per">${esc(euro(r.positionen[0].einzel))} pro Stück</div>` : ''}${r && r.sorten > 1 ? `<div class="per">${r.positionen.filter((x) => !x.fix).map((x) => `${esc(x.name)}: ${x.menge} × ${esc(euro(x.einzel))}`).join('<br>')}</div>` : ''}</div>
-      <button class="copy" data-a="copyPrice" ${r ? '' : 'disabled'}>Preis kopieren</button></div>
-    <div class="tiles">${tile('Material', r?.material)}${tile('Maschine', r?.maschine)}${tile('Arbeit', r ? cent(r.pausch + r.nacharbeit + r.handling + r.cad) : null)}${tile('Gewinn', r?.gewinn, true)}</div>
-    ${r && r.rabattStufen.length ? `<p class="cyan-note">Mengenrabatt: ${esc(r.rabattStufen.join(', '))}</p>` : ''}
-    ${r && r.minAufschlag > 0 ? `<p class="cyan-note">Mindestpreis von ${euro(r.minStk)} pro Teil greift.</p>` : ''}
-    <div class="two-btn"><button class="ghost2" data-a="copyOffer" ${r ? '' : 'disabled'}>Angebot kopieren</button><button class="ghost2" data-a="shareOffer" ${r ? '' : 'disabled'}>Angebot senden</button></div>
-    ${r && active.length ? `<div class="assign"><select id="assignSel" aria-label="Kunde"><option value="">Bei Auftrag eintragen …</option>${active.map((c) => `<option value="${esc(c.id)}">${esc(c.name || c.email || c.telefon)}</option>`).join('')}</select><button class="ghost2" style="padding:0 14px" data-a="assign">Als Angebot</button></div>` : ''}
-    <button class="toggle-row" data-a="details" ${r ? '' : 'disabled'}>Aufschlüsselung <span>${ui.details ? '▲' : '▼'}</span></button>
-    ${ui.details && r ? `<div class="bd">
-      ${row(`Material (${fmtN(r.gramm)} g)`, euro(r.material))}
-      ${row(`Einkauf ${euro(r.einkauf)} + ${P.ausschuss * 100} % Ausschuss`, euro(r.mitAusschuss), 'sub')}
-      ${row(`+ ${r.mm} % Marge`, euro(cent(r.material - r.mitAusschuss)), 'sub')}
-      ${row(`Maschine ${fmtN(r.stunden)} h × ${euro(r.satz)}`, euro(r.maschine))}
-      ${row('Druck', euro(r.produkt), 's')}
-      ${r.rabatt > 0 ? row(r.sorten > 1 ? 'Mengenrabatt' : `Mengenrabatt ${r.rabattP} %`, '− ' + euro(r.rabatt)) : ''}
-      ${r.pausch > 0 ? row('Bearbeitungspauschale', euro(r.pausch)) : ''}
-      ${r.nacharbeit > 0 ? row(`Nacharbeit ${fmtN(r.nachMin)} min × ${euro(r.arbeitSatz)} / h`, euro(r.nacharbeit)) : ''}
-      ${r.handling > 0 ? row(`Handling ${r.teile} × ${euro(r.handlingStk)}`, euro(r.handling)) : ''}
-      ${r.minAufschlag > 0 ? row(`Mindestpreis ${euro(r.minStk)} pro Teil`, '+ ' + euro(r.minAufschlag)) : ''}
-      ${r.cad > 0 ? row('CAD-Konstruktion', euro(r.cad)) : ''}
-      ${r.chosen.map((e) => row(`${calc.extras[e.id] > 1 ? calc.extras[e.id] + ' × ' : ''}${e.name}`, euro(e.preis * calc.extras[e.id]))).join('')}
-      ${row('Endpreis', euro(r.gesamt), 's')}
-      <div style="border-top:1px solid var(--line);margin-top:6px;padding-top:6px">
-      ${row('Deine Kosten', euro(r.kosten.summe))}
-      ${row('Filament inkl. Ausschuss', euro(r.kosten.material), 'sub')}
-      ${row('Strom (250 W × 0,40 € / kWh = 0,10 € / h)', euro(r.kosten.strom), 'sub')}
-      ${row('Verschleiß (0,25 € / h)', euro(r.kosten.verschleiss), 'sub')}
-      ${r.kosten.zusatz > 0 ? row('Versand und Verpackung', euro(r.kosten.zusatz), 'sub') : ''}
-      ${row('Gewinn (für deine Arbeitszeit)', euro(r.gewinn), 's')}</div>
-      <p class="note" style="margin-top:6px">${P.mwst}</p></div>` : ''}
-  </div>`;
-}
-
-/* ---------- Eingaben ---------- */
-const field = (label, key, val, unit, mode = 'decimal', ph = '0', p = null) =>
-  `<div><span class="lbl">${label}</span><label class="inp${Number.isNaN(num(val)) ? ' bad' : ''}"><input inputmode="${mode}" autocomplete="off" placeholder="${ph}" value="${esc(val)}" data-k="${key}"${p != null ? ` data-p="${p}"` : ''} aria-label="${esc(label.replace(/<[^>]+>/g, ''))}"><span>${unit}</span></label></div>`;
-const matPicker = (val, key, p) => `<div class="mats" role="radiogroup">${MATS.map((m) => `<button type="button" role="radio" aria-checked="${val === m}" data-mat="${m}" data-k="${key}" data-p="${p}">${m}<small>${m === 'TPU' ? 'manuell' : P.filament[m] + ' €'}</small></button>`).join('')}</div>`;
-
-function renderKalk() {
-  const k = $('kalk'); if (!k) return;
-  const solo = calc.plates.length === 1;
-  const changed = num(calc.mm) !== P.margeStd || num(calc.satz) !== P.satz || num(calc.pausch) !== P.pauschale || num(calc.handling ?? P.handling) !== P.handling || num(calc.minStk ?? P.minStk) !== P.minStk || num(calc.arbeit ?? String(P.arbeit)) !== P.arbeit;
-  const exl = extraList();
-  k.innerHTML = `<div class="res" id="kalkRes"></div>
-  ${calc.plates.map((p, i) => `<section class="plate${solo ? '' : ' boxed'}">
-    <div class="plate-h"><label class="inp name-inp" style="flex:1"><input class="txt" autocomplete="off" placeholder="Teil ${i + 1} benennen, z. B. Halterung" value="${esc(p.name || '')}" data-k="name" data-p="${i}" aria-label="Name von Teil ${i + 1}"></label>${solo ? '' : `<button class="icon-round" data-a="delPlate" data-p="${i}" aria-label="Teil ${i + 1} entfernen">✕</button>`}</div>
-    <div><span class="lbl">Material</span>${matPicker(p.mat1, 'mat1', i)}</div>
-    ${p.mat1 === 'TPU' ? field('TPU-Preis', 'tpu1', p.tpu1, '€ / kg', 'decimal', 'z. B. 30', i) : ''}
-    ${field('Gewicht pro Stück (inkl. Stützen)', 'g1', p.g1, 'g', 'decimal', '0', i)}
-    <div class="grid2">${field('Druckzeit pro Stück', 'h', p.h, 'h', 'numeric', '0', i)}${field('Minuten', 'm', p.m, 'min', 'numeric', '0', i)}</div>
-    ${!p.multi ? `<button class="dash" data-a="multi" data-p="${i}">+ Zweites Material / AMS</button>` : `<div class="sub-box">
-      <div class="plate-h">Zweites Material<button class="icon-round" data-a="unmulti" data-p="${i}" aria-label="Zweites Material entfernen">✕</button></div>
-      ${matPicker(p.mat2, 'mat2', i)}
-      ${p.mat2 === 'TPU' ? field('TPU-Preis', 'tpu2', p.tpu2, '€ / kg', 'decimal', 'z. B. 30', i) : ''}
-      <div class="grid2">${field('Gewicht', 'g2', p.g2, 'g', 'decimal', '0', i)}${field('AMS-Spülung', 'purge', p.purge, 'g', 'decimal', '0', i)}</div>
-      <p class="note">Spülmenge zum Durchschnittspreis beider Materialien.</p></div>`}
-    <div><span class="lbl">Menge</span><div class="step qty"><button data-a="dec" data-f="mal" data-p="${i}" aria-label="Weniger">−</button><input inputmode="numeric" value="${p.mal}" data-k="mal" data-p="${i}" aria-label="Menge"><button data-a="inc" data-f="mal" data-p="${i}" aria-label="Mehr">+</button></div>
-      ${p.teile > 1 ? `<p class="note" style="margin-top:6px">Ältere Eingabe: ${p.teile} Teile pro Platte, wird mitgerechnet.</p>` : ''}</div>
-  </section>`).join('')}
-  <button class="dash cy" data-a="addPlate">+ Weiteres Teil hinzufügen</button>
-  <p class="note" style="margin-top:-8px">Gewicht und Zeit für ein Stück eintragen. Die Menge multipliziert Material, Druckzeit und Handling. Nacharbeit trägst du für den ganzen Auftrag ein. Ihre Kosten werden anteilig nach Positionskosten in die Stückpreise eingerechnet.</p>
-  <section class="box" id="posBox"></section>
-  <div class="grid2">${field('Nacharbeit gesamt', 'nach', calc.nach, 'min', 'numeric')}${field('CAD-Konstruktion', 'cad', calc.cad, 'min', 'numeric')}</div>
-  <p class="note" style="margin-top:-8px">CAD ${euro(P.cad)} pro Stunde. Mengenrabatt ab 25 Teilen 10 %, ab 100 Teilen 20 %.</p>
-
-  <section class="box">
-    <button class="box-h" data-a="rates"><span><b>Marge und Sätze</b><small class="${changed ? 'chg' : ''}">Material +${esc(calc.mm || 0)} % · Maschine ${esc(calc.satz || 0)} € / h · Pauschale ${esc(calc.pausch || 0)} € · Handling ${esc(calc.handling ?? '0,5')} € · min. ${esc(calc.minStk ?? '2')} € / Teil</small></span><span>${ui.rates ? '▲' : '▼'}</span></button>
-    ${ui.rates ? `<div style="display:flex;flex-direction:column;gap:12px;margin-top:12px">
-      <div class="chips" role="radiogroup" aria-label="Materialmarge">${P.margeVorlagen.map((v) => `<button role="radio" aria-checked="${num(calc.mm) === v}" data-a="mm" data-v="${v}">${v} %</button>`).join('')}</div>
-      ${field('Eigene Materialmarge', 'mm', calc.mm, '%', 'numeric')}
-      <div class="grid2">${field('Maschinenstundensatz', 'satz', calc.satz, '€ / h')}${field('Pauschale', 'pausch', calc.pausch, '€')}</div>
-      <div class="grid2">${field('Handling pro Teil', 'handling', calc.handling ?? '0,5', '€')}${field('Mindestpreis pro Teil', 'minStk', calc.minStk ?? '2', '€')}</div>
-      ${field('Stundensatz Nacharbeit', 'arbeit', calc.arbeit ?? String(P.arbeit), '€ / h')}
-      <button class="linkbtn" data-a="resetRates">Auf Standard zurücksetzen</button></div>` : ''}
-  </section>
-
-  <section class="box">
-    <div class="box-h"><b>Versand und Verpackung <small style="display:inline">ohne Marge</small></b><button class="linkbtn" style="text-decoration:none;color:var(--cyan)" data-a="editEx">${ui.editEx ? 'Fertig' : 'Bearbeiten'}</button></div>
-    ${!ui.editEx ? `<div style="margin-top:6px">${exl.map((e) => { const q = calc.extras[e.id] || 0; return `<div class="ex"><div class="nm"><b>${esc(e.name)}</b><small class="${e.preis > 0 ? '' : 'miss'}">${e.preis > 0 ? esc(euro(e.preis)) : 'Preis fehlt'}</small></div>
-      <div class="step" style="height:42px;width:126px"><button data-a="exDec" data-id="${esc(e.id)}" aria-label="${esc(e.name)} weniger">−</button><b>${q}</b><button data-a="exInc" data-id="${esc(e.id)}" aria-label="${esc(e.name)} mehr">+</button></div></div>`; }).join('')}</div>`
-    : `<div style="display:flex;flex-direction:column;gap:8px;margin-top:10px">${exl.map((e, i) => `<div class="ex-edit"><input value="${esc(e.name)}" data-ex="name" data-i="${i}" aria-label="Bezeichnung"><input value="${e.preis ? String(e.preis).replace('.', ',') : ''}" inputmode="decimal" placeholder="0 €" data-ex="preis" data-i="${i}" aria-label="Preis"><button class="icon-round" data-a="exDel" data-i="${i}" aria-label="Löschen">✕</button></div>`).join('')}
-      <button class="dash" data-a="exAdd">+ Position hinzufügen</button>
-      <button class="linkbtn" data-a="exReset">Auf Standardliste zurücksetzen</button></div>`}
-  </section>
-
-  <button class="linkbtn" data-a="clear">Eingaben leeren</button>
-
-  <section style="border-top:1px solid var(--line);padding-top:14px">
-    <b style="font-size:1.05rem">Verlauf</b>
-    <div class="save-row"><input id="histLabel" placeholder="Bezeichnung (optional)" value="${esc(ui.label)}"><button class="btn" style="height:46px" data-a="save">Speichern</button></div>
-    ${kalkHist.length ? `<ul class="hist">${kalkHist.map((h) => `<li><button class="open" data-a="load" data-id="${esc(h.id)}"><b><span>${esc(h.label || 'Ohne Bezeichnung')}</span><span>${esc(euro(h.gesamt))}</span></b><small>${esc(h.info || '')} · ${new Date(h.ts).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' })}</small></button><button class="icon-round" data-a="histDel" data-id="${esc(h.id)}" aria-label="Löschen">✕</button></li>`).join('')}</ul>` : '<p class="note" style="margin-top:10px">Noch keine gespeicherten Kalkulationen.</p>'}
-  </section>`;
-  renderResult();
-}
-
-/* ---------- Bedienung (ein Handler für alles) ---------- */
-async function saveExtras(items) {
-  extraStore = { items };
-  try { await db.doc('meta/zusatz').set({ items }); } catch { setLine('Zusatzkosten konnten nicht gespeichert werden.', true); }
-}
-function onKalkInput(e) {
-  const t = e.target;
-  if (t.id === 'histLabel') { ui.label = t.value; return; }
-  if (t.dataset.ex) {
-    const items = extraList().map((x) => ({ ...x })); const i = +t.dataset.i;
-    if (t.dataset.ex === 'name') items[i].name = t.value; else { const v = num(t.value); if (Number.isNaN(v)) return; items[i].preis = v; }
-    extraStore = { items }; clearTimeout(onKalkInput.tm); onKalkInput.tm = setTimeout(() => saveExtras(items), 600);
-    renderResult(); return;
-  }
-  const k = t.dataset.k; if (!k) return;
-  if (t.dataset.p != null) calc.plates[+t.dataset.p][k] = k === 'mal' ? Math.max(1, Math.floor(num(t.value) || 1)) : t.value; else calc[k] = t.value;
-  if (k !== 'name') t.closest('.inp')?.classList.toggle('bad', Number.isNaN(num(t.value)));
-  renderResult();
-}
-async function onKalkClick(e) {
-  const b = e.target.closest('button'); if (!b) return;
-  const p = b.dataset.p != null ? +b.dataset.p : null;
-  if (b.dataset.mat) { calc.plates[p][b.dataset.k] = b.dataset.mat; return renderKalk(); }
-  const r = compute();
-  switch (b.dataset.a) {
-    case 'copyPrice': if (r && await copyText(euro(r.gesamt))) flash(b, 'Kopiert'); return;
-    case 'copyPos': if (r && await copyText(positionsText(r))) flash(b, 'Kopiert'); return;
-    case 'copyOffer': if (r && await copyText(offerText(r))) flash(b, 'Kopiert'); return;
-    case 'shareOffer': if (!r) return; { const text = offerText(r); if (navigator.share) { try { await navigator.share({ text }); } catch {} } else if (await copyText(text)) flash(b, 'Kopiert, jetzt einfügen'); } return;
-    case 'assign': {
-      const id = $('assignSel')?.value; if (!id || !r) return;
-      const c = customers.find((x) => x.id === id); if (!c) return;
-      const angebotstext = offerText(r).replace(/^Hallo,/, c.name ? `Hallo ${c.name},` : 'Hallo,');
-      const patch = { betrag: r.gesamt, positionen: r.positionen, angebotstext, verlauf: [...(c.verlauf || []), `${new Date().toLocaleDateString('de-DE')}: Angebot über ${euro(r.gesamt)} kalkuliert`].slice(-20) };
-      try {
-        await save(id, patch); flash(b, 'Eingetragen');
-        if (c.email && confirm(`Angebot über ${euro(r.gesamt)} jetzt an ${c.name || c.email} schicken?`)) openTemplates({ ...c, ...patch }, 'angebot', { betreff: 'Ihr Angebot von LayerForm', text: angebotstext });
-      } catch (err) { setLine(dbMessage(err), true); }
-      return;
-    }
-    case 'details': ui.details = !ui.details; return renderResult();
-    case 'rates': ui.rates = !ui.rates; return renderKalk();
-    case 'mm': calc.mm = b.dataset.v; return renderKalk();
-    case 'resetRates': calc.mm = String(P.margeStd); calc.satz = '2'; calc.pausch = '3'; calc.handling = '0,5'; calc.minStk = '2'; calc.arbeit = String(P.arbeit); return renderKalk();
-    case 'multi': calc.plates[p].multi = true; return renderKalk();
-    case 'unmulti': Object.assign(calc.plates[p], { multi: false, g2: '', purge: '', tpu2: '' }); return renderKalk();
-    case 'inc': calc.plates[p][b.dataset.f]++; return renderKalk();
-    case 'dec': calc.plates[p][b.dataset.f] = Math.max(1, calc.plates[p][b.dataset.f] - 1); return renderKalk();
-    case 'addPlate': calc.plates.push(newPlate(calc.plates[calc.plates.length - 1].mat1)); return renderKalk();
-    case 'delPlate': calc.plates.splice(p, 1); return renderKalk();
-    case 'exInc': calc.extras[b.dataset.id] = (calc.extras[b.dataset.id] || 0) + 1; return renderKalk();
-    case 'exDec': calc.extras[b.dataset.id] = Math.max(0, (calc.extras[b.dataset.id] || 0) - 1); return renderKalk();
-    case 'editEx': ui.editEx = !ui.editEx; return renderKalk();
-    case 'exAdd': await saveExtras([...extraList(), { id: 'z' + Date.now().toString(36), name: 'Neue Position', preis: 0 }]); return renderKalk();
-    case 'exDel': await saveExtras(extraList().filter((_, i) => i !== +b.dataset.i)); return renderKalk();
-    case 'exReset': extraStore = { items: null }; try { await db.doc('meta/zusatz').delete(); } catch {} return renderKalk();
-    case 'clear': calc = emptyCalc(); ui.label = ''; return renderKalk();
-    case 'save': {
-      if (!r) { setLine('Bitte erst Gewicht und Druckzeit eingeben.', true); return; }
-      const mats = [...new Set(calc.plates.flatMap((q) => (q.multi ? [q.mat1, q.mat2] : [q.mat1])))].join(' + ');
-      const info = `${mats} · ${fmtN(r.gramm)} g · ${fmtN(r.stunden)} h${calc.plates.length > 1 ? ` · ${calc.plates.length} Teile-Arten` : ''}${r.teile > 1 ? ` · ${r.teile} Stk.` : ''}`;
-      const id = 'h' + Date.now().toString(36);
-      try {
-        await db.doc('kalkverlauf/' + id).set({ ts: Date.now(), label: ui.label.trim(), info, gesamt: r.gesamt, inputs: JSON.parse(JSON.stringify(calc)) });
-        ui.label = ''; await loadHist();
-        for (const old of kalkHist.slice(20)) await db.doc('kalkverlauf/' + old.id).delete();
-        if (kalkHist.length > 20) await loadHist();
-        flash(b, 'Gespeichert');
-      } catch (err) { setLine(dbMessage(err), true); }
-      return;
-    }
-    case 'load': { const h = kalkHist.find((x) => x.id === b.dataset.id); if (h) { calc = { ...emptyCalc(), ...JSON.parse(JSON.stringify(h.inputs)) }; ui.label = h.label || ''; renderKalk(); window.scrollTo({ top: 0 }); } return; }
-    case 'histDel': try { await db.doc('kalkverlauf/' + b.dataset.id).delete(); await loadHist(); } catch (err) { setLine(dbMessage(err), true); } return;
-  }
-}
-async function loadHist() {
-  try { const snap = await db.collection('kalkverlauf').orderBy('ts', 'desc').get(); kalkHist = snap.docs.map((d) => ({ id: d.id, ...d.data() })); }
-  catch { kalkHist = []; }
-  if (!$('tabKalk').hidden) renderKalk();
-}
-$('kalk').addEventListener('input', onKalkInput);
-$('kalk').addEventListener('click', onKalkClick);
-$('kalk').addEventListener('change', (e) => { if (e.target.dataset?.a === 'pauschToggle') { calc.pauschInPreis = e.target.checked; renderResult(); } });
-
-/* ===================== Übersicht, Kontakte, Aufgaben ===================== */
-let kontakte = [], aufgaben = [];
-const MONTHS = ['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez'];
-const paidDate = (c) => c.bezahltAm || c.statusSeit || c.letzteAktivitaet || '';
-const sumOf = (list) => list.reduce((s, c) => s + (Number(c.betrag) || 0), 0);
-const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
-function renderStart() {
-  if (!$('tabStart') || $('tabStart').hidden) return;
-  const now = new Date(), ym = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-  const paid = customers.filter((c) => BEZAHLT_AB.has(c.status) && Number(c.betrag) > 0);
-  const inMonth = paid.filter((c) => String(paidDate(c)).slice(0, 7) === ym(now));
-  const inYear = paid.filter((c) => String(paidDate(c)).slice(0, 4) === String(now.getFullYear()));
-  const ang = customers.filter((c) => c.status === 'angebot'), rech = customers.filter((c) => c.status === 'rechnung');
-  $('kMonat').textContent = euro(sumOf(inMonth)) || '0,00 €'; $('kMonatSub').textContent = plural(inMonth.length, 'Auftrag', 'Aufträge');
-  $('kJahr').textContent = euro(sumOf(inYear)) || '0,00 €'; $('kJahrSub').textContent = plural(inYear.length, 'Auftrag', 'Aufträge');
-  $('kAngebot').textContent = euro(sumOf(ang)) || '0,00 €'; $('kAngebotSub').textContent = plural(ang.length, 'Angebot', 'Angebote');
-  $('kRechnung').textContent = euro(sumOf(rech)) || '0,00 €'; $('kRechnungSub').textContent = plural(rech.length, 'Rechnung', 'Rechnungen');
-  const months = [...Array(6)].map((_, i) => new Date(now.getFullYear(), now.getMonth() - 5 + i, 1));
-  const vals = months.map((d) => sumOf(paid.filter((c) => String(paidDate(c)).slice(0, 7) === ym(d))));
-  const max = Math.max(1, ...vals);
-  $('bars').innerHTML = months.map((d, i) => `<div class="bar${i === 5 ? ' cur' : ''}" title="${esc(MONTHS[d.getMonth()])}: ${esc(euro(vals[i]))}"><b>${vals[i] ? esc(Math.round(vals[i]).toLocaleString('de-DE')) + ' €' : ''}</b><i style="height:${Math.round(vals[i] / max * 100)}%"></i><small>${MONTHS[d.getMonth()]}</small></div>`).join('');
-  const row = (c, sub) => `<li><button class="lbl" data-open="${esc(c.id)}"><b>${esc(c.name || c.email || 'Unbekannt')}</b><small>${esc(sub)}</small></button><span class="amt">${esc(euro(c.betrag))}</span></li>`;
-  const neu = customers.filter((c) => c.status === 'anfrage').sort((a, b) => String(b.statusSeit || b.letzteAktivitaet || '').localeCompare(String(a.statusSeit || a.letzteAktivitaet || '')));
-  $('newPanel').innerHTML = `<h2>Offene Anfragen <span>${neu.length}</span></h2>` + (neu.length ? `<ul class="rows">${neu.slice(0, 8).map((c) => row(c, `${c.neu ? 'NEU · ' : ''}${c.anliegen || ''} · ${c.kanal || ''} · ${ago(c.statusSeit || c.letzteAktivitaet)}`)).join('')}</ul>` : '<p class="note" style="padding:0 4px">Keine offenen Anfragen.</p>');
-  const work = customers.filter((c) => ['bezahlt', 'druck', 'versandbereit'].includes(c.status)).sort((a, b) => ORDER[b.status] - ORDER[a.status]);
-  $('workPanel').innerHTML = `<h2>In Arbeit <span>${work.length}</span></h2>` + (work.length ? `<ul class="rows">${work.slice(0, 8).map((c) => row(c, `${STATUS[ORDER[c.status]].label} · ${c.anliegen || ''}`)).join('')}</ul>` : '<p class="note" style="padding:0 4px">Gerade nichts in Arbeit.</p>');
-}
-$('tabStart').addEventListener('click', (e) => { const b = e.target.closest('[data-open]'); if (b) { const c = customers.find((x) => x.id === b.dataset.open); if (c) openEdit(c); } });
-
-/* HubSpot-Übernahme */
-$('hsImportBtn').onclick = async (e) => {
-  const b = e.currentTarget;
-  if (!confirm('Alle Deals und Kontakte aus HubSpot übernehmen? Bereits übernommene Einträge bleiben unverändert.')) return;
-  b.disabled = true; b.textContent = 'Übernimmt …';
-  try {
-    const r = await api('/api/intern/hubspot-import', {});
-    setLine(`HubSpot: ${r.neuAuftraege} neue Aufträge (von ${r.auftraege}) und ${r.neuKontakte} neue Kontakte (von ${r.kontakte}) übernommen.`);
-    srvFire('kunden'); srvFire('kontakte');
-  } catch (err) { setLine(err.message || 'Übernahme fehlgeschlagen.', true); }
-  finally { b.disabled = false; b.textContent = 'Aus HubSpot übernehmen'; }
-};
-
-/* Kontakte */
-const ordersOf = (k) => customers.filter((c) => (k.email && norm(c.email) === norm(k.email)) || (k.hubspotId && (c.weitereKontakte || []).some((w) => norm(w.email) === norm(k.email) && k.email)));
-function renderKontakte() {
-  const q = norm($('kSearch').value), only = $('kOnlyOrders').checked;
-  const list = kontakte.filter((k) => !q || [k.name, k.email, k.firma, k.telefon].some((f) => norm(f).includes(q)))
-    .map((k) => ({ k, n: ordersOf(k).length })).filter((x) => !only || x.n)
-    .sort((a, b) => (b.n - a.n) || String(a.k.name || a.k.email).localeCompare(String(b.k.name || b.k.email)));
-  $('kList').innerHTML = list.length ? list.slice(0, 300).map(({ k, n }) => `<li><button class="lbl" data-k="${esc(k.id)}"><b>${esc(k.name || k.email || 'Ohne Namen')}${k.firma ? ` <small style="display:inline">· ${esc(k.firma)}</small>` : ''}</b><small>${esc([k.email, k.telefon].filter(Boolean).join(' · ') || '–')}</small></button>${n ? `<span class="tag">${plural(n, 'Auftrag', 'Aufträge')}</span>` : ''}</li>`).join('')
-    : `<li><p class="note">${kontakte.length ? 'Kein Kontakt gefunden.' : 'Noch keine Kontakte. Über „Aus HubSpot übernehmen“ in der Übersicht holst du alle Kontakte.'}</p></li>`;
-}
-$('kSearch').oninput = renderKontakte; $('kOnlyOrders').onchange = renderKontakte;
-let kEditing = null;
-function openKontakt(k) {
-  kEditing = k; const f = $('kForm');
-  $('kTitle').textContent = k ? (k.name || k.email || 'Kontakt') : 'Neuer Kontakt';
-  for (const n of ['name', 'email', 'telefon', 'firma', 'adresse', 'notiz']) f[n].value = k?.[n] || '';
-  const os = k ? ordersOf(k) : []; const box = $('kOrders'); box.hidden = !os.length;
-  box.innerHTML = os.length ? '<b>Aufträge</b>' + os.map((c) => `<a href="#" data-open="${esc(c.id)}">${esc(c.anliegen || 'Auftrag')} · ${esc(STATUS[ORDER[c.status]]?.label || '')}${c.betrag ? ' · ' + esc(euro(c.betrag)) : ''}</a>`).join('') : '';
-  $('kDel').hidden = !k; $('kNewOrder').hidden = !k;
-  $('kDlg').showModal();
-}
-$('kList').onclick = (e) => { const b = e.target.closest('[data-k]'); if (b) openKontakt(kontakte.find((x) => x.id === b.dataset.k)); };
-$('kAdd').onclick = () => openKontakt(null);
-$('kOrders').onclick = (e) => { const a = e.target.closest('[data-open]'); if (!a) return; e.preventDefault(); const c = customers.find((x) => x.id === a.dataset.open); $('kDlg').close(); if (c) openEdit(c); };
-$('kForm').onsubmit = async (e) => {
-  e.preventDefault(); const f = e.target;
-  const data = Object.fromEntries(['name', 'email', 'telefon', 'firma', 'adresse', 'notiz'].map((n) => [n, f[n].value.trim()]));
-  if (!data.name && !data.email && !data.telefon) { f.name.focus(); return; }
-  try {
-    if (kEditing) await db.doc('kontakte/' + kEditing.id).update(data);
-    else await db.doc('kontakte/k' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6)).set({ ...data, angelegt: new Date().toISOString(), quelle: 'manuell' });
-    $('kDlg').close();
-  } catch (err) { setLine(dbMessage(err), true); }
-};
-$('kDel').onclick = async () => {
-  if (!kEditing || !confirm(`${kEditing.name || kEditing.email || 'Diesen Kontakt'} wirklich löschen? Das kann nicht rückgängig gemacht werden.`)) return;
-  try { await db.doc('kontakte/' + kEditing.id).delete(); $('kDlg').close(); } catch (err) { setLine(dbMessage(err), true); }
-};
-$('kNewOrder').onclick = () => {
-  const k = kEditing; $('kDlg').close();
-  openEdit(null);
-  const f = $('editForm'); f.name.value = k.name || ''; f.email.value = k.email || ''; f.telefon.value = k.telefon || ''; f.firma.value = k.firma || ''; f.adresse.value = k.adresse || '';
-};
-
-/* Aufgaben */
-function fillKundeSelect() {
-  const sel = $('aKunde'); if (!sel) return; const cur = sel.value;
-  const act = customers.filter((c) => !DONE.has(c.status)).sort((a, b) => String(a.name || a.email).localeCompare(String(b.name || b.email)));
-  sel.innerHTML = '<option value="">Ohne Auftrag</option>' + act.map((c) => `<option value="${esc(c.id)}">${esc(c.name || c.email || c.telefon)}${c.anliegen ? ' · ' + esc(c.anliegen.slice(0, 30)) : ''}</option>`).join('');
-  sel.value = cur;
-}
-const taskRow = (a) => {
-  const c = customers.find((x) => x.id === a.kundeId);
-  const late = !a.erledigt && a.faellig && a.faellig < todayStr();
-  return `<li class="${a.erledigt ? 'done' : ''}"><button class="chk${a.erledigt ? ' on' : ''}" data-done="${esc(a.id)}" aria-label="${a.erledigt ? 'Wieder öffnen' : 'Erledigt'}">${a.erledigt ? '✓' : ''}</button><button class="lbl" ${c ? `data-open="${esc(c.id)}"` : ''}><b>${esc(a.titel)}</b><small>${[a.faellig ? new Date(a.faellig).toLocaleDateString('de-DE') : 'ohne Datum', c ? (c.name || c.email) : ''].filter(Boolean).map(esc).join(' · ')}</small></button>${late ? '<span class="tag late">überfällig</span>' : ''}<button class="icon-round" data-del="${esc(a.id)}" aria-label="Aufgabe löschen">✕</button></li>`;
-};
-const byDue = (a, b) => String(a.faellig || '9999').localeCompare(String(b.faellig || '9999'));
-function renderAufgaben() {
-  fillKundeSelect();
-  const open = aufgaben.filter((a) => !a.erledigt).sort(byDue), done = aufgaben.filter((a) => a.erledigt).sort((a, b) => String(b.erledigtAm || '').localeCompare(String(a.erledigtAm || '')));
-  $('aCount').textContent = String(open.length);
-  $('aList').innerHTML = open.length ? open.map(taskRow).join('') : '<li><p class="note">Keine offenen Aufgaben.</p></li>';
-  $('aDone').innerHTML = done.slice(0, 50).map(taskRow).join('') || '<li><p class="note">Noch nichts erledigt.</p></li>';
-}
-async function addTask(titel, faellig, kundeId) {
-  const id = 'a' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
-  await db.doc('aufgaben/' + id).set({ titel, faellig: faellig || '', kundeId: kundeId || '', erledigt: false, angelegt: new Date().toISOString() });
-}
-async function taskClick(e) {
-  const d = e.target.closest('[data-done]'), del = e.target.closest('[data-del]'), o = e.target.closest('[data-open]');
-  try {
-    if (d) { const a = aufgaben.find((x) => x.id === d.dataset.done); if (a) await db.doc('aufgaben/' + a.id).update({ erledigt: !a.erledigt, erledigtAm: !a.erledigt ? new Date().toISOString() : '' }); return; }
-    if (del) { if (confirm('Aufgabe löschen?')) await db.doc('aufgaben/' + del.dataset.del).delete(); return; }
-  } catch (err) { setLine(dbMessage(err), true); return; }
-  if (o && !$('editDlg').open) { const c = customers.find((x) => x.id === o.dataset.open); if (c) openEdit(c); }
-}
-$('aList').onclick = taskClick; $('aDone').onclick = taskClick; $('cTaskList').onclick = taskClick;
-$('aDoneToggle').onclick = () => { const h = !$('aDone').hidden; $('aDone').hidden = h; $('aDoneToggle').textContent = h ? 'Anzeigen' : 'Ausblenden'; };
-$('aForm').onsubmit = async (e) => {
-  e.preventDefault(); const f = e.target; const titel = f.titel.value.trim(); if (!titel) return;
-  try { await addTask(titel, f.faellig.value, f.kundeId.value); f.titel.value = ''; f.faellig.value = ''; f.titel.focus(); } catch (err) { setLine(dbMessage(err), true); }
-};
-function renderCustomerTasks() {
-  const box = $('cTasks'); if (!editing) { box.hidden = true; return; }
-  box.hidden = false;
-  const list = aufgaben.filter((a) => a.kundeId === editing.id).sort((a, b) => (a.erledigt - b.erledigt) || byDue(a, b));
-  $('cTaskList').innerHTML = list.map(taskRow).join('');
-}
-$('cTaskAdd').onclick = async () => {
-  const t = $('cTaskTitel').value.trim(); if (!t || !editing) return;
-  try { await addTask(t, $('cTaskDate').value, editing.id); $('cTaskTitel').value = ''; $('cTaskDate').value = ''; } catch (err) { setLine(dbMessage(err), true); }
-};
-
-/* ===================== Tabs, Sperre, Start ===================== */
-const TABS = { start: 'tabStart', kunden: 'tabKunden', kontakte: 'tabKontakte', aufgaben: 'tabAufgaben', kalk: 'tabKalk' };
-function showTab(name) {
-  if (!TABS[name]) name = 'start';
-  for (const [k, id] of Object.entries(TABS)) $(id).hidden = k !== name;
-  document.querySelectorAll('.tabs [data-tab]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === name)));
-  $('kalkLine').textContent = '';
-  if (name === 'kalk') renderKalk();
-  if (name === 'kontakte') renderKontakte();
-  if (name === 'aufgaben') renderAufgaben();
-  if (name === 'start') renderStart();
-  if (name === 'kunden') render();
-  try { sessionStorage.setItem('lf-tab', name); } catch {}
-  window.scrollTo({ top: 0 });
-}
-document.querySelectorAll('.tabs [data-tab]').forEach((b) => b.onclick = () => showTab(b.dataset.tab));
-$('exportBtn').onclick = async () => {
-  const sammlungen = {};
-  for (const c of ['kunden', 'kontakte', 'aufgaben', 'posteingang', 'kalkverlauf', 'meta']) {
-    sammlungen[c] = storageMode === 'server'
-      ? (await srvColGet(c)).docs.map((d) => ({ id: d.id, data: d.data() }))
-      : lsList(c).filter((d) => d.data);
-  }
-  const blob = new Blob([JSON.stringify({ quelle: 'LayerForm intern', erstellt: new Date().toISOString(), sammlungen }, null, 1)], { type: 'application/json' });
-  const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
-  a.download = `layerform-intern-${new Date().toISOString().slice(0, 10)}.json`; document.body.append(a); a.click(); a.remove();
-  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
-};
-/* Import (z. B. Übernahme der Daten aus claude.ai oder von einem anderen Gerät) */
-$('importFile').onchange = async (e) => {
-  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
-  let j; try { j = JSON.parse(await f.text()); } catch { setLine('Die Datei ist kein gültiges JSON.', true); return; }
-  const cols = j.sammlungen || j; const allowed = ['kunden', 'kontakte', 'aufgaben', 'posteingang', 'kalkverlauf', 'meta'];
-  const items = allowed.flatMap((c) => (Array.isArray(cols[c]) ? cols[c] : []).map((x) => ({ c, ...x }))).filter((x) => x.id && x.data);
-  if (!items.length) { setLine('In der Datei wurden keine Daten gefunden.', true); return; }
-  if (!confirm(`${items.length} Einträge importieren? Vorhandene Einträge mit gleicher ID werden überschrieben.`)) return;
-  let n = 0;
-  for (const x of items) { try { await db.doc(`${x.c}/${x.id}`).set(x.data); n++; setLine(`Import läuft … ${n} von ${items.length}`); } catch {} }
-  const m = await db.doc('meta/sync').get(); if (m.exists) meta = { processed: {}, lastSync: null, ...m.data() };
-  await reloadCustomers(); await loadInbox(); await loadHist();
-  setLine(`Import fertig: ${n} von ${items.length} Einträgen übernommen.`);
-};
-$('lockBtn').onclick = () => location.reload();
-
-$('lockForm').onsubmit = async (e) => {
-  e.preventDefault();
-  const pw = $('lockPw'), btn = e.target.querySelector('button');
-  btn.disabled = true; $('lockErr').textContent = '';
-  try {
-    const res = await fetch('/api/intern/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ passwort: pw.value.trim() }) });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok || !data.token) { pw.value = ''; pw.classList.add('bad'); $('lockErr').textContent = res.status === 401 ? 'Falsches Passwort' : res.status === 503 ? 'Auf dem Server ist noch kein Passwort eingerichtet.' : `Serverfehler (${res.status}). Bitte später noch einmal versuchen.`; pw.focus(); return; }
-    TOKEN = data.token;
-    if (new URLSearchParams(location.search).get('gmail') === 'ok') history.replaceState(null, '', '/intern');
-    $('lock').remove(); $('app').hidden = false;
-    startApp();
-  } catch { $('lockErr').textContent = 'Server nicht erreichbar. Bitte später noch einmal versuchen.'; }
-  finally { btn.disabled = false; }
-};
-setTimeout(() => $('lockPw')?.focus(), 50);
-
-/* Einmalig: Daten aus dem Browser in die zentrale Datenbank übernehmen */
-async function migrateLocal() {
-  try {
-    const local = ['kunden', 'posteingang', 'kalkverlauf', 'meta'].flatMap((c) => lsList(c).filter((d) => d.data).map((d) => ({ c, ...d })));
-    if (!local.length || localStorage.getItem(LS + 'migriert')) return;
-    const remote = await srvColGet('kunden');
-    if (!confirm(`Auf diesem Gerät sind ${local.length} Einträge gespeichert${remote.size ? `, auf dem Server ${remote.size} Kunden` : ''}. Jetzt in die zentrale Speicherung übernehmen?`)) { localStorage.setItem(LS + 'migriert', 'nein'); return; }
-    let n = 0;
-    for (const x of local) {
-      if (x.c === 'meta' && x.id === 'sync') {
-        const cur = (await api('/api/intern/db', { op: 'get', path: 'meta/sync' })).data || {};
-        await api('/api/intern/db', { op: 'set', path: 'meta/sync', data: { processed: { ...(cur.processed || {}), ...(x.data.processed || {}) }, lastSync: cur.lastSync > x.data.lastSync ? cur.lastSync : x.data.lastSync } });
-      } else await api('/api/intern/db', { op: 'set', path: `${x.c}/${x.id}`, data: x.data });
-      n++;
-    }
-    localStorage.setItem(LS + 'migriert', new Date().toISOString());
-    setLine(`${n} Einträge von diesem Gerät übernommen.`);
-  } catch { setLine('Übernahme der Gerätedaten fehlgeschlagen. Bitte später erneut versuchen.', true); }
-}
-async function startApp() {
-  try { await api('/api/intern/db', { op: 'get', path: 'meta/zusatz' }); db = makeServerDb(); storageMode = 'server'; }
-  catch (e) { db = makeDb(); storageMode = 'lokal'; }
-  try { const z = await db.doc('meta/zusatz').get(); if (z.exists && Array.isArray(z.data().items)) extraStore = { items: z.data().items }; } catch {}
-  let start = 'start'; try { start = sessionStorage.getItem('lf-tab') || 'start'; } catch {}
-  showTab(start);
-  const fail = () => setLine('Daten konnten nicht geladen werden. Bitte Seite neu laden.', true);
-  db.collection('kunden').onSnapshot((snap) => { customers = migrateStatus(snap.docs.map((d) => ({ id: d.id, ...d.data() }))); if ($('statusLine').textContent === 'Wird geladen …') $('statusLine').textContent = ''; render(); if (!$('tabKalk').hidden) renderResult(); if (!$('tabKontakte').hidden) renderKontakte(); if (!$('tabAufgaben').hidden) renderAufgaben(); }, fail);
-  db.collection('kontakte').onSnapshot((snap) => { kontakte = snap.docs.map((d) => ({ id: d.id, ...d.data() })); if (!$('tabKontakte').hidden) renderKontakte(); }, () => {});
-  db.collection('aufgaben').onSnapshot((snap) => { aufgaben = snap.docs.map((d) => ({ id: d.id, ...d.data() })); renderTodo(); renderStart(); if (!$('tabAufgaben').hidden) renderAufgaben(); if ($('editDlg').open) renderCustomerTasks(); }, () => {});
-  loadHist();
-  if (storageMode !== 'server') setLine('Achtung: keine Verbindung zur Datenbank. Änderungen werden nur in diesem Browser gespeichert.', true);
-}
-})();
-</script>
+<dialog id="auftragDlg" class="wide" aria-labelledby="aTitle"><div class="dlg" id="auftragBox"></div></dialog>
+<dialog id="kundeDlg" class="wide" aria-labelledby="kTitle"><div class="dlg" id="kundeBox"></div></dialog>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script src="/intern.js" defer></script>
 </body>
 </html>
