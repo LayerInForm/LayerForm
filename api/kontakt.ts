@@ -2,10 +2,12 @@ import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { Resend } from 'resend';
 import { inquiryGuard, deliveryError } from './_lib/inquiries.js';
 import { hubspotAktiv, legeLeadAn, type Lead } from './_lib/hubspot.js';
+import { inquiryStore } from './_lib/inquiries.js';
+import { anlegenFallsNeu, heute } from './_lib/crm.js';
 
 /**
- * Anfrageformular → direkt als Karte in HubSpot („LayerForm Aufträge“ → „Neue Anfrage“).
- * Ausschließlich HubSpot; keine Anfrage-E-Mail und kein E-Mail-Fallback.
+ * Anfrageformular → als neue Anfrage ins eigene CRM (layer-form.de/intern).
+ * HubSpot läuft optional parallel mit, solange HUBSPOT_TOKEN gesetzt ist und CRM_HUBSPOT nicht „aus“ ist.
  * Umgebungsvariablen: HUBSPOT_TOKEN, RESEND_API_KEY, ANFRAGE_EMPFAENGER, ANFRAGE_ABSENDER, ANFRAGE_BESTAETIGUNG
  */
 const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
@@ -60,10 +62,29 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (via === 'email' && !email) return res.status(400).json({ error: 'E-Mail fehlt' });
 
   if (!await inquiryGuard(req, res)) return;
-  if (!hubspotAktiv()) return res.status(503).json({ error: 'Übertragung ist noch nicht eingerichtet' });
   try {
+      const vornameIn = clip(b.vorname, 80);
+      const nachnameIn = clip(b.nachname, 80) || name.split(/\s+/).slice(1).join(' ') || name;
+      const adresse = [clip(b.street, 200), [clip(b.zip, 20), clip(b.city, 120)].filter(Boolean).join(' ')].filter(Boolean).join(', ');
+      const eckdaten = [topics.length ? `Thema: ${topics.join(', ')}` : '', b.quantity ? `Stückzahl: ${clip(b.quantity, 20)}` : '',
+        b.deadline ? `Wunschtermin: ${clip(b.deadline, 80)}` : '', b.filament ? `Filament: ${clip(b.filament, 30)}` : '',
+        b.farbe ? `Farbe: ${clip(b.farbe, 60)}` : ''].filter(Boolean).join(' · ');
+      const dateien = (Array.isArray(b.dateien) ? b.dateien : []).slice(0, 20)
+        .map((d) => ({ name: clip((d as { name?: unknown })?.name, 160), url: clip((d as { url?: unknown })?.url, 600) }))
+        .filter((d) => d.name && /^https:\/\/[\w.-]+\.public\.blob\.vercel-storage\.com\//.test(d.url));
+      const jetzt = new Date().toISOString();
+      // 1. Eigenes CRM (Pflicht). Gleiche Anfrage-ID legt nie einen zweiten Auftrag an.
+      const neu = await anlegenFallsNeu(inquiryStore(), 'kunden', 'w' + String(b.requestId).replace(/-/g, '').slice(0, 20), {
+        status: 'anfrage', name: [vornameIn, nachnameIn].filter(Boolean).join(' ') || name, email, telefon: phone, firma: company, adresse,
+        kanal: 'Website', kundentyp, anliegen: topics[0] && topics[0] !== 'Sonstiges' ? topics[0] : 'Anfrage über die Website',
+        betrag: null, notiz: [eckdaten, message].filter(Boolean).join('\n\n').slice(0, 6000), material: clip(b.filament, 30),
+        statusSeit: jetzt, letzteAktivitaet: jetzt, neu: true, quelle: 'website', dateien,
+        verlauf: [`${heute()}: Anfrage über das Website-Formular`],
+      });
+      // 2. HubSpot nur noch als Spiegel; Fehler dort blockieren die Anfrage nicht.
+      if (neu && hubspotAktiv() && process.env.CRM_HUBSPOT !== 'aus') try {
       const nachname = clip(b.nachname, 80) || name.split(/\s+/).slice(1).join(' ') || name;
-      const result = await legeLeadAn({
+      await legeLeadAn({
         requestId: String(b.requestId), source: "kontakt",
         titel: `${topics[0] ?? 'Anfrage'} – ${kundentyp === 'unternehmen' && company ? company : nachname}`,
         name, vorname: clip(b.vorname, 80), nachname, email, telefon: phone, firma: company,
@@ -78,6 +99,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         beschreibung: message.slice(0, 2000),
         volltext: text || message,
       });
+      } catch (e) { console.error('HubSpot-Spiegel fehlgeschlagen'); }
+      const result = { duplicate: !neu };
 
   const key = process.env.RESEND_API_KEY;
   const from = process.env.ANFRAGE_ABSENDER || 'LayerForm <rechner@layer-form.de>';
@@ -97,6 +120,6 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     }
   }
 
-  return res.status(200).json({ ok: true, destination: 'hubspot', duplicate: result.duplicate });
+  return res.status(200).json({ ok: true, destination: 'crm', duplicate: result.duplicate });
   } catch (error) { return deliveryError(res, error); }
 }

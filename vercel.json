@@ -91,5 +91,11 @@
       ]
     }
   ],
-  "cleanUrls": true
+  "cleanUrls": true,
+  "crons": [
+    {
+      "path": "/api/intern/erinnerung",
+      "schedule": "0 6 * * *"
+    }
+  ]
 }

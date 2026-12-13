@@ -1,0 +1,16 @@
+{
+  "name": "LayerForm intern",
+  "short_name": "LayerForm",
+  "description": "Anfragen, Aufträge, Kontakte, Aufgaben und Kalkulation von LayerForm",
+  "start_url": "/intern",
+  "scope": "/intern",
+  "display": "standalone",
+  "background_color": "#040B1D",
+  "theme_color": "#040B1D",
+  "lang": "de",
+  "icons": [
+    { "src": "/favicon-192x192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/favicon-512x512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/favicon-512x512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

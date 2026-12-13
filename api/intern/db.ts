@@ -1,11 +1,12 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { db, fail, requireAuth } from '../_lib/intern.js';
+import { SAMMLUNGEN } from '../_lib/crm.js';
 
 /**
  * Einfacher Dokumentspeicher für Kunden, Kalkulationsverlauf und Einstellungen.
  * Dokumente liegen als JSON unter "lf:doc:<pfad>", jede Sammlung hat eine Liste ihrer IDs unter "lf:col:<sammlung>".
  */
-const COLLECTIONS = new Set(['kunden', 'posteingang', 'kalkverlauf', 'meta']);
+const COLLECTIONS = new Set<string>(SAMMLUNGEN);
 const okPath = (p: string, kind: 'doc' | 'col') => {
   const parts = p.split('/');
   if (kind === 'col') return parts.length === 1 && COLLECTIONS.has(parts[0]);

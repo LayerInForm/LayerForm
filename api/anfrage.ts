@@ -2,9 +2,11 @@ import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { Resend } from 'resend';
 import { inquiryGuard, deliveryError } from './_lib/inquiries.js';
 import { hubspotAktiv, legeLeadAn, materialWert } from './_lib/hubspot.js';
+import { inquiryStore } from './_lib/inquiries.js';
+import { anlegenFallsNeu, heute } from './_lib/crm.js';
 
 /**
- * Preisrechner → ausschließlich HubSpot. Resend bestätigt nur dem Kunden.
+ * Preisrechner → eigenes CRM (layer-form.de/intern), HubSpot optional als Spiegel. Resend bestätigt nur dem Kunden.
  * Umgebungsvariablen:
  *   RESEND_API_KEY      API-Schlüssel von resend.com (optional)
  *   ANFRAGE_EMPFAENGER  Antwortadresse für Kundenbestätigungen, Standard: auftrag@layer-form.de
@@ -52,13 +54,27 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
   if (text.length + files.reduce((n, f) => n + f.url.length + f.name.length, 0) > 50000) return res.status(413).json({ error: 'Zu viele Angaben. Bitte teilen Sie die Anfrage auf.' });
 
-  // 1. Direkt in HubSpot (mit allen Dateien)
-  if (!hubspotAktiv()) return res.status(503).json({ error: 'Übertragung ist noch nicht eingerichtet' });
+  // 1. Eigenes CRM (Pflicht, idempotent über die Anfrage-ID)
   let duplicate = false;
   try {
-      const nachname = name.split(/\s+/).slice(1).join(' ') || name;
-      const stueck = plates.flatMap((p) => p.items).reduce((n, i) => n + (Number(i.qty) || 1), 0);
-      const result = await legeLeadAn({
+    const nachname = name.split(/\s+/).slice(1).join(' ') || name;
+    const stueck = plates.flatMap((p) => p.items).reduce((n, i) => n + (Number(i.qty) || 1), 0);
+    const jetzt = new Date().toISOString();
+    const betragZahl = Number(String(estimate).replace(/[^\d,.-]/g, '').replace(/\./g, '').replace(',', '.'));
+    const neu = await anlegenFallsNeu(inquiryStore(), 'kunden', 'r' + String(b.requestId).replace(/-/g, '').slice(0, 20), {
+      status: 'anfrage', name, email, adresse: `${street}, ${zip} ${city}`, kanal: 'Website', kundentyp: 'privat',
+      anliegen: `Preisrechner ${material}`.trim(), material,
+      betrag: Number.isFinite(betragZahl) && betragZahl > 0 ? Math.round(betragZahl * 100) / 100 : null,
+      notiz: [`Material: ${material} · Qualität: ${quality} · Infill: ${infill} % · Richtpreis Rechner: ${estimate}${stueck ? ` · ${stueck} Teile` : ''}`,
+        platesText, comment ? `Kommentar: ${comment}` : ''].filter(Boolean).join('\n\n').slice(0, 6000),
+      dateien: files.map((f) => ({ name: f.name, url: f.url })),
+      statusSeit: jetzt, letzteAktivitaet: jetzt, neu: true, quelle: 'preisrechner',
+      verlauf: [`${heute()}: Anfrage über den Preisrechner (Richtpreis ${estimate || '–'})`],
+    });
+    duplicate = !neu;
+    // 2. HubSpot nur noch als Spiegel
+    if (neu && hubspotAktiv() && process.env.CRM_HUBSPOT !== 'aus') try {
+      await legeLeadAn({
         requestId: String(b.requestId), source: "anfrage",
         titel: `Preisrechner ${material} – ${nachname}`,
         name, email, strasse: street, plz: zip, ort: city,
@@ -69,9 +85,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         volltext: text,
         dateien: files.map((f) => ({ name: f.name, url: f.url })),
       });
-      duplicate = result.duplicate;
+    } catch { console.error('HubSpot-Spiegel fehlgeschlagen'); }
   } catch (error) { return deliveryError(res, error); }
-  if (!key || duplicate) return res.status(200).json({ ok: true, destination: 'hubspot', duplicate });
+  if (!key || duplicate) return res.status(200).json({ ok: true, destination: 'crm', duplicate });
   try {
     const resend = new Resend(key);
     // Eingangsbestätigung an den Kunden (Fehler hier blockieren die Anfrage nicht)
@@ -95,6 +111,6 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     return res.status(200).json({ ok: true });
   } catch (e) {
     console.error('Bestätigung fehlgeschlagen');
-    return res.status(200).json({ ok: true, destination: 'hubspot' });
+    return res.status(200).json({ ok: true, destination: 'crm' });
   }
 }

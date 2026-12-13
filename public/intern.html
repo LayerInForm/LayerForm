@@ -4,7 +4,8 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
-<title>LayerForm Kalkulator</title>
+<title>LayerForm intern</title>
+<link rel="manifest" href="/intern.webmanifest">
 <link rel="icon" href="/favicon.ico" sizes="48x48">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -275,13 +276,58 @@ dialog::backdrop{background:rgba(4,11,29,.72);backdrop-filter:blur(4px)}
 .name-inp input.txt{font-size:1.05rem;font-weight:600}
 .plate-h{gap:8px}
 .linkbtn{background:none;border:0;color:var(--muted);font-weight:600;font-size:.88rem;text-decoration:underline;text-underline-offset:4px;align-self:flex-start;padding:4px 0}
+/* CRM */
+[hidden]{display:none!important}
+.tabs{overflow-x:auto;scrollbar-width:none}
+.tabs::-webkit-scrollbar{display:none}
+.tabs button{white-space:nowrap;padding:0 14px}
+@media(max-width:560px){.tabs button{flex:0 0 auto;padding:0 12px}}
+.stats.four{grid-template-columns:repeat(4,minmax(0,1fr))}
+@media(max-width:700px){.stats.four{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.stat small{display:block;color:var(--subtle);font-size:.76rem;margin-top:2px}
+.dash-grid{display:grid;gap:14px}
+@media(min-width:1000px){.dash-grid{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);align-items:start}}
+.panel{background:var(--surface);border-radius:20px;padding:14px;box-shadow:inset 0 0 0 1px var(--line)}
+.panel h2{font-size:1rem;font-weight:600;display:flex;justify-content:space-between;align-items:center;margin:2px 4px 10px}
+.panel h2 span{font-size:.8rem;color:var(--muted);font-weight:500}
+.bars{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;align-items:end;height:150px;padding:0 4px}
+.bar{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:4px;height:100%;min-width:0}
+.bar i{display:block;width:100%;max-width:44px;border-radius:8px 8px 3px 3px;background:var(--cyan);min-height:3px}
+.bar.cur i{background:var(--cyan-soft)}
+.bar b{font-size:.72rem;font-weight:600;font-variant-numeric:tabular-nums;color:var(--fg);white-space:nowrap}
+.bar small{font-size:.72rem;color:var(--subtle)}
+.rows{list-style:none;padding:0;display:flex;flex-direction:column}
+.rows li{display:flex;align-items:center;gap:10px;padding:10px 4px;border-top:1px solid var(--line);min-height:52px}
+.rows li:first-child{border-top:0}
+.rows .lbl{flex:1;min-width:0;text-align:left;background:none;border:0;padding:0;color:var(--fg)}
+.rows .lbl b{display:block;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rows .lbl small{display:block;color:var(--muted);font-size:.82rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rows .amt{font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.chk{width:26px;height:26px;border-radius:8px;border:2px solid rgba(232,241,247,.3);background:none;flex-shrink:0;display:grid;place-items:center;color:var(--ink);padding:0}
+.chk.on{background:var(--cyan);border-color:var(--cyan)}
+.rows li.done .lbl b{text-decoration:line-through;color:var(--subtle)}
+.addrow{display:grid;grid-template-columns:minmax(0,1fr) 150px;gap:8px;margin-bottom:12px}
+.addrow input,.addrow select{height:46px;border-radius:14px;border:1px solid rgba(232,241,247,.12);background:rgba(4,11,29,.7);color:var(--fg);padding:0 12px;font-size:16px;outline:none;min-width:0}
+.addrow input:focus,.addrow select:focus{border-color:var(--cyan)}
+.addrow .full{grid-column:1/-1}
+@media(min-width:760px){.addrow{grid-template-columns:minmax(0,1fr) 160px 220px auto}.addrow .full{grid-column:auto}}
+.msgs{display:flex;flex-direction:column;gap:6px;font-size:.85rem}
+.msgs details{background:rgba(4,11,29,.45);border-radius:12px;padding:8px 10px}
+.msgs summary{cursor:pointer;color:var(--fg);font-weight:600}
+.msgs summary small{color:var(--subtle);font-weight:400}
+.msgs pre{white-space:pre-wrap;font:inherit;color:var(--muted);margin-top:6px}
+.ctasks{display:flex;flex-direction:column;gap:6px}
+.ctasks .addrow{margin:0;grid-template-columns:minmax(0,1fr) 140px auto}
+.btn.sm{height:46px;padding:0 16px}
+.tpl-act.four{grid-template-columns:1fr 1fr 1fr 1fr}
+@media(max-width:480px){.tpl-act.four{grid-template-columns:1fr 1fr}}
 </style>
 </head>
 <body>
 <div class="lock" id="lock">
   <form id="lockForm" autocomplete="off">
     <svg class="cube" style="width:56px;height:56px" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3 28 9.5v13L16 29 4 22.5v-13z" fill="#0b3a8f"/><path d="M16 3 28 9.5 16 16 4 9.5z" fill="#00E5FF"/><path d="M16 16v13L4 22.5v-13z" fill="#1366c9"/></svg>
-    <h1>LayerForm Kalkulator</h1>
+    <h1>LayerForm intern</h1>
     <p>Bitte Passwort eingeben</p>
     <input type="password" id="lockPw" aria-label="Passwort" autocapitalize="none" autocorrect="off" spellcheck="false">
     <p class="err" id="lockErr" role="alert"></p>
@@ -294,9 +340,12 @@ dialog::backdrop{background:rgba(4,11,29,.72);backdrop-filter:blur(4px)}
       <svg class="cube" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3 28 9.5v13L16 29 4 22.5v-13z" fill="#0b3a8f"/><path d="M16 3 28 9.5 16 16 4 9.5z" fill="#00E5FF"/><path d="M16 16v13L4 22.5v-13z" fill="#1366c9"/></svg>
       <span><span class="l">Layer</span>Form</span>
     </div>
-    <div class="tabs" role="tablist" aria-label="Bereiche" hidden>
-      <button role="tab" id="tabBtnKunden" aria-selected="true">Kunden</button>
-      <button role="tab" id="tabBtnKalk" aria-selected="false">Kalkulator</button>
+    <div class="tabs" role="tablist" aria-label="Bereiche">
+      <button role="tab" id="tabBtnStart" data-tab="start" aria-selected="true">Übersicht</button>
+      <button role="tab" id="tabBtnKunden" data-tab="kunden" aria-selected="false">Aufträge</button>
+      <button role="tab" id="tabBtnKontakte" data-tab="kontakte" aria-selected="false">Kontakte</button>
+      <button role="tab" id="tabBtnAufgaben" data-tab="aufgaben" aria-selected="false">Aufgaben</button>
+      <button role="tab" id="tabBtnKalk" data-tab="kalk" aria-selected="false">Kalkulator</button>
     </div>
     <div class="top-right">
     <button class="sync" id="syncBtn" disabled hidden>
@@ -308,29 +357,73 @@ dialog::backdrop{background:rgba(4,11,29,.72);backdrop-filter:blur(4px)}
   </header>
 
   <p class="status-line" id="kalkLine" aria-live="polite"></p>
+  <div id="tabStart" hidden>
+    <div class="stats four" aria-label="Umsatz">
+      <div class="stat"><p>Umsatz diesen Monat</p><b id="kMonat">–</b><small id="kMonatSub"></small></div>
+      <div class="stat"><p>Umsatz dieses Jahr</p><b id="kJahr">–</b><small id="kJahrSub"></small></div>
+      <div class="stat"><p>Offene Angebote</p><b id="kAngebot">–</b><small id="kAngebotSub"></small></div>
+      <div class="stat"><p>Offene Rechnungen</p><b id="kRechnung">–</b><small id="kRechnungSub"></small></div>
+    </div>
+    <div class="dash-grid">
+      <div style="display:flex;flex-direction:column;gap:14px;min-width:0">
+        <section class="todo" id="todo" aria-label="Heute zu tun" hidden></section>
+        <section class="panel" id="newPanel"></section>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:14px;min-width:0">
+        <section class="panel"><h2>Umsatz letzte 6 Monate <span>bezahlte Aufträge</span></h2><div class="bars" id="bars"></div></section>
+        <section class="panel" id="workPanel"></section>
+      </div>
+    </div>
+    <section class="panel" style="margin-top:14px">
+      <h2>Daten</h2>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn-ghost" id="hsImportBtn">Aus HubSpot übernehmen</button>
+        <button class="btn-ghost" id="exportBtn">Daten sichern (Export)</button>
+        <label class="btn-ghost" style="cursor:pointer">Daten importieren<input type="file" id="importFile" accept=".json,application/json" hidden></label>
+      </div>
+      <p class="note" id="storageNote" style="margin-top:8px">Holt alle Deals und Kontakte aus HubSpot. Schon übernommene Einträge werden nicht doppelt angelegt, du kannst es also bis zur Umstellung beliebig oft ausführen.</p>
+    </section>
+  </div>
   <div id="tabKunden" hidden>
 
   <p class="status-line" id="statusLine" aria-live="polite">Wird geladen …</p>
 
-  <section class="todo" id="todo" aria-label="Heute zu tun" hidden></section>
   <section class="todo inbox" id="inbox" aria-label="Mögliche Leads" hidden></section>
 
   <div class="stats" aria-label="Kennzahlen">
-    <div class="stat"><p>Aktive Kunden</p><b id="stActive">–</b></div>
-    <div class="stat"><p>Im Austausch</p><b id="stOpen">–</b></div>
+    <div class="stat"><p>Aktive Aufträge</p><b id="stActive">–</b></div>
+    <div class="stat"><p>Anfragen</p><b id="stOpen">–</b></div>
     <div class="stat"><p>In Arbeit</p><b id="stWork">–</b></div>
   </div>
 
   <div class="tools">
-    <input class="search" id="search" type="search" placeholder="Kunde suchen …" aria-label="Kunde suchen">
-    <button class="btn-ghost" id="addBtn"><svg class="i" viewBox="0 0 256 256"><path d="M224 128a8 8 0 0 1-8 8h-80v80a8 8 0 0 1-16 0v-80H40a8 8 0 0 1 0-16h80V40a8 8 0 0 1 16 0v80h80a8 8 0 0 1 8 8Z"/></svg>Kunde</button>
+    <input class="search" id="search" type="search" placeholder="Auftrag suchen …" aria-label="Auftrag suchen">
+    <button class="btn-ghost" id="addBtn"><svg class="i" viewBox="0 0 256 256"><path d="M224 128a8 8 0 0 1-8 8h-80v80a8 8 0 0 1-16 0v-80H40a8 8 0 0 1 0-16h80V40a8 8 0 0 1 16 0v80h80a8 8 0 0 1 8 8Z"/></svg>Auftrag</button>
     <button class="btn-ghost" id="waBtn" hidden><svg class="i" viewBox="0 0 256 256"><path d="m187.58 144.84-32-16a8 8 0 0 0-8 .5l-14.69 9.8a40.55 40.55 0 0 1-16-16l9.8-14.69a8 8 0 0 0 .5-8l-16-32A8 8 0 0 0 104 64a40 40 0 0 0-40 40 88.1 88.1 0 0 0 88 88 40 40 0 0 0 40-40 8 8 0 0 0-4.42-7.16ZM152 176a72.08 72.08 0 0 1-72-72 24 24 0 0 1 19.29-23.54l11.48 23L101 118a8 8 0 0 0-.73 7.51 56.47 56.47 0 0 0 30.15 30.15A8 8 0 0 0 138 155l14.62-9.74 23 11.48A24 24 0 0 1 152 176ZM128 24a104 104 0 0 0-91.82 152.88l-11.35 34.05a16 16 0 0 0 20.24 20.24l34.05-11.35A104 104 0 1 0 128 24Zm0 192a87.87 87.87 0 0 1-44.06-11.81 8 8 0 0 0-6.54-.67L40 216l12.47-37.4a8 8 0 0 0-.66-6.54A88 88 0 1 1 128 216Z"/></svg>WhatsApp-Chat</button>
     <label class="toggle"><input type="checkbox" id="showDone"> Abgeschlossene</label>
   </div>
 
   <div class="board" id="board"></div>
-  <p style="margin-top:28px;text-align:center;display:flex;gap:18px;justify-content:center;flex-wrap:wrap"><button class="linkbtn" id="exportBtn">Daten sichern (Export)</button><label class="linkbtn" style="cursor:pointer">Daten importieren<input type="file" id="importFile" accept=".json,application/json" hidden></label></p>
-  <p class="note" id="storageNote" style="text-align:center;margin-top:6px"></p>
+  </div>
+
+  <div id="tabKontakte" hidden>
+    <div class="tools">
+      <input class="search" id="kSearch" type="search" placeholder="Kontakt suchen …" aria-label="Kontakt suchen">
+      <button class="btn-ghost" id="kAdd"><svg class="i" viewBox="0 0 256 256"><path d="M224 128a8 8 0 0 1-8 8h-80v80a8 8 0 0 1-16 0v-80H40a8 8 0 0 1 0-16h80V40a8 8 0 0 1 16 0v80h80a8 8 0 0 1 8 8Z"/></svg>Kontakt</button>
+      <label class="toggle"><input type="checkbox" id="kOnlyOrders"> Nur mit Auftrag</label>
+    </div>
+    <section class="panel"><ul class="rows" id="kList"></ul></section>
+  </div>
+
+  <div id="tabAufgaben" hidden>
+    <form class="addrow" id="aForm">
+      <input class="full" name="titel" placeholder="Neue Aufgabe, z. B. Filament bestellen" required autocomplete="off" aria-label="Aufgabe">
+      <input name="faellig" type="date" aria-label="Fällig am">
+      <select name="kundeId" id="aKunde" aria-label="Zu Auftrag"></select>
+      <button class="btn sm" type="submit">Hinzufügen</button>
+    </form>
+    <section class="panel"><h2>Offen <span id="aCount"></span></h2><ul class="rows" id="aList"></ul></section>
+    <section class="panel" style="margin-top:14px"><h2>Erledigt <button class="linkbtn" id="aDoneToggle" style="padding:0">Anzeigen</button></h2><ul class="rows" id="aDone" hidden></ul></section>
   </div>
 
   <div id="tabKalk"><div class="kalk" id="kalk"></div></div>
@@ -348,7 +441,7 @@ dialog::backdrop{background:rgba(4,11,29,.72);backdrop-filter:blur(4px)}
       <label class="fld">Telefon<input name="telefon" inputmode="tel" autocomplete="off"></label>
     </div>
     <div class="two">
-      <label class="fld">Kanal<select name="kanal"><option>E-Mail</option><option>WhatsApp</option><option>Website</option><option>Preisrechner</option><option>Kleinanzeigen</option><option>Persönlich</option><option>Sonstiges</option></select></label>
+      <label class="fld">Kanal<select name="kanal"><option>E-Mail</option><option>WhatsApp</option><option>Website</option><option>Preisrechner</option><option>Kleinanzeigen</option><option>Etsy</option><option>Telefon</option><option>Persönlich</option><option>Sonstiges</option></select></label>
       <label class="fld">Betrag €<input name="betrag" inputmode="decimal" autocomplete="off"></label>
     </div>
     <label class="fld">Worum geht es<input name="anliegen" autocomplete="off"></label>
@@ -363,6 +456,12 @@ dialog::backdrop{background:rgba(4,11,29,.72);backdrop-filter:blur(4px)}
     </div>
     <label class="fld">Notiz<textarea name="notiz"></textarea></label>
     <div id="fileList" class="files" hidden></div>
+    <div class="ctasks" id="cTasks" hidden>
+      <b style="font-size:.85rem;color:var(--muted)">Aufgaben</b>
+      <ul class="rows" id="cTaskList"></ul>
+      <div class="addrow"><input id="cTaskTitel" placeholder="Aufgabe zu diesem Auftrag" autocomplete="off" aria-label="Aufgabe"><input id="cTaskDate" type="date" aria-label="Fällig am"><button type="button" class="btn sm" id="cTaskAdd">+</button></div>
+    </div>
+    <div class="msgs" id="msgList" hidden></div>
     <a class="link" id="mailLink" target="_blank" rel="noopener" hidden>In Gmail öffnen ↗</a>
     <p class="log" id="verlauf" hidden></p>
     <div class="actions">
@@ -377,14 +476,34 @@ dialog::backdrop{background:rgba(4,11,29,.72);backdrop-filter:blur(4px)}
   <div class="dlg">
     <h2><span id="tplTitle">Nachricht senden</span><button type="button" class="x" data-close aria-label="Schließen"><svg class="i" viewBox="0 0 256 256"><path d="M205.66 194.34a8 8 0 0 1-11.32 11.32L128 139.31l-66.34 66.35a8 8 0 0 1-11.32-11.32L116.69 128 50.34 61.66a8 8 0 0 1 11.32-11.32L128 116.69l66.34-66.35a8 8 0 0 1 11.32 11.32L139.31 128Z"/></svg></button></h2>
     <div class="tpl-chips" id="tplChips" role="radiogroup" aria-label="Vorlage"></div>
+    <label class="fld">Betreff<input id="tplSubject" autocomplete="off"></label>
     <label class="fld">Nachricht<textarea id="tplText" rows="11"></textarea></label>
-    <p class="hint" id="tplHint"></p>
-    <div class="tpl-act">
-      <a class="btn" id="tplWa" target="_blank" rel="noopener">WhatsApp</a>
-      <a class="btn" id="tplMail">E-Mail</a>
+    <p class="hint" id="tplHint" aria-live="polite"></p>
+    <div class="tpl-act four">
+      <button type="button" class="btn" id="tplSend">Senden</button>
+      <a class="btn-ghost" id="tplWa" target="_blank" rel="noopener">WhatsApp</a>
+      <a class="btn-ghost" id="tplMail">Mail-App</a>
       <button type="button" class="btn-ghost" id="tplCopy">Kopieren</button>
     </div>
+    <p class="hint">„Senden“ verschickt die E-Mail direkt von layer-form.de und speichert sie beim Auftrag.</p>
   </div>
+</dialog>
+
+<!-- Kontakt -->
+<dialog id="kDlg" aria-labelledby="kTitle">
+  <form class="dlg" id="kForm" method="dialog">
+    <h2><span id="kTitle">Kontakt</span><button type="button" class="x" data-close aria-label="Schließen"><svg class="i" viewBox="0 0 256 256"><path d="M205.66 194.34a8 8 0 0 1-11.32 11.32L128 139.31l-66.34 66.35a8 8 0 0 1-11.32-11.32L116.69 128 50.34 61.66a8 8 0 0 1 11.32-11.32L128 116.69l66.34-66.35a8 8 0 0 1 11.32 11.32L139.31 128Z"/></svg></button></h2>
+    <label class="fld">Name<input name="name" autocomplete="off"></label>
+    <div class="two"><label class="fld">E-Mail<input name="email" type="email" autocomplete="off"></label><label class="fld">Telefon<input name="telefon" inputmode="tel" autocomplete="off"></label></div>
+    <label class="fld">Firma<input name="firma" autocomplete="off"></label>
+    <label class="fld">Adresse<input name="adresse" autocomplete="off"></label>
+    <label class="fld">Notiz<textarea name="notiz"></textarea></label>
+    <div class="files" id="kOrders" hidden></div>
+    <div class="actions">
+      <button type="button" class="danger" id="kDel">Löschen</button>
+      <span style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn-ghost" id="kNewOrder">Auftrag anlegen</button><button type="submit" class="btn">Speichern</button></span>
+    </div>
+  </form>
 </dialog>
 
 <!-- WhatsApp-Chat einlesen -->
@@ -404,7 +523,9 @@ dialog::backdrop{background:rgba(4,11,29,.72);backdrop-filter:blur(4px)}
 (() => {
 /* ---------- Grunddaten ---------- */
 const STATUS = [
-  { id: 'austausch',    label: 'Austausch',          color: '#00E5FF' },
+  { id: 'anfrage',      label: 'Anfrage',            color: '#00E5FF' },
+  { id: 'angebot',      label: 'Angebot',            color: '#5AB8FF' },
+  { id: 'rechnung',     label: 'Rechnung',           color: '#FF9EDB' },
   { id: 'bezahlt',      label: 'Bezahlt',            color: '#7CF0B4' },
   { id: 'druck',        label: 'Im Druck',           color: '#9B8CFF' },
   { id: 'versandbereit',label: 'Versandbereit',      color: '#FFD27A' },
@@ -413,7 +534,10 @@ const STATUS = [
 ];
 const ORDER = Object.fromEntries(STATUS.map((s, i) => [s.id, i]));
 /* frühere Spalten auf die neuen übertragen */
-const LEGACY = { neu: 'austausch', klaerung: 'austausch', angebot: 'austausch', zugesagt: 'austausch', rechnung: 'austausch', versendet: 'abgeschlossen' };
+const LEGACY = { neu: 'anfrage', klaerung: 'anfrage', austausch: 'anfrage', zugesagt: 'rechnung', versendet: 'abgeschlossen' };
+const BEZAHLT_AB = new Set(['bezahlt', 'druck', 'versandbereit', 'abgeschlossen']);
+/* beim Wechsel in einen bezahlten Status das Zahlungsdatum merken (für den Umsatz) */
+const paidPatch = (c, status) => (BEZAHLT_AB.has(status) && !c?.bezahltAm ? { bezahltAm: new Date().toISOString() } : {});
 const DONE = new Set(['abgeschlossen', 'abgesagt']);
 const OWN = ['benjamin.ridel@layer-form.de', 'info@layer-form.de', 'auftrag@layer-form.de', 'rechner@layer-form.de'];
 const GMAIL = 'Gmail';
@@ -533,7 +657,7 @@ let dragId = null;
 async function moveTo(id, status) {
   const c = customers.find((x) => x.id === id); if (!c || c.status === status) return;
   const label = STATUS[ORDER[status]].label;
-  try { await save(id, { status, statusSeit: new Date().toISOString(), statusManuell: true, neu: false, verlauf: [...(c.verlauf || []), `${new Date().toLocaleDateString('de-DE')}: von Hand auf „${label}“ gesetzt`].slice(-20) }); }
+  try { await save(id, { status, ...paidPatch(c, status), statusSeit: new Date().toISOString(), statusManuell: true, neu: false, verlauf: [...(c.verlauf || []), `${new Date().toLocaleDateString('de-DE')}: von Hand auf „${label}“ gesetzt`].slice(-20) }); }
   catch (err) { setLine(dbMessage(err), true); }
 }
 
@@ -552,7 +676,7 @@ function setLine(text, isErr = false, action = null) {
 const DAY = 86400000;
 const todayStr = () => new Date().toISOString().slice(0, 10);
 const daysSince = (iso) => iso ? Math.floor((Date.now() - new Date(iso).getTime()) / DAY) : 0;
-const PRIO = { wv: 0, versandbereit: 1, bezahlt: 2, austausch: 3, druck: 4 };
+const PRIO = { wv: 0, aufgabe: 0, versandbereit: 1, bezahlt: 2, anfrage: 3, rechnung: 4, angebot: 5, druck: 6 };
 function taskFor(c) {
   if (DONE.has(c.status)) return null;
   const wv = c.wiedervorlage;
@@ -561,11 +685,13 @@ function taskFor(c) {
   const d = daysSince(c.statusSeit || c.letzteAktivitaet);
   const t = (text, sub, late = false) => ({ c, prio: PRIO[c.status] ?? 9, text: c.naechster || text, sub, late });
   switch (c.status) {
-    case 'austausch': {
-      if (c.neu) return t('Antworten', d ? `neue Nachricht seit ${d} ${d === 1 ? 'Tag' : 'Tagen'}` : 'neue Nachricht heute', d >= 1);
+    case 'anfrage': {
+      if (c.neu) return t('Antworten', d ? `neue Anfrage seit ${d} ${d === 1 ? 'Tag' : 'Tagen'}` : 'neue Anfrage heute', d >= 1);
       const a = daysSince(c.letzteAktivitaet);
       return a >= 3 ? t('Nachhaken', `keine Bewegung seit ${a} Tagen`, a >= 7) : null;
     }
+    case 'angebot': return d >= 4 ? t('Zum Angebot nachfragen', `Angebot seit ${d} Tagen offen`, d >= 10) : null;
+    case 'rechnung': return d >= 5 ? t('Zahlung prüfen', `Rechnung seit ${d} Tagen offen`, d >= 14) : null;
     case 'bezahlt': return t('Druck starten', d ? `bezahlt seit ${d} ${d === 1 ? 'Tag' : 'Tagen'}` : 'heute bezahlt', d >= 2);
     case 'druck': return d >= 3 ? t('Druck prüfen', `im Druck seit ${d} Tagen`, d >= 5) : null;
     case 'versandbereit': return t('Versenden oder übergeben', d ? `bereit seit ${d} ${d === 1 ? 'Tag' : 'Tagen'}` : 'heute fertig', d >= 2);
@@ -574,7 +700,11 @@ function taskFor(c) {
 }
 let showAllTasks = false;
 function renderTodo() {
-  const tasks = customers.map(taskFor).filter(Boolean).sort((a, b) => (b.late - a.late) || (a.prio - b.prio));
+  const own = aufgaben.filter((a) => !a.erledigt && a.faellig && a.faellig <= todayStr()).map((a) => {
+    const c = customers.find((x) => x.id === a.kundeId);
+    return { aufgabe: a, c, prio: PRIO.aufgabe, text: a.titel, sub: a.faellig < todayStr() ? `fällig seit ${new Date(a.faellig).toLocaleDateString('de-DE')}` : 'heute fällig', late: a.faellig < todayStr() };
+  });
+  const tasks = [...own, ...customers.map(taskFor).filter(Boolean)].sort((a, b) => (b.late - a.late) || (a.prio - b.prio));
   const box = $('todo');
   box.hidden = !tasks.length;
   if (!tasks.length) return;
@@ -585,8 +715,8 @@ function renderTodo() {
     const li = document.createElement('li');
     const b = document.createElement('button');
     b.className = 'task';
-    b.innerHTML = `<span class="lbl"><b>${esc(k.text)}</b><small>${esc(k.c.name || k.c.email || 'Kunde')} · ${esc(k.sub)}</small></span><span class="badge${k.late ? ' late' : ''}">${esc(STATUS[ORDER[k.c.status]].label)}</span>`;
-    b.onclick = () => openEdit(k.c);
+    b.innerHTML = `<span class="lbl"><b>${esc(k.text)}</b><small>${k.c ? esc(k.c.name || k.c.email || 'Kunde') + ' · ' : ''}${esc(k.sub)}</small></span><span class="badge${k.late ? ' late' : ''}">${esc(k.aufgabe ? 'Aufgabe' : (STATUS[ORDER[k.c.status]]?.label || ''))}</span>`;
+    b.onclick = () => k.aufgabe && !k.c ? showTab('aufgaben') : openEdit(k.c);
     li.append(b); ul.append(li);
   }
   if (tasks.length > 5) {
@@ -605,12 +735,12 @@ function render() {
   const list = customers.filter((c) => !q || [c.name, c.email, c.telefon, c.anliegen, c.rechnungsnr].some((f) => norm(f).includes(q)));
   const active = customers.filter((c) => !DONE.has(c.status));
   $('stActive').textContent = active.length;
-  const open = customers.filter((c) => c.status === 'austausch');
+  const open = customers.filter((c) => c.status === 'anfrage');
   const openSum = open.reduce((s, c) => s + (Number(c.betrag) || 0), 0);
   $('stOpen').textContent = String(open.length);
   $('stWork').textContent = customers.filter((c) => ['bezahlt', 'druck', 'versandbereit'].includes(c.status)).length;
 
-  renderTodo();
+  renderTodo(); renderStart(); fillKundeSelect();
   const board = $('board'); board.innerHTML = '';
   for (const s of STATUS) {
     if (DONE.has(s.id) && !showDone) continue;
@@ -629,7 +759,7 @@ function render() {
     col.addEventListener('dragover', (e) => { if (dragId) { e.preventDefault(); col.classList.add('drop-target'); } });
     col.addEventListener('dragleave', (e) => { if (!col.contains(e.relatedTarget)) col.classList.remove('drop-target'); });
     col.addEventListener('drop', (e) => { e.preventDefault(); col.classList.remove('drop-target'); if (dragId) moveTo(dragId, s.id); dragId = null; });
-    if (!items.length) box.innerHTML = '<p class="empty">Keine Kunden</p>';
+    if (!items.length) box.innerHTML = '<p class="empty">Keine Aufträge</p>';
     const idx = ORDER[s.id];
     const next = !DONE.has(s.id) && STATUS[idx + 1] && !DONE.has(STATUS[idx + 1].id) ? STATUS[idx + 1] : (s.id === 'versandbereit' ? STATUS[ORDER.abgeschlossen] : null);
     for (const c of items) {
@@ -657,7 +787,7 @@ function render() {
     board.append(col);
   }
   if (!customers.length) {
-    board.innerHTML = '<div class="notice">Noch keine Kunden erfasst. Die Übersicht gleicht beim Öffnen automatisch die letzten 60 Tage deines Postfachs ab. Kunden aus WhatsApp fügst du über „WhatsApp-Chat“ hinzu.</div>';
+    board.innerHTML = '<div class="notice">Noch keine Aufträge. Neue Anfragen von der Website und Etsy-Bestellungen erscheinen hier automatisch. Bestehende Daten holst du in der Übersicht mit „Aus HubSpot übernehmen“.</div>';
   }
 }
 $('search').oninput = render;
@@ -684,9 +814,10 @@ function renderQuick(c) {
   const tel = intlPhone(c.telefon);
   const a = (href, icon, label, ext) => `<a href="${href ? esc(href) : '#'}" ${href ? '' : 'aria-disabled="true"'} ${ext ? 'target="_blank" rel="noopener"' : ''}>${ICON[icon]}${label}</a>`;
   box.innerHTML = a(tel ? 'tel:+' + tel : '', 'tel', 'Anrufen') + a(tel ? 'https://wa.me/' + tel : '', 'wa', 'WhatsApp', true)
-    + a(c.email ? 'mailto:' + c.email : '', 'mail', 'E-Mail') + a(c.gmailUrl || '', 'gmail', 'Gmail', true)
+    + a(c.email ? 'mailto:' + c.email : '', 'mail', 'Mail-App') + `<button type="button" id="qaSend" ${c.email ? '' : 'disabled style="opacity:.35"'}>${ICON.chat}Mail senden</button>`
     + `<button type="button" class="wide" id="tplOpen">${ICON.chat} Nachricht aus Vorlage</button>`;
   $('tplOpen').onclick = () => openTemplates(c);
+  $('qaSend').onclick = () => openTemplates(c, 'frei');
 }
 const TEMPLATES = [
   { id: 'rueckfrage', label: 'Rückfrage', betreff: 'Ihre Anfrage bei LayerForm', text: (c) =>
@@ -753,29 +884,51 @@ Vielen Dank und viele Grüße
 LayerForm
 www.layer-form.de` },
 ];
-const STATUS_TPL = { austausch: 'rueckfrage', bezahlt: 'zahlung', druck: 'zahlung', versandbereit: 'versand', abgeschlossen: 'bewertung' };
+TEMPLATES.unshift({ id: 'frei', label: 'Freier Text', betreff: 'Nachricht von LayerForm', text: (c) => `Hallo ${c.name || ''},\n\n\n\nViele Grüße\nLayerForm\nwww.layer-form.de` });
+const STATUS_TPL = { anfrage: 'rueckfrage', angebot: 'angebot', rechnung: 'erinnerung', bezahlt: 'zahlung', druck: 'zahlung', versandbereit: 'versand', abgeschlossen: 'bewertung' };
 let tplCustomer = null, tplCurrent = null;
-function openTemplates(c) {
+function openTemplates(c, start, preset) {
   tplCustomer = c;
   $('tplChips').innerHTML = TEMPLATES.map((t) => `<button type="button" role="radio" data-t="${t.id}">${t.label}</button>`).join('');
   $('tplChips').querySelectorAll('button').forEach((b) => b.onclick = () => pickTemplate(b.dataset.t));
-  pickTemplate(c.status === 'austausch' && c.betrag ? (c.rechnungsnr ? 'erinnerung' : 'angebot') : (STATUS_TPL[c.status] || 'rueckfrage'));
-  $('tplDlg').showModal();
+  pickTemplate(start || (c.status === 'anfrage' && c.betrag ? 'angebot' : (STATUS_TPL[c.status] || 'rueckfrage')));
+  if (preset) { $('tplText').value = preset.text; $('tplSubject').value = preset.betreff; updateTplLinks(); }
+  if (!$('tplDlg').open) $('tplDlg').showModal();
 }
 function pickTemplate(id) {
   tplCurrent = TEMPLATES.find((t) => t.id === id);
   $('tplChips').querySelectorAll('button').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.t === id)));
   $('tplText').value = tplCurrent.text(tplCustomer).replace(/Hallo ,/, 'Hallo,');
+  $('tplSubject').value = tplCurrent.betreff;
   updateTplLinks();
 }
 function updateTplLinks() {
   const c = tplCustomer, text = $('tplText').value, tel = intlPhone(c.telefon);
   const wa = $('tplWa'), mail = $('tplMail');
   wa.href = tel ? `https://wa.me/${tel}?text=${encodeURIComponent(text)}` : '#'; wa.setAttribute('aria-disabled', String(!tel));
-  mail.href = c.email ? `mailto:${c.email}?subject=${encodeURIComponent(tplCurrent.betreff)}&body=${encodeURIComponent(text)}` : '#'; mail.setAttribute('aria-disabled', String(!c.email));
+  mail.href = c.email ? `mailto:${c.email}?subject=${encodeURIComponent($('tplSubject').value)}&body=${encodeURIComponent(text)}` : '#'; mail.setAttribute('aria-disabled', String(!c.email));
+  $('tplSend').disabled = !c.email;
   $('tplHint').textContent = !tel && !c.email ? 'Beim Kunden ist weder Telefon noch E-Mail hinterlegt. Text kopieren und einfügen.' : (text.includes('[') ? 'Platzhalter in eckigen Klammern noch ausfüllen.' : '');
 }
 $('tplText').addEventListener('input', updateTplLinks);
+$('tplSubject').addEventListener('input', updateTplLinks);
+$('tplSend').onclick = async () => {
+  const c = tplCustomer; if (!c?.email) return;
+  const text = $('tplText').value.trim(), betreff = $('tplSubject').value.trim();
+  if (text.includes('[')) { $('tplHint').textContent = 'Bitte zuerst die Platzhalter in eckigen Klammern ausfüllen.'; return; }
+  if (!betreff || text.length < 5) { $('tplHint').textContent = 'Betreff und Nachricht dürfen nicht leer sein.'; return; }
+  if (!confirm(`E-Mail „${betreff}“ jetzt an ${c.email} senden?`)) return;
+  const btn = $('tplSend'); btn.disabled = true; btn.textContent = 'Sendet …';
+  try {
+    await api('/api/intern/mail', { kundeId: c.id, an: c.email, betreff, text, vorlage: tplCurrent?.label || '' });
+    const patch = {};
+    if (tplCurrent?.id === 'angebot' && c.status === 'anfrage') { patch.status = 'angebot'; patch.statusSeit = new Date().toISOString(); }
+    if (Object.keys(patch).length) await save(c.id, patch); else srvFire('kunden');
+    $('tplDlg').close(); setLine(`E-Mail an ${c.email} gesendet.`);
+    if ($('editDlg').open) $('editDlg').close();
+  } catch (e) { $('tplHint').textContent = e.message || 'Senden fehlgeschlagen.'; }
+  finally { btn.disabled = false; btn.textContent = 'Senden'; }
+};
 $('tplCopy').onclick = async (e) => { try { await navigator.clipboard.writeText($('tplText').value); e.target.textContent = 'Kopiert'; setTimeout(() => e.target.textContent = 'Kopieren', 1500); } catch {} };
 const logTemplate = async () => { if (!tplCustomer) return; try { await save(tplCustomer.id, { verlauf: [...(tplCustomer.verlauf || []), `${new Date().toLocaleDateString('de-DE')}: Nachricht „${tplCurrent.label}“ gesendet`].slice(-20) }); } catch {} };
 $('tplWa').addEventListener('click', logTemplate); $('tplMail').addEventListener('click', logTemplate);
@@ -784,7 +937,7 @@ function openEdit(c) {
   editing = c || null;
   const f = $('editForm');
   $('editTitle').textContent = c ? (c.name || 'Kunde') : 'Neuer Kunde';
-  f.status.value = LEGACY[c?.status] || c?.status || 'austausch';
+  f.status.value = LEGACY[c?.status] || c?.status || 'anfrage';
   f.name.value = c?.name || ''; f.email.value = c?.email || ''; f.telefon.value = c?.telefon || '';
   f.kanal.value = c?.kanal || 'E-Mail'; f.betrag.value = c?.betrag != null ? String(c.betrag).replace('.', ',') : '';
   f.anliegen.value = c?.anliegen || ''; f.rechnungsnr.value = c?.rechnungsnr || ''; f.notiz.value = c?.notiz || '';
@@ -796,7 +949,10 @@ function openEdit(c) {
     + an.map((x) => `<a href="${esc(anhangUrl(x))}" target="_blank" rel="noopener">📎 ${esc(x.name)}${x.size ? ` (${Math.max(1, Math.round(x.size / 1024))} KB)` : ''}</a>`).join('') : '';
   f.naechster.value = c?.naechster || ''; f.wiedervorlage.value = c?.wiedervorlage || '';
   const ml = $('mailLink'); ml.hidden = !c?.gmailUrl; if (c?.gmailUrl) ml.href = c.gmailUrl;
-  const vl = $('verlauf'); vl.hidden = !c?.verlauf?.length; vl.textContent = (c?.verlauf || []).slice(-6).join('\n');
+  const vl = $('verlauf'); vl.hidden = !c?.verlauf?.length; vl.textContent = (c?.verlauf || []).slice(-8).join('\n');
+  const ms = (c?.nachrichten || []).slice().reverse(); const ml2 = $('msgList'); ml2.hidden = !ms.length;
+  ml2.innerHTML = ms.length ? '<b style="font-size:.85rem;color:var(--muted)">Gesendete E-Mails</b>' + ms.map((m) => `<details><summary>${esc(m.betreff)} <small>· ${esc(new Date(m.datum).toLocaleDateString('de-DE'))}</small></summary><pre>${esc(m.text)}</pre></details>`).join('') : '';
+  renderCustomerTasks();
   $('delBtn').hidden = !c;
   $('editDlg').showModal();
   if (c?.neu) save(c.id, { neu: false }).catch(() => {});
@@ -816,17 +972,17 @@ $('editForm').onsubmit = async (e) => {
   $('saveBtn').disabled = true;
   try {
     if (editing) {
-      if (data.status !== editing.status) { data.statusManuell = true; data.statusSeit = new Date().toISOString(); }
+      if (data.status !== editing.status) { data.statusManuell = true; data.statusSeit = new Date().toISOString(); Object.assign(data, paidPatch(editing, data.status)); }
       await save(editing.id, { ...data, letzteAktivitaet: editing.letzteAktivitaet || new Date().toISOString() });
     } else {
-      await create({ ...data, letzteAktivitaet: new Date().toISOString(), verlauf: [`${new Date().toLocaleDateString('de-DE')}: von Hand angelegt`] });
+      await create({ ...data, ...paidPatch(null, data.status), statusSeit: new Date().toISOString(), letzteAktivitaet: new Date().toISOString(), verlauf: [`${new Date().toLocaleDateString('de-DE')}: von Hand angelegt`] });
     }
     $('editDlg').close();
   } catch (err) { setLine(dbMessage(err), true); }
   finally { $('saveBtn').disabled = false; }
 };
 $('delBtn').onclick = async () => {
-  if (!editing || !confirm(`${editing.name || 'Diesen Kunden'} wirklich löschen?`)) return;
+  if (!editing || !confirm(`${editing.name || 'Diesen Auftrag'} wirklich löschen? Das kann nicht rückgängig gemacht werden.`)) return;
   try { await db.doc('kunden/' + editing.id).delete(); $('editDlg').close(); } catch (err) { setLine(dbMessage(err), true); }
 };
 
@@ -1285,7 +1441,7 @@ function renderResult() {
     ${r && r.rabattStufen.length ? `<p class="cyan-note">Mengenrabatt: ${esc(r.rabattStufen.join(', '))}</p>` : ''}
     ${r && r.minAufschlag > 0 ? `<p class="cyan-note">Mindestpreis von ${euro(r.minStk)} pro Teil greift.</p>` : ''}
     <div class="two-btn"><button class="ghost2" data-a="copyOffer" ${r ? '' : 'disabled'}>Angebot kopieren</button><button class="ghost2" data-a="shareOffer" ${r ? '' : 'disabled'}>Angebot senden</button></div>
-    ${r && active.length ? `<div class="assign"><select id="assignSel" aria-label="Kunde"><option value="">Beim Kunden eintragen …</option>${active.map((c) => `<option value="${esc(c.id)}">${esc(c.name || c.email || c.telefon)}</option>`).join('')}</select><button class="ghost2" style="padding:0 14px" data-a="assign">Eintragen</button></div>` : ''}
+    ${r && active.length ? `<div class="assign"><select id="assignSel" aria-label="Kunde"><option value="">Bei Auftrag eintragen …</option>${active.map((c) => `<option value="${esc(c.id)}">${esc(c.name || c.email || c.telefon)}</option>`).join('')}</select><button class="ghost2" style="padding:0 14px" data-a="assign">Als Angebot</button></div>` : ''}
     <button class="toggle-row" data-a="details" ${r ? '' : 'disabled'}>Aufschlüsselung <span>${ui.details ? '▲' : '▼'}</span></button>
     ${ui.details && r ? `<div class="bd">
       ${row(`Material (${fmtN(r.gramm)} g)`, euro(r.material))}
@@ -1406,8 +1562,12 @@ async function onKalkClick(e) {
     case 'assign': {
       const id = $('assignSel')?.value; if (!id || !r) return;
       const c = customers.find((x) => x.id === id); if (!c) return;
-      const patch = { betrag: r.gesamt, verlauf: [...(c.verlauf || []), `${new Date().toLocaleDateString('de-DE')}: Angebot über ${euro(r.gesamt)} kalkuliert`].slice(-20) };
-      try { await save(id, patch); flash(b, 'Eingetragen'); } catch (err) { setLine(dbMessage(err), true); }
+      const angebotstext = offerText(r).replace(/^Hallo,/, c.name ? `Hallo ${c.name},` : 'Hallo,');
+      const patch = { betrag: r.gesamt, positionen: r.positionen, angebotstext, verlauf: [...(c.verlauf || []), `${new Date().toLocaleDateString('de-DE')}: Angebot über ${euro(r.gesamt)} kalkuliert`].slice(-20) };
+      try {
+        await save(id, patch); flash(b, 'Eingetragen');
+        if (c.email && confirm(`Angebot über ${euro(r.gesamt)} jetzt an ${c.name || c.email} schicken?`)) openTemplates({ ...c, ...patch }, 'angebot', { betreff: 'Ihr Angebot von LayerForm', text: angebotstext });
+      } catch (err) { setLine(dbMessage(err), true); }
       return;
     }
     case 'details': ui.details = !ui.details; return renderResult();
@@ -1454,19 +1614,160 @@ $('kalk').addEventListener('input', onKalkInput);
 $('kalk').addEventListener('click', onKalkClick);
 $('kalk').addEventListener('change', (e) => { if (e.target.dataset?.a === 'pauschToggle') { calc.pauschInPreis = e.target.checked; renderResult(); } });
 
+/* ===================== Übersicht, Kontakte, Aufgaben ===================== */
+let kontakte = [], aufgaben = [];
+const MONTHS = ['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez'];
+const paidDate = (c) => c.bezahltAm || c.statusSeit || c.letzteAktivitaet || '';
+const sumOf = (list) => list.reduce((s, c) => s + (Number(c.betrag) || 0), 0);
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+function renderStart() {
+  if (!$('tabStart') || $('tabStart').hidden) return;
+  const now = new Date(), ym = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+  const paid = customers.filter((c) => BEZAHLT_AB.has(c.status) && Number(c.betrag) > 0);
+  const inMonth = paid.filter((c) => String(paidDate(c)).slice(0, 7) === ym(now));
+  const inYear = paid.filter((c) => String(paidDate(c)).slice(0, 4) === String(now.getFullYear()));
+  const ang = customers.filter((c) => c.status === 'angebot'), rech = customers.filter((c) => c.status === 'rechnung');
+  $('kMonat').textContent = euro(sumOf(inMonth)) || '0,00 €'; $('kMonatSub').textContent = plural(inMonth.length, 'Auftrag', 'Aufträge');
+  $('kJahr').textContent = euro(sumOf(inYear)) || '0,00 €'; $('kJahrSub').textContent = plural(inYear.length, 'Auftrag', 'Aufträge');
+  $('kAngebot').textContent = euro(sumOf(ang)) || '0,00 €'; $('kAngebotSub').textContent = plural(ang.length, 'Angebot', 'Angebote');
+  $('kRechnung').textContent = euro(sumOf(rech)) || '0,00 €'; $('kRechnungSub').textContent = plural(rech.length, 'Rechnung', 'Rechnungen');
+  const months = [...Array(6)].map((_, i) => new Date(now.getFullYear(), now.getMonth() - 5 + i, 1));
+  const vals = months.map((d) => sumOf(paid.filter((c) => String(paidDate(c)).slice(0, 7) === ym(d))));
+  const max = Math.max(1, ...vals);
+  $('bars').innerHTML = months.map((d, i) => `<div class="bar${i === 5 ? ' cur' : ''}" title="${esc(MONTHS[d.getMonth()])}: ${esc(euro(vals[i]))}"><b>${vals[i] ? esc(Math.round(vals[i]).toLocaleString('de-DE')) + ' €' : ''}</b><i style="height:${Math.round(vals[i] / max * 100)}%"></i><small>${MONTHS[d.getMonth()]}</small></div>`).join('');
+  const row = (c, sub) => `<li><button class="lbl" data-open="${esc(c.id)}"><b>${esc(c.name || c.email || 'Unbekannt')}</b><small>${esc(sub)}</small></button><span class="amt">${esc(euro(c.betrag))}</span></li>`;
+  const neu = customers.filter((c) => c.status === 'anfrage').sort((a, b) => String(b.statusSeit || b.letzteAktivitaet || '').localeCompare(String(a.statusSeit || a.letzteAktivitaet || '')));
+  $('newPanel').innerHTML = `<h2>Offene Anfragen <span>${neu.length}</span></h2>` + (neu.length ? `<ul class="rows">${neu.slice(0, 8).map((c) => row(c, `${c.neu ? 'NEU · ' : ''}${c.anliegen || ''} · ${c.kanal || ''} · ${ago(c.statusSeit || c.letzteAktivitaet)}`)).join('')}</ul>` : '<p class="note" style="padding:0 4px">Keine offenen Anfragen.</p>');
+  const work = customers.filter((c) => ['bezahlt', 'druck', 'versandbereit'].includes(c.status)).sort((a, b) => ORDER[b.status] - ORDER[a.status]);
+  $('workPanel').innerHTML = `<h2>In Arbeit <span>${work.length}</span></h2>` + (work.length ? `<ul class="rows">${work.slice(0, 8).map((c) => row(c, `${STATUS[ORDER[c.status]].label} · ${c.anliegen || ''}`)).join('')}</ul>` : '<p class="note" style="padding:0 4px">Gerade nichts in Arbeit.</p>');
+}
+$('tabStart').addEventListener('click', (e) => { const b = e.target.closest('[data-open]'); if (b) { const c = customers.find((x) => x.id === b.dataset.open); if (c) openEdit(c); } });
+
+/* HubSpot-Übernahme */
+$('hsImportBtn').onclick = async (e) => {
+  const b = e.currentTarget;
+  if (!confirm('Alle Deals und Kontakte aus HubSpot übernehmen? Bereits übernommene Einträge bleiben unverändert.')) return;
+  b.disabled = true; b.textContent = 'Übernimmt …';
+  try {
+    const r = await api('/api/intern/hubspot-import', {});
+    setLine(`HubSpot: ${r.neuAuftraege} neue Aufträge (von ${r.auftraege}) und ${r.neuKontakte} neue Kontakte (von ${r.kontakte}) übernommen.`);
+    srvFire('kunden'); srvFire('kontakte');
+  } catch (err) { setLine(err.message || 'Übernahme fehlgeschlagen.', true); }
+  finally { b.disabled = false; b.textContent = 'Aus HubSpot übernehmen'; }
+};
+
+/* Kontakte */
+const ordersOf = (k) => customers.filter((c) => (k.email && norm(c.email) === norm(k.email)) || (k.hubspotId && (c.weitereKontakte || []).some((w) => norm(w.email) === norm(k.email) && k.email)));
+function renderKontakte() {
+  const q = norm($('kSearch').value), only = $('kOnlyOrders').checked;
+  const list = kontakte.filter((k) => !q || [k.name, k.email, k.firma, k.telefon].some((f) => norm(f).includes(q)))
+    .map((k) => ({ k, n: ordersOf(k).length })).filter((x) => !only || x.n)
+    .sort((a, b) => (b.n - a.n) || String(a.k.name || a.k.email).localeCompare(String(b.k.name || b.k.email)));
+  $('kList').innerHTML = list.length ? list.slice(0, 300).map(({ k, n }) => `<li><button class="lbl" data-k="${esc(k.id)}"><b>${esc(k.name || k.email || 'Ohne Namen')}${k.firma ? ` <small style="display:inline">· ${esc(k.firma)}</small>` : ''}</b><small>${esc([k.email, k.telefon].filter(Boolean).join(' · ') || '–')}</small></button>${n ? `<span class="tag">${plural(n, 'Auftrag', 'Aufträge')}</span>` : ''}</li>`).join('')
+    : `<li><p class="note">${kontakte.length ? 'Kein Kontakt gefunden.' : 'Noch keine Kontakte. Über „Aus HubSpot übernehmen“ in der Übersicht holst du alle Kontakte.'}</p></li>`;
+}
+$('kSearch').oninput = renderKontakte; $('kOnlyOrders').onchange = renderKontakte;
+let kEditing = null;
+function openKontakt(k) {
+  kEditing = k; const f = $('kForm');
+  $('kTitle').textContent = k ? (k.name || k.email || 'Kontakt') : 'Neuer Kontakt';
+  for (const n of ['name', 'email', 'telefon', 'firma', 'adresse', 'notiz']) f[n].value = k?.[n] || '';
+  const os = k ? ordersOf(k) : []; const box = $('kOrders'); box.hidden = !os.length;
+  box.innerHTML = os.length ? '<b>Aufträge</b>' + os.map((c) => `<a href="#" data-open="${esc(c.id)}">${esc(c.anliegen || 'Auftrag')} · ${esc(STATUS[ORDER[c.status]]?.label || '')}${c.betrag ? ' · ' + esc(euro(c.betrag)) : ''}</a>`).join('') : '';
+  $('kDel').hidden = !k; $('kNewOrder').hidden = !k;
+  $('kDlg').showModal();
+}
+$('kList').onclick = (e) => { const b = e.target.closest('[data-k]'); if (b) openKontakt(kontakte.find((x) => x.id === b.dataset.k)); };
+$('kAdd').onclick = () => openKontakt(null);
+$('kOrders').onclick = (e) => { const a = e.target.closest('[data-open]'); if (!a) return; e.preventDefault(); const c = customers.find((x) => x.id === a.dataset.open); $('kDlg').close(); if (c) openEdit(c); };
+$('kForm').onsubmit = async (e) => {
+  e.preventDefault(); const f = e.target;
+  const data = Object.fromEntries(['name', 'email', 'telefon', 'firma', 'adresse', 'notiz'].map((n) => [n, f[n].value.trim()]));
+  if (!data.name && !data.email && !data.telefon) { f.name.focus(); return; }
+  try {
+    if (kEditing) await db.doc('kontakte/' + kEditing.id).update(data);
+    else await db.doc('kontakte/k' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6)).set({ ...data, angelegt: new Date().toISOString(), quelle: 'manuell' });
+    $('kDlg').close();
+  } catch (err) { setLine(dbMessage(err), true); }
+};
+$('kDel').onclick = async () => {
+  if (!kEditing || !confirm(`${kEditing.name || kEditing.email || 'Diesen Kontakt'} wirklich löschen? Das kann nicht rückgängig gemacht werden.`)) return;
+  try { await db.doc('kontakte/' + kEditing.id).delete(); $('kDlg').close(); } catch (err) { setLine(dbMessage(err), true); }
+};
+$('kNewOrder').onclick = () => {
+  const k = kEditing; $('kDlg').close();
+  openEdit(null);
+  const f = $('editForm'); f.name.value = k.name || ''; f.email.value = k.email || ''; f.telefon.value = k.telefon || ''; f.firma.value = k.firma || ''; f.adresse.value = k.adresse || '';
+};
+
+/* Aufgaben */
+function fillKundeSelect() {
+  const sel = $('aKunde'); if (!sel) return; const cur = sel.value;
+  const act = customers.filter((c) => !DONE.has(c.status)).sort((a, b) => String(a.name || a.email).localeCompare(String(b.name || b.email)));
+  sel.innerHTML = '<option value="">Ohne Auftrag</option>' + act.map((c) => `<option value="${esc(c.id)}">${esc(c.name || c.email || c.telefon)}${c.anliegen ? ' · ' + esc(c.anliegen.slice(0, 30)) : ''}</option>`).join('');
+  sel.value = cur;
+}
+const taskRow = (a) => {
+  const c = customers.find((x) => x.id === a.kundeId);
+  const late = !a.erledigt && a.faellig && a.faellig < todayStr();
+  return `<li class="${a.erledigt ? 'done' : ''}"><button class="chk${a.erledigt ? ' on' : ''}" data-done="${esc(a.id)}" aria-label="${a.erledigt ? 'Wieder öffnen' : 'Erledigt'}">${a.erledigt ? '✓' : ''}</button><button class="lbl" ${c ? `data-open="${esc(c.id)}"` : ''}><b>${esc(a.titel)}</b><small>${[a.faellig ? new Date(a.faellig).toLocaleDateString('de-DE') : 'ohne Datum', c ? (c.name || c.email) : ''].filter(Boolean).map(esc).join(' · ')}</small></button>${late ? '<span class="tag late">überfällig</span>' : ''}<button class="icon-round" data-del="${esc(a.id)}" aria-label="Aufgabe löschen">✕</button></li>`;
+};
+const byDue = (a, b) => String(a.faellig || '9999').localeCompare(String(b.faellig || '9999'));
+function renderAufgaben() {
+  fillKundeSelect();
+  const open = aufgaben.filter((a) => !a.erledigt).sort(byDue), done = aufgaben.filter((a) => a.erledigt).sort((a, b) => String(b.erledigtAm || '').localeCompare(String(a.erledigtAm || '')));
+  $('aCount').textContent = String(open.length);
+  $('aList').innerHTML = open.length ? open.map(taskRow).join('') : '<li><p class="note">Keine offenen Aufgaben.</p></li>';
+  $('aDone').innerHTML = done.slice(0, 50).map(taskRow).join('') || '<li><p class="note">Noch nichts erledigt.</p></li>';
+}
+async function addTask(titel, faellig, kundeId) {
+  const id = 'a' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+  await db.doc('aufgaben/' + id).set({ titel, faellig: faellig || '', kundeId: kundeId || '', erledigt: false, angelegt: new Date().toISOString() });
+}
+async function taskClick(e) {
+  const d = e.target.closest('[data-done]'), del = e.target.closest('[data-del]'), o = e.target.closest('[data-open]');
+  try {
+    if (d) { const a = aufgaben.find((x) => x.id === d.dataset.done); if (a) await db.doc('aufgaben/' + a.id).update({ erledigt: !a.erledigt, erledigtAm: !a.erledigt ? new Date().toISOString() : '' }); return; }
+    if (del) { if (confirm('Aufgabe löschen?')) await db.doc('aufgaben/' + del.dataset.del).delete(); return; }
+  } catch (err) { setLine(dbMessage(err), true); return; }
+  if (o && !$('editDlg').open) { const c = customers.find((x) => x.id === o.dataset.open); if (c) openEdit(c); }
+}
+$('aList').onclick = taskClick; $('aDone').onclick = taskClick; $('cTaskList').onclick = taskClick;
+$('aDoneToggle').onclick = () => { const h = !$('aDone').hidden; $('aDone').hidden = h; $('aDoneToggle').textContent = h ? 'Anzeigen' : 'Ausblenden'; };
+$('aForm').onsubmit = async (e) => {
+  e.preventDefault(); const f = e.target; const titel = f.titel.value.trim(); if (!titel) return;
+  try { await addTask(titel, f.faellig.value, f.kundeId.value); f.titel.value = ''; f.faellig.value = ''; f.titel.focus(); } catch (err) { setLine(dbMessage(err), true); }
+};
+function renderCustomerTasks() {
+  const box = $('cTasks'); if (!editing) { box.hidden = true; return; }
+  box.hidden = false;
+  const list = aufgaben.filter((a) => a.kundeId === editing.id).sort((a, b) => (a.erledigt - b.erledigt) || byDue(a, b));
+  $('cTaskList').innerHTML = list.map(taskRow).join('');
+}
+$('cTaskAdd').onclick = async () => {
+  const t = $('cTaskTitel').value.trim(); if (!t || !editing) return;
+  try { await addTask(t, $('cTaskDate').value, editing.id); $('cTaskTitel').value = ''; $('cTaskDate').value = ''; } catch (err) { setLine(dbMessage(err), true); }
+};
+
 /* ===================== Tabs, Sperre, Start ===================== */
+const TABS = { start: 'tabStart', kunden: 'tabKunden', kontakte: 'tabKontakte', aufgaben: 'tabAufgaben', kalk: 'tabKalk' };
 function showTab(name) {
-  const kalk = name === 'kalk';
-  $('tabKunden').hidden = kalk; $('tabKalk').hidden = !kalk;
-  $('tabBtnKunden').setAttribute('aria-selected', String(!kalk)); $('tabBtnKalk').setAttribute('aria-selected', String(kalk));
-  $('syncBtn').style.display = kalk ? 'none' : '';
-  if (kalk) renderKalk();
+  if (!TABS[name]) name = 'start';
+  for (const [k, id] of Object.entries(TABS)) $(id).hidden = k !== name;
+  document.querySelectorAll('.tabs [data-tab]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === name)));
+  $('kalkLine').textContent = '';
+  if (name === 'kalk') renderKalk();
+  if (name === 'kontakte') renderKontakte();
+  if (name === 'aufgaben') renderAufgaben();
+  if (name === 'start') renderStart();
+  if (name === 'kunden') render();
+  try { sessionStorage.setItem('lf-tab', name); } catch {}
   window.scrollTo({ top: 0 });
 }
-$('tabBtnKunden').onclick = () => showTab('kunden');
+document.querySelectorAll('.tabs [data-tab]').forEach((b) => b.onclick = () => showTab(b.dataset.tab));
 $('exportBtn').onclick = async () => {
   const sammlungen = {};
-  for (const c of ['kunden', 'posteingang', 'kalkverlauf', 'meta']) {
+  for (const c of ['kunden', 'kontakte', 'aufgaben', 'posteingang', 'kalkverlauf', 'meta']) {
     sammlungen[c] = storageMode === 'server'
       ? (await srvColGet(c)).docs.map((d) => ({ id: d.id, data: d.data() }))
       : lsList(c).filter((d) => d.data);
@@ -1480,7 +1781,7 @@ $('exportBtn').onclick = async () => {
 $('importFile').onchange = async (e) => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;
   let j; try { j = JSON.parse(await f.text()); } catch { setLine('Die Datei ist kein gültiges JSON.', true); return; }
-  const cols = j.sammlungen || j; const allowed = ['kunden', 'posteingang', 'kalkverlauf', 'meta'];
+  const cols = j.sammlungen || j; const allowed = ['kunden', 'kontakte', 'aufgaben', 'posteingang', 'kalkverlauf', 'meta'];
   const items = allowed.flatMap((c) => (Array.isArray(cols[c]) ? cols[c] : []).map((x) => ({ c, ...x }))).filter((x) => x.id && x.data);
   if (!items.length) { setLine('In der Datei wurden keine Daten gefunden.', true); return; }
   if (!confirm(`${items.length} Einträge importieren? Vorhandene Einträge mit gleicher ID werden überschrieben.`)) return;
@@ -1490,7 +1791,6 @@ $('importFile').onchange = async (e) => {
   await reloadCustomers(); await loadInbox(); await loadHist();
   setLine(`Import fertig: ${n} von ${items.length} Einträgen übernommen.`);
 };
-$('tabBtnKalk').onclick = () => showTab('kalk');
 $('lockBtn').onclick = () => location.reload();
 
 $('lockForm').onsubmit = async (e) => {
@@ -1530,13 +1830,17 @@ async function migrateLocal() {
   } catch { setLine('Übernahme der Gerätedaten fehlgeschlagen. Bitte später erneut versuchen.', true); }
 }
 async function startApp() {
-  // Nur noch der Kalkulator: Kunden und Leads laufen jetzt über HubSpot
   try { await api('/api/intern/db', { op: 'get', path: 'meta/zusatz' }); db = makeServerDb(); storageMode = 'server'; }
   catch (e) { db = makeDb(); storageMode = 'lokal'; }
   try { const z = await db.doc('meta/zusatz').get(); if (z.exists && Array.isArray(z.data().items)) extraStore = { items: z.data().items }; } catch {}
-  showTab('kalk');
+  let start = 'start'; try { start = sessionStorage.getItem('lf-tab') || 'start'; } catch {}
+  showTab(start);
+  const fail = () => setLine('Daten konnten nicht geladen werden. Bitte Seite neu laden.', true);
+  db.collection('kunden').onSnapshot((snap) => { customers = migrateStatus(snap.docs.map((d) => ({ id: d.id, ...d.data() }))); if ($('statusLine').textContent === 'Wird geladen …') $('statusLine').textContent = ''; render(); if (!$('tabKalk').hidden) renderResult(); if (!$('tabKontakte').hidden) renderKontakte(); if (!$('tabAufgaben').hidden) renderAufgaben(); }, fail);
+  db.collection('kontakte').onSnapshot((snap) => { kontakte = snap.docs.map((d) => ({ id: d.id, ...d.data() })); if (!$('tabKontakte').hidden) renderKontakte(); }, () => {});
+  db.collection('aufgaben').onSnapshot((snap) => { aufgaben = snap.docs.map((d) => ({ id: d.id, ...d.data() })); renderTodo(); renderStart(); if (!$('tabAufgaben').hidden) renderAufgaben(); if ($('editDlg').open) renderCustomerTasks(); }, () => {});
   loadHist();
-  if (storageMode !== 'server') setLine('Verlauf und Zusatzkosten werden gerade nur in diesem Browser gespeichert.', false);
+  if (storageMode !== 'server') setLine('Achtung: keine Verbindung zur Datenbank. Änderungen werden nur in diesem Browser gespeichert.', true);
 }
 })();
 </script>
