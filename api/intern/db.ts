@@ -1,13 +1,13 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { db, fail, requireAuth } from '../_lib/intern.js';
-import { SAMMLUNGEN, alle, bump, indexKontakt, kontaktSichern, naechsteKundennr, speichern, type Kontakt } from '../_lib/crm.js';
+import { SAMMLUNGEN, alle, bump, dauerauftraegeAusfuehren, indexKontakt, kontaktSichern, naechsteKundennr, speichern, type Kontakt } from '../_lib/crm.js';
 
 /**
  * Dokumentspeicher für den internen Bereich (nur mit gültiger Sitzung).
  * Dokumente liegen als JSON unter "lf:doc:<pfad>", jede Sammlung hat eine Liste ihrer IDs unter "lf:col:<sammlung>".
  * Pfade werden streng geprüft (feste Sammlungen, IDs nur aus Buchstaben, Ziffern, . _ -). Es gibt keine Abfragesprache,
  * die man über Eingaben manipulieren könnte: jeder Zugriff ist ein einzelner Schlüssel.
- * ops: rev | list | get | set | update | delete | kundenstamm
+ * ops: rev | list | get | set | update | delete | kundenstamm | dauerauftrag-jetzt
  */
 const COLLECTIONS = new Set<string>(SAMMLUNGEN);
 const ID = /^[\w.-]{1,120}$/;
@@ -30,6 +30,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     if (op === 'list') {
       if (!okPath(p, 'col')) return fail(res, 400, 'bad_request', 'Ungültige Sammlung');
       return res.json({ docs: (await alle(r, p)).map(({ id, ...d }) => ({ id, data: d })) });
+    }
+    if (op === 'dauerauftrag-jetzt') {
+      const id = String((req.body || {}).id || '');
+      if (!/^[\w.-]{1,120}$/.test(id)) return fail(res, 400, 'bad_request', 'Ungültige ID');
+      return res.json({ ok: true, erstellt: await dauerauftraegeAusfuehren(r, undefined, { id, sofort: true }) });
     }
     if (op === 'kundenstamm') {
       // Baut den Kundenstamm aus allen Aufträgen auf (wiederholbar, verknüpft jeden Auftrag mit seinem Kunden).

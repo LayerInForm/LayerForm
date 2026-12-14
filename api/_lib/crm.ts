@@ -7,7 +7,7 @@ import type { Redis } from '@upstash/redis';
  * "lf:rev" (Hash) zählt Änderungen je Sammlung, damit die Oberfläche nur bei Änderungen neu lädt.
  * "lf:idx:mail:<hash>" / "lf:idx:tel:<hash>" verweisen auf Kontakte (Kundenstamm).
  */
-export const SAMMLUNGEN = ['kunden', 'kontakte', 'aufgaben', 'posteingang', 'kalkverlauf', 'meta'] as const;
+export const SAMMLUNGEN = ['kunden', 'kontakte', 'aufgaben', 'posteingang', 'kalkverlauf', 'meta', 'dauerauftraege'] as const;
 
 /** Status der Aufträge, Reihenfolge = Spalten im Kanban. */
 export const STATUS = ['anfrage', 'angebot', 'rechnung', 'bezahlt', 'druck', 'versandbereit', 'abgeschlossen', 'abgesagt'] as const;
@@ -157,4 +157,53 @@ export interface Auftrag {
   rechnungsnr?: string; naechster?: string; wiedervorlage?: string; bezahltAm?: string;
   quelle?: string; hubspotId?: string; positionen?: unknown[]; nachrichten?: Nachricht[];
   kontaktId?: string; kundennr?: string; anfrage?: Record<string, unknown>; kalkulationen?: unknown[];
+}
+
+/* ---------------- Daueraufträge ---------------- */
+export interface Dauerauftrag {
+  kontaktId?: string; kundennr?: string; name?: string; firma?: string; email?: string; telefon?: string; adresse?: string;
+  bezeichnung?: string; positionen?: { name: string; mats?: string; menge: number; einzel: number; summe: number }[];
+  intervallAnzahl?: number; intervallEinheit?: 'woche' | 'monat'; naechste?: string; vorlaufTage?: number; aktiv?: boolean;
+  notiz?: string; letzteErstellt?: string; auftraege?: string[];
+}
+/** Nächster Termin nach "datum" (JJJJ-MM-TT) im Intervall. */
+export function naechsterTermin(datum: string, anzahl = 1, einheit: 'woche' | 'monat' = 'monat') {
+  const [y, m, d] = datum.split('-').map(Number);
+  const n = Math.max(1, Math.min(52, Math.round(anzahl) || 1));
+  if (einheit === 'woche') return new Date(Date.UTC(y, m - 1, d + 7 * n)).toISOString().slice(0, 10);
+  const last = new Date(Date.UTC(y, m - 1 + n + 1, 0)).getUTCDate();
+  return new Date(Date.UTC(y, m - 1 + n, Math.min(d, last))).toISOString().slice(0, 10);
+}
+/** Erzeugt für fällige Daueraufträge je einen Auftrag (genau einmal pro Termin) und rückt den Termin weiter. */
+export async function dauerauftraegeAusfuehren(r: Redis, stichtag = tagIso(), opt: { id?: string; sofort?: boolean } = {}) {
+  const liste = (await alle<Dauerauftrag>(r, 'dauerauftraege')).filter((d) => !opt.id || d.id === opt.id);
+  const erstellt: string[] = [];
+  for (const da of liste) {
+    let runden = 0;
+    while ((da.aktiv !== false || opt.sofort) && da.naechste && runden < (opt.sofort ? 1 : 3)) {
+      const ab = new Date(Date.parse(da.naechste + 'T12:00:00Z') - (Number(da.vorlaufTage) || 0) * 864e5).toISOString().slice(0, 10);
+      if (!opt.sofort && ab > stichtag) break;
+      runden++;
+      const id = 'd' + da.id.replace(/[^\w-]/g, '').slice(0, 30) + '-' + da.naechste.replace(/-/g, '');
+      const pos = (da.positionen || []).map((p) => ({ ...p, summe: Math.round(Number(p.menge) * Number(p.einzel) * 100) / 100 }));
+      const betrag = Math.round(pos.reduce((s, p) => s + p.summe, 0) * 100) / 100;
+      const jetzt = new Date().toISOString();
+      const neu = await anlegenFallsNeu(r, 'kunden', id, {
+        status: 'druck', name: da.name || da.firma || 'Dauerauftrag', email: da.email || '', telefon: da.telefon || '', firma: da.firma || '',
+        adresse: da.adresse || '', kanal: 'Dauerauftrag', kundentyp: 'unternehmen', anliegen: `${da.bezeichnung || 'Dauerauftrag'} (Lieferung ${da.naechste.split('-').reverse().join('.')})`,
+        betrag, positionen: pos, kontaktId: da.kontaktId || '', kundennr: da.kundennr || '', dauerauftragId: da.id, zahlungNachLieferung: true,
+        lieferdatum: da.naechste, naechster: 'Drucken, liefern, dann Rechnung in Lexware', wiedervorlage: da.naechste, notiz: da.notiz || '',
+        anfrage: { quelle: 'Dauerauftrag', betreff: da.bezeichnung || '', wunschtermin: da.naechste.split('-').reverse().join('.'), eingang: jetzt },
+        statusSeit: jetzt, letzteAktivitaet: jetzt, neu: true, quelle: 'dauerauftrag',
+        verlauf: [`${heute()}: automatisch aus Dauerauftrag „${da.bezeichnung || ''}“ erstellt (Lieferung ${da.naechste.split('-').reverse().join('.')})`],
+      });
+      if (neu) erstellt.push(id);
+      const { id: daId, ...rest } = da;
+      da.auftraege = [...(da.auftraege || []), id].slice(-24);
+      da.letzteErstellt = da.naechste;
+      da.naechste = naechsterTermin(da.naechste, da.intervallAnzahl, da.intervallEinheit);
+      await speichern(r, 'dauerauftraege', daId, { ...rest, auftraege: da.auftraege, letzteErstellt: da.letzteErstellt, naechste: da.naechste });
+    }
+  }
+  return erstellt;
 }

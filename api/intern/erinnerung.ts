@@ -2,7 +2,7 @@ import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { Resend } from 'resend';
 import { timingSafeEqual } from 'node:crypto';
 import { db } from '../_lib/intern.js';
-import { alle } from '../_lib/crm.js';
+import { alle, dauerauftraegeAusfuehren } from '../_lib/crm.js';
 
 /**
  * Tägliche Erinnerung (Vercel Cron, siehe vercel.json): fällige Aufgaben, Wiedervorlagen und offene Schritte per E-Mail.
@@ -31,6 +31,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (!r || !key) return res.status(503).json({ error: 'Nicht eingerichtet' });
 
   const heute = tag();
+  let neueDauer: string[] = [];
+  try { neueDauer = await dauerauftraegeAusfuehren(r, heute); } catch (e) { console.error('Daueraufträge', e instanceof Error ? e.message : e); }
   const [aufgaben, kunden] = await Promise.all([
     alle<{ titel?: string; faellig?: string; erledigt?: boolean; kundeId?: string }>(r, 'aufgaben'),
     alle<{ name?: string; status?: string; wiedervorlage?: string; naechster?: string; neu?: boolean; anliegen?: string }>(r, 'kunden'),
@@ -41,12 +43,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     .map((a) => ({ text: a.titel || 'Aufgabe', sub: [name(a.kundeId), a.faellig! < heute ? `überfällig seit ${new Date(a.faellig!).toLocaleDateString('de-DE')}` : 'heute'].filter(Boolean).join(' · ') }));
   const wv: Zeile[] = kunden.filter((k) => !DONE.has(k.status || '') && k.wiedervorlage && k.wiedervorlage <= heute)
     .map((k) => ({ text: k.naechster || 'Wiedervorlage', sub: wer(k) }));
+  const dauer: Zeile[] = kunden.filter((k) => neueDauer.includes(k.id)).map((k) => ({ text: 'Neuer Dauerauftrag zum Drucken', sub: wer(k) }));
   const neu: Zeile[] = kunden.filter((k) => k.neu && k.status === 'anfrage').map((k) => ({ text: k.anliegen || 'Neue Anfrage', sub: k.name || '' }));
   const antworten: Zeile[] = kunden.filter((k) => k.neu && k.status !== 'anfrage' && !DONE.has(k.status || '')).map((k) => ({ text: 'Neue Nachricht', sub: wer(k) }));
   const bezahlt: Zeile[] = kunden.filter((k) => k.status === 'bezahlt').map((k) => ({ text: 'Druck starten', sub: wer(k) }));
   const versand: Zeile[] = kunden.filter((k) => k.status === 'versandbereit').map((k) => ({ text: 'Versenden', sub: wer(k) }));
 
-  const gruppen: [string, Zeile[]][] = [['Fällige Aufgaben', faellig], ['Wiedervorlagen', wv], ['Neue Anfragen', neu], ['Antworten von Kunden', antworten], ['Bezahlt, Druck starten', bezahlt], ['Versandbereit', versand]];
+  const gruppen: [string, Zeile[]][] = [['Daueraufträge – heute erstellt', dauer], ['Fällige Aufgaben', faellig], ['Wiedervorlagen', wv], ['Neue Anfragen', neu], ['Antworten von Kunden', antworten], ['Bezahlt, Druck starten', bezahlt], ['Versandbereit', versand]];
   const voll = gruppen.filter(([, l]) => l.length);
   const anzahl = voll.reduce((s, [, l]) => s + l.length, 0);
   if (!anzahl) return res.json({ ok: true, gesendet: false });

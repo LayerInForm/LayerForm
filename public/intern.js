@@ -80,7 +80,7 @@ async function api(path, body) {
 }
 function setOnline(ok) { const d = $('syncDot'); if (!d) return; d.classList.toggle('off', !ok); d.title = ok ? 'Verbunden' : 'Keine Verbindung'; }
 const DB = '/api/intern/db';
-const S = { kunden: [], kontakte: [], aufgaben: [], meta: {}, kalkverlauf: [], rev: null, loaded: false };
+const S = { kunden: [], kontakte: [], aufgaben: [], dauerauftraege: [], meta: {}, kalkverlauf: [], rev: null, loaded: false };
 async function loadCol(col) { const r = await api(DB, { op: 'list', path: col }); return (r.docs || []).map((d) => ({ ...d.data, id: d.id })); }
 function migrate(list) {
   for (const c of list) if (LEGACY[c.status]) c.status = LEGACY[c.status];
@@ -91,7 +91,7 @@ async function sync(force = false) {
   if (syncing) return syncing;
   syncing = (async () => {
     const { rev } = await api(DB, { op: 'rev' });
-    const cols = ['kunden', 'kontakte', 'aufgaben', 'meta'];
+    const cols = ['kunden', 'kontakte', 'aufgaben', 'dauerauftraege', 'meta'];
     const changed = cols.filter((c) => force || !S.rev || String(rev[c] ?? '0') !== String(S.rev[c] ?? '0'));
     if (!changed.length && S.loaded) return false;
     const results = await Promise.all(changed.map(loadCol));
@@ -134,6 +134,7 @@ const paidDate = (c) => c.bezahltAm || c.statusSeit || c.letzteAktivitaet || '';
 const eingang = (a) => a.anfrage?.eingang || a.statusSeit || a.letzteAktivitaet || '';
 const telOf = (a) => a?.telefon || a?.anfrage?.telefon || kontaktVon(a)?.telefon || '';
 const mailOf = (a) => a?.email || a?.anfrage?.email || kontaktVon(a)?.email || '';
+const istBezahlt = (c) => BEZAHLT_AB.has(c.status) && !(c.zahlungNachLieferung && !c.bezahltAm);
 const sumOf = (list) => list.reduce((s, c) => s + (Number(c.betrag) || 0), 0);
 
 /* ===================== Anmeldung ===================== */
@@ -260,7 +261,7 @@ $('menu').onclick = async (e) => {
 };
 async function exportData() {
   const sammlungen = {};
-  for (const c of ['kunden', 'kontakte', 'aufgaben', 'kalkverlauf', 'meta']) sammlungen[c] = (await loadCol(c)).map(({ id, ...data }) => ({ id, data }));
+  for (const c of ['kunden', 'kontakte', 'aufgaben', 'dauerauftraege', 'kalkverlauf', 'meta']) sammlungen[c] = (await loadCol(c)).map(({ id, ...data }) => ({ id, data }));
   const blob = new Blob([JSON.stringify({ quelle: 'LayerForm intern', erstellt: new Date().toISOString(), sammlungen }, null, 1)], { type: 'application/json' });
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
   a.download = `layerform-intern-${todayStr()}.json`; document.body.append(a); a.click(); a.remove();
@@ -269,7 +270,7 @@ async function exportData() {
 $('importFile').onchange = async (e) => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;
   let j; try { j = JSON.parse(await f.text()); } catch { toast('Die Datei ist kein gültiges JSON.', true); return; }
-  const cols = j.sammlungen || j; const allowed = ['kunden', 'kontakte', 'aufgaben', 'kalkverlauf', 'meta', 'posteingang'];
+  const cols = j.sammlungen || j; const allowed = ['kunden', 'kontakte', 'aufgaben', 'dauerauftraege', 'kalkverlauf', 'meta', 'posteingang'];
   const items = allowed.flatMap((c) => (Array.isArray(cols[c]) ? cols[c] : []).map((x) => ({ c, ...x }))).filter((x) => x.id && x.data);
   if (!items.length) { toast('In der Datei wurden keine Daten gefunden.', true); return; }
   if (!confirm(`${items.length} Einträge importieren? Vorhandene Einträge mit gleicher ID werden überschrieben.`)) return;
@@ -317,7 +318,7 @@ let showAllTasks = false;
 function renderStart() {
   const box = $('v-start'); if (!S.loaded) return;
   const now = new Date(), ym = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-  const paid = S.kunden.filter((c) => BEZAHLT_AB.has(c.status) && Number(c.betrag) > 0);
+  const paid = S.kunden.filter((c) => istBezahlt(c) && Number(c.betrag) > 0);
   const monat = (d) => paid.filter((c) => String(paidDate(c)).slice(0, 7) === ym(d));
   const diesM = monat(now), vorM = monat(new Date(now.getFullYear(), now.getMonth() - 1, 1));
   const sDies = sumOf(diesM), sVor = sumOf(vorM);
@@ -525,6 +526,7 @@ function renderAuftraege() {
   const stageItems = list.filter((c) => c.status === stageFilter).sort(sortFn);
   box.innerHTML = `<div class="view-head"><div><h1>Aufträge</h1><p>Vom Angebot bis zum Versand · Karten per Ziehen oder Pfeil weiterschieben</p></div>
     <div class="actions"><label class="toggle"><input type="checkbox" id="aqDone" ${showDoneCols ? 'checked' : ''}> Abgeschlossene</label><button class="btn sm" data-a="new">+ Auftrag</button></div></div>
+    ${dauerPanelHtml()}
     <div class="toolbar"><input class="search" id="aqSearch" type="search" placeholder="Auftrag, Kunde, Rechnungsnummer …" value="${esc(AQ.q)}" aria-label="Aufträge durchsuchen"></div>
     <div class="filters stage-pick" style="margin-bottom:12px">${cols.map((s) => `<button data-stage="${s.id}" aria-pressed="${s.id === stageFilter}"><span class="dot" style="background:${s.color}"></span>${esc(s.label)} <span class="note">${list.filter((c) => c.status === s.id).length}</span></button>`).join('')}</div>
     <div class="stage-list"><div class="cards">${stageItems.length ? stageItems.map(cardHtml).join('') : '<p class="empty">Keine Aufträge in diesem Schritt.</p>'}</div></div>
@@ -538,6 +540,8 @@ vA.addEventListener('input', (e) => { if (e.target.id === 'aqSearch') { AQ.q = e
 vA.addEventListener('change', (e) => { if (e.target.id === 'aqDone') { showDoneCols = e.target.checked; renderAuftraege(); } });
 vA.addEventListener('click', async (e) => {
   if (e.target.closest('[data-a="new"]')) { openAuftrag(null); return; }
+  if (e.target.closest('[data-a="newDauer"]')) { openDauer(null); return; }
+  const dz = e.target.closest('[data-dauer]'); if (dz) { openDauer(dz.dataset.dauer); return; }
   const st = e.target.closest('[data-stage]'); if (st) { stageFilter = st.dataset.stage; renderAuftraege(); return; }
   const mv = e.target.closest('[data-move]'); if (mv) { const c = kunde(mv.dataset.move); if (c) { try { await setStatus(c, mv.dataset.to); } catch (err) { toast(errMsg(err), true); } } return; }
   const o = e.target.closest('[data-open]'); if (o) openAuftrag(o.dataset.open);
@@ -558,6 +562,10 @@ const FOLGE = {
   abgesagt: { naechster: '', wv: 0 },
   anfrage: { naechster: '', wv: 0 },
 };
+const FOLGE_LIEFERUNG = {
+  druck: { naechster: 'Drucken', wv: 0 }, versandbereit: { naechster: 'Liefern, dann Rechnung in Lexware schreiben', wv: 0 },
+  rechnung: { naechster: 'Zahlungseingang prüfen', wv: 10 }, bezahlt: { naechster: 'Abschließen', wv: 0 },
+};
 async function setStatus(c, status, extra = {}) {
   if (!c || c.status === status) return;
   const f = FOLGE[status] || { naechster: '', wv: 0 };
@@ -566,17 +574,18 @@ async function setStatus(c, status, extra = {}) {
     naechster: f.naechster, wiedervorlage: f.wv ? plusDays(f.wv) : '',
     verlauf: [...(c.verlauf || []), `${stamp()}: Status „${SL(status).label}“`].slice(-40), ...extra,
   };
-  if (BEZAHLT_AB.has(status) && !c.bezahltAm) data.bezahltAm = new Date().toISOString();
+  if (BEZAHLT_AB.has(status) && !c.bezahltAm && (!c.zahlungNachLieferung || status === 'bezahlt' || status === 'abgeschlossen')) data.bezahltAm = new Date().toISOString();
+  if (c.zahlungNachLieferung && FOLGE_LIEFERUNG[status]) { data.naechster = FOLGE_LIEFERUNG[status].naechster; data.wiedervorlage = FOLGE_LIEFERUNG[status].wv ? plusDays(FOLGE_LIEFERUNG[status].wv) : ''; }
   await patch('kunden', c.id, data);
 }
 
 /* ===================== Kunden ===================== */
 const KQ = { q: '', page: 1, nurAuftraege: false };
-function umsatzVon(k) { return sumOf(auftraegeVon(k).filter((a) => BEZAHLT_AB.has(a.status))); }
+function umsatzVon(k) { return sumOf(auftraegeVon(k).filter(istBezahlt)); }
 function renderKunden() {
   const box = $('v-kunden');
   const q = norm(KQ.q);
-  const enriched = S.kontakte.map((k) => { const au = auftraegeVon(k); return { k, n: au.length, u: sumOf(au.filter((a) => BEZAHLT_AB.has(a.status))) }; });
+  const enriched = S.kontakte.map((k) => { const au = auftraegeVon(k); return { k, n: au.length, u: sumOf(au.filter(istBezahlt)) }; });
   let list = enriched.filter((x) => (!KQ.nurAuftraege || x.n) && (!q || [x.k.name, x.k.email, x.k.firma, x.k.telefon, x.k.kundennr, x.k.ort].some((f) => norm(f).includes(q))));
   list.sort((a, b) => String(b.k.letzteAnfrage || b.k.angelegt || '').localeCompare(String(a.k.letzteAnfrage || a.k.angelegt || '')));
   const per = 20, pages = Math.max(1, Math.ceil(list.length / per));
@@ -673,9 +682,10 @@ function openDialog(d) {
   const show = () => { if (!history.state?.dlg) history.pushState({ dlg: 1 }, ''); if (!d.open) d.showModal(); };
   if (backPending) afterBack = show; else show();
 }
-['auftragDlg', 'kundeDlg'].forEach((id) => $(id).addEventListener('close', () => {
+['auftragDlg', 'kundeDlg', 'dauerDlg'].forEach((id) => $(id).addEventListener('close', () => {
   if (id === 'auftragDlg') { openId = null; aDirty = false; }
   if (id === 'kundeDlg') openKundeId = null;
+  if (id === 'dauerDlg') openDauerId = null;
   const otherOpen = document.querySelector('dialog[open]');
   if (!popping && !otherOpen && history.state?.dlg) { backPending = true; history.back(); }
   if (!otherOpen) renderView();
@@ -766,8 +776,13 @@ const NEXT = {
   abgeschlossen: { text: 'Erledigt. Um eine Bewertung bitten?', btns: [['tpl:bewertung', 'Bewertung anfragen']] },
   abgesagt: { text: 'Abgesagt.', btns: [['status:anfrage', 'Wieder öffnen']] },
 };
+const NEXT_LIEFERUNG = {
+  druck: { text: 'Dauerauftrag: drucken. Bezahlt wird nach Lieferung per Rechnung.', btns: [['status:versandbereit', 'Fertig – liefern']] },
+  versandbereit: { text: 'Liefern und danach die Rechnung in Lexware schreiben.', btns: [['zusage', 'Rechnung schreiben']] },
+  bezahlt: { text: 'Bezahlt. Auftrag abschließen.', btns: [['status:abgeschlossen', 'Abschließen']] },
+};
 function ueberblickHtml(a) {
-  const nx = NEXT[a.status] || NEXT.anfrage;
+  const nx = (a.zahlungNachLieferung && NEXT_LIEFERUNG[a.status]) || NEXT[a.status] || NEXT.anfrage;
   const tel = intlPhone(telOf(a));
   const verlauf = (a.verlauf || []).slice(-10).reverse();
   return `<div class="nextbar"><p><b>Nächster Schritt:</b> ${esc(a.naechster || nx.text)}${a.wiedervorlage ? ` · Wiedervorlage ${esc(dmy(a.wiedervorlage))}` : ''}</p>${nx.btns.map(([k, l], i) => `<button class="btn ${i ? 'ghost ' : ''}sm" data-a="${esc(k)}">${esc(l)}</button>`).join('')}</div>
@@ -1022,7 +1037,8 @@ function renderKundeDlg() {
   $('kundeBox').innerHTML = `<div class="dlg-head"><div class="ttl"><h2 id="kTitle">${esc(neu ? 'Neuer Kunde' : (k.name || k.email || 'Kunde'))}${k.kundennr ? ` <span class="chip cy">${esc(k.kundennr)}</span>` : ''}</h2><p>${neu ? 'Kundenstamm' : esc([k.firma, k.quelle ? 'Quelle: ' + k.quelle : '', k.angelegt ? 'seit ' + dmy(k.angelegt) : ''].filter(Boolean).join(' · '))}</p></div><button class="icon-btn" data-a="close" aria-label="Schließen">${ICON.x}</button></div>
   <div class="dlg-body">
     ${neu ? '' : `<div class="fields"><div class="field"><span>Aufträge</span><b>${au.length}</b></div><div class="field"><span>Umsatz (bezahlt)</span><b>${esc(euro(ums) || '0,00 €')}</b></div><div class="field"><span>Letzte Anfrage</span><b>${esc(dmy(k.letzteAnfrage) || '–')}</b></div></div>
-    <div class="actions"><button class="btn sm" data-a="neuerAuftrag">+ Auftrag für diesen Kunden</button><button class="btn ghost sm" data-a="lex">Für Lexware kopieren</button>${k.email ? `<a class="btn ghost sm" href="mailto:${esc(k.email)}">Mail-App</a>` : ''}${intlPhone(k.telefon) ? `<a class="btn ghost sm" href="tel:+${esc(intlPhone(k.telefon))}">Anrufen</a>` : ''}</div>`}
+    ${dauerVonKunde(k)}
+    <div class="actions"><button class="btn sm" data-a="neuerAuftrag">+ Auftrag für diesen Kunden</button><button class="btn ghost sm" data-a="neuerDauer">+ Dauerauftrag</button><button class="btn ghost sm" data-a="lex">Für Lexware kopieren</button>${k.email ? `<a class="btn ghost sm" href="mailto:${esc(k.email)}">Mail-App</a>` : ''}${intlPhone(k.telefon) ? `<a class="btn ghost sm" href="tel:+${esc(intlPhone(k.telefon))}">Anrufen</a>` : ''}</div>`}
     <form class="form" id="kForm">
       <label class="fld full">Name<input name="name" value="${esc(k.name)}" autocomplete="off"></label>
       <label class="fld">Firma<input name="firma" value="${esc(k.firma)}" autocomplete="off"></label>
@@ -1062,6 +1078,8 @@ kBox.addEventListener('click', async (e) => {
   if (act === 'lex') {
     const [st, plz, ort] = addrParts(k);
     if (await copyText([k.firma, k.name, st, [plz, ort].filter(Boolean).join(' '), k.email, k.telefon].filter(Boolean).join('\n'))) toast('Kundendaten kopiert');
+  } else if (act === 'neuerDauer') { openDauer(null, k);
+  } else if (act === 'dauer') { openDauer(e.target.closest('[data-a]').dataset.id);
   } else if (act === 'neuerAuftrag') {
     openAuftrag(null);
     const f = $('aForm'); f.name.value = k.name || ''; f.email.value = k.email || ''; f.telefon.value = k.telefon || ''; f.firma.value = k.firma || ''; f.adresse.value = k.adresse || addrParts(k).filter(Boolean).join(', ');
@@ -1069,6 +1087,117 @@ kBox.addEventListener('click', async (e) => {
     if (!confirm(`${k.name || k.email || 'Diesen Kunden'} endgültig aus dem Kundenstamm löschen? Aufträge bleiben erhalten.`)) return;
     try { await remove('kontakte', k.id); $('kundeDlg').close(); toast('Kunde gelöscht'); } catch (err) { toast(errMsg(err), true); }
   }
+});
+
+/* ===================== Daueraufträge ===================== */
+let openDauerId = null, dauerDraft = null;
+const EINHEIT = { woche: ['Woche', 'Wochen'], monat: ['Monat', 'Monate'] };
+const intervallText = (d) => { const n = Number(d.intervallAnzahl) || 1, e = EINHEIT[d.intervallEinheit || 'monat']; return n === 1 ? `jeden ${e[0]}`.replace('jeden Woche', 'jede Woche') : `alle ${n} ${e[1]}`; };
+const dauerSumme = (d) => (d.positionen || []).reduce((s, p) => s + (Number(p.menge) || 0) * (Number(p.einzel) || 0), 0);
+function dauerZeile(d) {
+  return `<button class="row" data-dauer="${esc(d.id)}" data-a="dauer" data-id="${esc(d.id)}"><span class="dot" style="background:${d.aktiv === false ? 'var(--subtle)' : 'var(--ok)'}"></span><span class="main"><b><span>${esc(d.firma || d.name || 'Kunde')} · ${esc(d.bezeichnung || 'Dauerauftrag')}</span></b><small>${esc(intervallText(d))} · nächste Lieferung ${esc(dmy(d.naechste) || '–')}${d.aktiv === false ? ' · pausiert' : ''}</small></span><span class="side"><b>${esc(euro(dauerSumme(d)))}</b><small>je Lieferung</small></span></button>`;
+}
+function dauerPanelHtml() {
+  const list = [...S.dauerauftraege].sort((a, b) => String(a.naechste || '').localeCompare(String(b.naechste || '')));
+  return `<section class="panel" style="margin-bottom:14px"><h2>Daueraufträge <button class="link-btn" data-a="newDauer">+ Dauerauftrag</button></h2>
+    ${list.length ? `<div class="rows">${list.map(dauerZeile).join('')}</div>` : '<p class="empty">Noch keine Daueraufträge. Für Stammkunden, die regelmäßig dasselbe bestellen.</p>'}</section>`;
+}
+function dauerVonKunde(k) {
+  const list = S.dauerauftraege.filter((d) => d.kontaktId === k.id);
+  return list.length ? `<div><span class="lbl">Daueraufträge</span><div class="rows">${list.map(dauerZeile).join('')}</div></div>` : '';
+}
+function openDauer(id, k) {
+  openDauerId = id || '__neu';
+  const d = id ? S.dauerauftraege.find((x) => x.id === id) : null;
+  if (id && !d) { toast('Dauerauftrag nicht gefunden', true); return; }
+  dauerDraft = d ? JSON.parse(JSON.stringify(d)) : {
+    kontaktId: k?.id || '', kundennr: k?.kundennr || '', name: k?.name || '', firma: k?.firma || '', email: k?.email || '', telefon: k?.telefon || '',
+    adresse: k?.adresse || '', bezeichnung: '', positionen: [{ name: '', mats: '', menge: 1, einzel: 0 }], intervallAnzahl: 1, intervallEinheit: 'monat',
+    naechste: plusDays(28), vorlaufTage: 7, aktiv: true, notiz: '',
+  };
+  renderDauer();
+  openDialog($('dauerDlg'));
+}
+function renderDauer() {
+  const d = dauerDraft, neu = openDauerId === '__neu';
+  const erstellt = neu ? [] : (d.auftraege || []).map(kunde).filter(Boolean).reverse();
+  $('dauerBox').innerHTML = `<div class="dlg-head"><div class="ttl"><h2>${neu ? 'Neuer Dauerauftrag' : esc(d.bezeichnung || 'Dauerauftrag')}</h2><p>Erzeugt automatisch zum Termin einen Auftrag mit diesen Positionen (${esc(d.vorlaufTage || 0)} Tage vorher). Jede Lieferung lässt sich danach einzeln anpassen.</p></div><button class="icon-btn" data-a="close" aria-label="Schließen">${ICON.x}</button></div>
+  <div class="dlg-body"><form class="form" id="dForm">
+    <label class="fld full">Kunde<select name="kontaktId"><option value="">– Kunde wählen –</option>${[...S.kontakte].sort((a, b) => String(a.firma || a.name).localeCompare(String(b.firma || b.name))).map((k) => `<option value="${esc(k.id)}" ${k.id === d.kontaktId ? 'selected' : ''}>${esc([k.firma, k.name].filter(Boolean).join(' · ') || k.email)}${k.kundennr ? ' (' + esc(k.kundennr) + ')' : ''}</option>`).join('')}</select></label>
+    <label class="fld full">Bezeichnung<input name="bezeichnung" value="${esc(d.bezeichnung)}" placeholder="z. B. Boxen-Lieferung" autocomplete="off"></label>
+    <div class="full"><span class="lbl">Positionen je Lieferung</span>
+      <table class="pos"><thead><tr><th>Bezeichnung</th><th>Menge</th><th>Einzel €</th><th>Gesamt</th><th></th></tr></thead><tbody>
+      ${(d.positionen || []).map((p, i) => `<tr><td><input class="search" style="display:block;width:100%;height:40px;border-radius:10px;padding:0 10px;font-size:15px" data-p="${i}" data-f="name" value="${esc(p.name)}" placeholder="Bezeichnung"><input class="search" style="display:block;width:100%;height:34px;border-radius:10px;padding:0 10px;font-size:13px;margin-top:4px" data-p="${i}" data-f="mats" value="${esc(p.mats || '')}" placeholder="Beschreibung (optional)"></td>
+        <td><input class="search" style="height:40px;border-radius:10px;padding:0 8px;width:70px;font-size:15px" inputmode="numeric" data-p="${i}" data-f="menge" value="${esc(p.menge)}"></td>
+        <td><input class="search" style="height:40px;border-radius:10px;padding:0 8px;width:90px;font-size:15px" inputmode="decimal" data-p="${i}" data-f="einzel" value="${esc(String(p.einzel ?? '').replace('.', ','))}"></td>
+        <td id="dSum${i}">${esc(euro((Number(p.menge) || 0) * (Number(p.einzel) || 0)))}</td><td><button type="button" class="icon-btn" data-a="posDel" data-i="${i}" aria-label="Position entfernen">${ICON.x}</button></td></tr>`).join('')}
+      </tbody><tfoot><tr><td colspan="3">Summe je Lieferung</td><td id="dTotal">${esc(euro(dauerSumme(d)))}</td><td></td></tr></tfoot></table>
+      <button type="button" class="link-btn" data-a="posAdd" style="margin-top:8px">+ Position</button></div>
+    <label class="fld">Intervall<span style="display:flex;gap:6px"><input name="intervallAnzahl" type="number" min="1" max="52" value="${esc(d.intervallAnzahl || 1)}" style="width:80px"><select name="intervallEinheit"><option value="woche" ${d.intervallEinheit === 'woche' ? 'selected' : ''}>Woche(n)</option><option value="monat" ${d.intervallEinheit !== 'woche' ? 'selected' : ''}>Monat(e)</option></select></span></label>
+    <label class="fld">Nächste Lieferung<input name="naechste" type="date" value="${esc(d.naechste)}" required></label>
+    <label class="fld">Auftrag anlegen … Tage vorher<input name="vorlaufTage" type="number" min="0" max="60" value="${esc(d.vorlaufTage ?? 7)}"></label>
+    <label class="toggle" style="align-self:end"><input type="checkbox" name="aktiv" ${d.aktiv !== false ? 'checked' : ''}> aktiv</label>
+    <label class="fld full">Notiz (kommt in jeden Auftrag)<textarea name="notiz" rows="3">${esc(d.notiz)}</textarea></label>
+    <div class="full actions" style="justify-content:space-between">${neu ? '<span></span>' : '<button type="button" class="btn danger" data-a="dDel">Löschen</button>'}<span class="actions">${neu ? '' : '<button type="button" class="btn ghost" data-a="dJetzt">Nächste Lieferung jetzt anlegen</button>'}<button class="btn" type="submit">${neu ? 'Dauerauftrag anlegen' : 'Speichern'}</button></span></div>
+  </form>
+  ${erstellt.length ? `<div><span class="lbl">Bisherige Lieferungen</span><div class="rows">${erstellt.map((a) => `<button class="row" data-open="${esc(a.id)}"><span class="dot" style="background:${SL(a.status).color}"></span><span class="main"><b><span>${esc(a.anliegen)}</span></b><small>${esc(SL(a.status).label)}${a.rechnungsnr ? ' · ' + esc(a.rechnungsnr) : ''}</small></span><span class="side"><b>${esc(euro(a.betrag))}</b></span></button>`).join('')}</div></div>` : ''}
+  </div>`;
+}
+const dBox = $('dauerBox');
+dBox.addEventListener('input', (e) => {
+  const t = e.target; if (!t.dataset.p) return;
+  const p = dauerDraft.positionen[+t.dataset.p]; const f = t.dataset.f;
+  p[f] = f === 'menge' || f === 'einzel' ? (parseNum(t.value) ?? 0) : t.value;
+  const cell = $('dSum' + t.dataset.p); if (cell) cell.textContent = euro((Number(p.menge) || 0) * (Number(p.einzel) || 0));
+  $('dTotal').textContent = euro(dauerSumme(dauerDraft));
+});
+function dauerAusForm() {
+  const f = $('dForm'); const d = dauerDraft;
+  const k = kontakt(f.kontaktId.value);
+  Object.assign(d, {
+    kontaktId: f.kontaktId.value, bezeichnung: f.bezeichnung.value.trim(), intervallAnzahl: Math.max(1, parseInt(f.intervallAnzahl.value, 10) || 1),
+    intervallEinheit: f.intervallEinheit.value, naechste: f.naechste.value, vorlaufTage: Math.max(0, parseInt(f.vorlaufTage.value, 10) || 0),
+    aktiv: f.aktiv.checked, notiz: f.notiz.value.trim(),
+  });
+  if (k) Object.assign(d, { kundennr: k.kundennr || '', name: k.name || '', firma: k.firma || '', email: k.email || '', telefon: k.telefon || '', adresse: k.adresse || addrParts(k).filter(Boolean).join(', ') });
+  d.positionen = (d.positionen || []).filter((p) => String(p.name || '').trim()).map((p) => ({ name: String(p.name).trim(), mats: String(p.mats || '').trim(), menge: Number(p.menge) || 0, einzel: Number(p.einzel) || 0, summe: Math.round((Number(p.menge) || 0) * (Number(p.einzel) || 0) * 100) / 100 }));
+  return d;
+}
+dBox.addEventListener('submit', async (e) => {
+  if (e.target.id !== 'dForm') return; e.preventDefault();
+  const d = dauerAusForm();
+  if (!d.kontaktId) { toast('Bitte einen Kunden wählen.', true); return; }
+  if (!d.positionen.length) { toast('Bitte mindestens eine Position eintragen.', true); renderDauer(); return; }
+  if (!d.naechste) { toast('Bitte das Datum der nächsten Lieferung eintragen.', true); return; }
+  const { id, ...data } = d;
+  try {
+    const nid = openDauerId === '__neu' ? uid('da') : openDauerId;
+    await put('dauerauftraege', nid, data);
+    openDauerId = nid; dauerDraft = { ...data, id: nid }; renderDauer();
+    toast(`Gespeichert. Nächster Auftrag wird am ${dmy(plusDaysFrom(d.naechste, -d.vorlaufTage))} automatisch angelegt.`);
+  } catch (err) { toast(errMsg(err), true); }
+});
+function plusDaysFrom(iso, n) { return new Date(Date.parse(iso + 'T12:00:00') + n * DAY).toLocaleDateString('sv-SE'); }
+dBox.addEventListener('click', async (e) => {
+  const o = e.target.closest('[data-open]'); if (o) { openAuftrag(o.dataset.open); if ($('dauerDlg').open) $('dauerDlg').close(); return; }
+  const a = e.target.closest('[data-a]')?.dataset.a; if (!a) return;
+  if (a === 'close') { $('dauerDlg').close(); return; }
+  if (a === 'posAdd') { dauerAusForm(); dauerDraft.positionen.push({ name: '', mats: '', menge: 1, einzel: 0 }); renderDauer(); return; }
+  if (a === 'posDel') { dauerAusForm(); dauerDraft.positionen.splice(+e.target.closest('[data-i]').dataset.i, 1); renderDauer(); return; }
+  try {
+    if (a === 'dDel') {
+      if (!confirm('Dauerauftrag löschen? Bereits angelegte Aufträge bleiben erhalten.')) return;
+      await remove('dauerauftraege', openDauerId); $('dauerDlg').close(); toast('Dauerauftrag gelöscht'); return;
+    }
+    if (a === 'dJetzt') {
+      if (!confirm(`Den Auftrag für die Lieferung am ${dmy(dauerDraft.naechste)} jetzt anlegen?`)) return;
+      const r = await api(DB, { op: 'dauerauftrag-jetzt', id: openDauerId });
+      await sync(true);
+      const nid = r.erstellt?.[0];
+      $('dauerDlg').close();
+      if (nid && kunde(nid)) openAuftrag(nid); else toast('Für diesen Termin gab es den Auftrag schon.');
+    }
+  } catch (err) { toast(errMsg(err), true); }
 });
 /* ===================== Kalkulator (Werte wie src/pricing.ts der Website) ===================== */
 const P = {
