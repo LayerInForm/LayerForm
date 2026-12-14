@@ -70,6 +70,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       const dateien = (Array.isArray(b.dateien) ? b.dateien : []).slice(0, 20)
         .map((d) => ({ name: clip((d as { name?: unknown })?.name, 160), url: clip((d as { url?: unknown })?.url, 600) }))
         .filter((d) => d.name && /^https:\/\/[\w.-]+\.public\.blob\.vercel-storage\.com\//.test(d.url));
+      const links = clip(b.links, 2000).split(/\s+/).filter((l) => /^https?:\/\/\S+$/i.test(l)).slice(0, 10);
+      const dateienFehlgeschlagen = Math.max(0, Math.min(20, Number(b.dateienFehlgeschlagen) || 0));
       const jetzt = new Date().toISOString();
       const store = inquiryStore();
       const auftragId = 'w' + String(b.requestId).replace(/-/g, '').slice(0, 20);
@@ -88,6 +90,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           quelle: 'Kontaktformular', themen: topics, kundentyp, vorname: vornameIn, nachname: nachnameIn, firma: company,
           email, telefon: phone, strasse, plz, ort, stueckzahl: clip(b.quantity, 20), wunschtermin: clip(b.deadline, 80),
           filament: clip(b.filament, 30), farbe: clip(b.farbe, 60), nachricht: message, eingang: jetzt,
+          links, dateienFehlgeschlagen,
         },
         statusSeit: jetzt, letzteAktivitaet: jetzt, neu: true, quelle: 'website', dateien,
         verlauf: [`${heute()}: Anfrage über das Website-Formular${kontakt.neu ? ' (neuer Kunde ' + kontakt.kundennr + ')' : ' (Bestandskunde ' + kontakt.kundennr + ')'}`],
@@ -117,7 +120,34 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   const from = process.env.ANFRAGE_ABSENDER || 'LayerForm <rechner@layer-form.de>';
   const to = process.env.ANFRAGE_EMPFAENGER || 'auftrag@layer-form.de';
   const resend = key ? new Resend(key) : null;
-  // 4. Eingangsbestätigung an den Kunden (nur bei E-Mail; Fehler blockieren nichts)
+  // 4. Benachrichtigung an LayerForm mit allen Feldern und Dateilinks
+  if (!result.duplicate && resend && process.env.ANFRAGE_BENACHRICHTIGUNG !== 'aus') {
+    const zeilen: [string, string][] = ([
+      ['Kunde', kundentyp === 'unternehmen' ? 'Unternehmen' : 'Privatkunde'], ['Name', name], ['Firma', company], ['E-Mail', email], ['Telefon', phone],
+      ['Adresse', adresse], ['Thema', topics.join(', ')], ['Stückzahl', clip(b.quantity, 20)], ['Wunschtermin', clip(b.deadline, 80)],
+      ['Filament', clip(b.filament, 30)], ['Farbe', clip(b.farbe, 60)],
+    ] as [string, string][]).filter(([, v]) => v);
+    const origin = 'https://www.layer-form.de';
+    const html = `<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;color:#111;max-width:640px;line-height:1.5">
+<h2 style="margin:0 0 12px">Neue Anfrage über die Website</h2>
+<p style="white-space:pre-wrap;background:#f4f6fa;padding:12px 14px;border-radius:8px">${esc(message)}</p>
+<table style="border-collapse:collapse;margin:12px 0">${zeilen.map(([k, v]) => `<tr><td style="padding:4px 14px 4px 0;color:#555">${esc(k)}</td><td style="padding:4px 0"><b>${esc(v)}</b></td></tr>`).join('')}</table>
+${dateien.length ? `<h3 style="margin:16px 0 6px">Dateien (${dateien.length})</h3><ul>${dateien.map((d) => `<li><a href="${esc(d.url)}">${esc(d.name)}</a></li>`).join('')}</ul>` : ''}
+${links.length ? `<h3 style="margin:16px 0 6px">Links</h3><ul>${links.map((l) => `<li><a href="${esc(l)}">${esc(l)}</a></li>`).join('')}</ul>` : ''}
+${dateienFehlgeschlagen ? `<p style="color:#b45309">${dateienFehlgeschlagen} Datei(en) konnten beim Kunden nicht hochgeladen werden.</p>` : ''}
+<p style="margin-top:18px;line-height:2.6"><a href="${origin}/intern#auftrag=${esc(auftragId)}" style="background:#00a5c4;color:#fff;padding:10px 16px;border-radius:8px;text-decoration:none;font-weight:bold">Im CRM öffnen</a>
+ <a href="${origin}/intern#auftrag=${esc(auftragId)}&vorlage=eingang" style="border:1px solid #00a5c4;color:#007a91;padding:9px 14px;border-radius:8px;text-decoration:none;font-weight:bold">Eingang bestätigen</a>
+ <a href="${origin}/intern#auftrag=${esc(auftragId)}&vorlage=rueckfrage" style="border:1px solid #00a5c4;color:#007a91;padding:9px 14px;border-radius:8px;text-decoration:none;font-weight:bold">Infos nachfragen</a></p></div>`;
+    const plain = [`Neue Anfrage über die Website`, '', message, '', ...zeilen.map(([k, v]) => `${k}: ${v}`),
+      dateien.length ? '\nDateien:\n' + dateien.map((d) => `- ${d.name}: ${d.url}`).join('\n') : '',
+      links.length ? '\nLinks:\n' + links.join('\n') : '', `\nIm CRM: ${origin}/intern#auftrag=${auftragId}`].join('\n');
+    try {
+      const r = await resend.emails.send({ from, to, replyTo: email || undefined, subject: `Neue Anfrage: ${name}${dateien.length ? ` (${dateien.length} Datei${dateien.length === 1 ? '' : 'en'})` : ''}`, text: plain, html,
+        headers: { 'X-LayerForm-CRM': 'anfrage' } });
+      if (r.error) throw new Error(r.error.message);
+    } catch { console.error('Benachrichtigung fehlgeschlagen'); }
+  }
+  // 5. Eingangsbestätigung an den Kunden (nur bei E-Mail; Fehler blockieren nichts)
   if (!result.duplicate && resend && process.env.ANFRAGE_BESTAETIGUNG !== 'aus') {
     const ctext = 'Vielen Dank für Ihre Anfrage. Hiermit bestätigen wir den Eingang Ihrer Anfrage.';
     try {

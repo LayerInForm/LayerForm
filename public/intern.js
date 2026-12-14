@@ -62,6 +62,7 @@ const ICON = {
   x: '<svg class="i" viewBox="0 0 256 256"><path d="M205.66 194.34a8 8 0 0 1-11.32 11.32L128 139.31l-66.34 66.35a8 8 0 0 1-11.32-11.32L116.69 128 50.34 61.66a8 8 0 0 1 11.32-11.32L128 116.69l66.34-66.35a8 8 0 0 1 11.32 11.32L139.31 128Z"/></svg>',
   chev: '<svg class="i chev" viewBox="0 0 256 256"><path d="m213.66 101.66-80 80a8 8 0 0 1-11.32 0l-80-80a8 8 0 0 1 11.32-11.32L128 164.69l74.34-74.35a8 8 0 0 1 11.32 11.32Z"/></svg>',
   arrow: '<svg class="i" viewBox="0 0 256 256"><path d="m221.66 133.66-72 72a8 8 0 0 1-11.32-11.32L196.69 136H40a8 8 0 0 1 0-16h156.69l-58.35-58.34a8 8 0 0 1 11.32-11.32l72 72a8 8 0 0 1 0 11.32Z"/></svg>',
+  box: '<svg viewBox="0 0 256 256" class="i"><path d="m223.68 66.15-88-48.15a15.88 15.88 0 0 0-15.36 0l-88 48.17a16 16 0 0 0-8.32 14v95.64a16 16 0 0 0 8.32 14l88 48.17a15.88 15.88 0 0 0 15.36 0l88-48.17a16 16 0 0 0 8.32-14V80.18a16 16 0 0 0-8.32-14.03ZM128 32l80.34 44L128 120 47.66 76ZM40 90l80 43.78v85.79l-80-43.75Zm96 129.57v-85.75L216 90v85.78Z"/></svg>',
   clip: '<svg class="i" viewBox="0 0 256 256"><path d="M209.66 122.34a8 8 0 0 1 0 11.32l-82.05 82a56 56 0 0 1-79.2-79.21l99.26-100.72a40 40 0 1 1 56.61 56.55L105 193a24 24 0 1 1-34-34l83.3-84.62a8 8 0 1 1 11.4 11.22l-83.31 84.71a8 8 0 1 0 11.27 11.36L192.93 81A24 24 0 1 0 159 47L59.76 147.68a40 40 0 1 0 56.53 56.62l82.06-82a8 8 0 0 1 11.31.04Z"/></svg>',
 };
 
@@ -80,7 +81,7 @@ async function api(path, body) {
 }
 function setOnline(ok) { const d = $('syncDot'); if (!d) return; d.classList.toggle('off', !ok); d.title = ok ? 'Verbunden' : 'Keine Verbindung'; }
 const DB = '/api/intern/db';
-const S = { kunden: [], kontakte: [], aufgaben: [], dauerauftraege: [], meta: {}, kalkverlauf: [], rev: null, loaded: false };
+const S = { kunden: [], kontakte: [], aufgaben: [], produkte: [], meta: {}, kalkverlauf: [], rev: null, loaded: false };
 async function loadCol(col) { const r = await api(DB, { op: 'list', path: col }); return (r.docs || []).map((d) => ({ ...d.data, id: d.id })); }
 function migrate(list) {
   for (const c of list) if (LEGACY[c.status]) c.status = LEGACY[c.status];
@@ -91,7 +92,7 @@ async function sync(force = false) {
   if (syncing) return syncing;
   syncing = (async () => {
     const { rev } = await api(DB, { op: 'rev' });
-    const cols = ['kunden', 'kontakte', 'aufgaben', 'dauerauftraege', 'meta'];
+    const cols = ['kunden', 'kontakte', 'aufgaben', 'produkte', 'meta'];
     const changed = cols.filter((c) => force || !S.rev || String(rev[c] ?? '0') !== String(S.rev[c] ?? '0'));
     if (!changed.length && S.loaded) return false;
     const results = await Promise.all(changed.map(loadCol));
@@ -191,6 +192,7 @@ const VIEWS = [
   { id: 'kunden', label: 'Kunden', short: 'Kunden', icon: 'users' },
   { id: 'aufgaben', label: 'Aufgaben', short: 'Aufgaben', icon: 'check' },
   { id: 'kalk', label: 'Kalkulator', short: 'Kalk', icon: 'calc' },
+  { id: 'katalog', label: 'Produkte & Vorlagen', short: 'Katalog', icon: 'box' },
 ];
 let view = 'start';
 function renderNav() {
@@ -216,6 +218,7 @@ function renderView() {
   else if (view === 'kunden') renderKunden();
   else if (view === 'aufgaben') renderAufgaben();
   else if (view === 'kalk') renderKalk();
+  else if (view === 'katalog') renderKatalog();
 }
 function renderAll() {
   if (!S.loaded) return;
@@ -236,14 +239,6 @@ $('menu').onclick = async (e) => {
   try {
     switch (b.dataset.m) {
       case 'sync': await sync(true); toast('Aktualisiert'); break;
-      case 'hubspot': {
-        if (!confirm('Alle Deals und Kontakte aus HubSpot übernehmen? Bereits übernommene Einträge bleiben unverändert.')) return;
-        toast('Übernahme läuft …');
-        const r = await api('/api/intern/hubspot-import', {});
-        await sync(true);
-        toast(`HubSpot: ${r.neuAuftraege} neue Aufträge, ${r.neuKontakte} neue Kontakte übernommen.`);
-        break;
-      }
       case 'kundenstamm': {
         const r = await api(DB, { op: 'kundenstamm' });
         await sync(true);
@@ -261,7 +256,7 @@ $('menu').onclick = async (e) => {
 };
 async function exportData() {
   const sammlungen = {};
-  for (const c of ['kunden', 'kontakte', 'aufgaben', 'dauerauftraege', 'kalkverlauf', 'meta']) sammlungen[c] = (await loadCol(c)).map(({ id, ...data }) => ({ id, data }));
+  for (const c of ['kunden', 'kontakte', 'aufgaben', 'produkte', 'kalkverlauf', 'meta']) sammlungen[c] = (await loadCol(c)).map(({ id, ...data }) => ({ id, data }));
   const blob = new Blob([JSON.stringify({ quelle: 'LayerForm intern', erstellt: new Date().toISOString(), sammlungen }, null, 1)], { type: 'application/json' });
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
   a.download = `layerform-intern-${todayStr()}.json`; document.body.append(a); a.click(); a.remove();
@@ -270,7 +265,7 @@ async function exportData() {
 $('importFile').onchange = async (e) => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;
   let j; try { j = JSON.parse(await f.text()); } catch { toast('Die Datei ist kein gültiges JSON.', true); return; }
-  const cols = j.sammlungen || j; const allowed = ['kunden', 'kontakte', 'aufgaben', 'dauerauftraege', 'kalkverlauf', 'meta', 'posteingang'];
+  const cols = j.sammlungen || j; const allowed = ['kunden', 'kontakte', 'aufgaben', 'produkte', 'kalkverlauf', 'meta', 'posteingang'];
   const items = allowed.flatMap((c) => (Array.isArray(cols[c]) ? cols[c] : []).map((x) => ({ c, ...x }))).filter((x) => x.id && x.data);
   if (!items.length) { toast('In der Datei wurden keine Daten gefunden.', true); return; }
   if (!confirm(`${items.length} Einträge importieren? Vorhandene Einträge mit gleicher ID werden überschrieben.`)) return;
@@ -479,13 +474,16 @@ function renderAnfragen() {
           <span class="meta">${AF.status === 'alle' ? `<span class="chip">${esc(SL(a.status).label)}</span>` : ''}<span class="chip">${esc(a.kanal || '–')}</span>${a.betrag ? `<span class="chip cy">${esc(euro(a.betrag))}</span>` : ''}${(a.dateien || []).length ? `<span class="chip">${ICON.clip}${(a.dateien || []).length}</span>` : ''}</span>
           <span class="when">${esc(ago(eingang(a)))}<br>${ICON.chev}</span></button>
         ${open ? `<div class="inq-body">${anfrageDetails(a)}
-          <div class="actions"><button class="btn sm" data-a="open">Öffnen</button><button class="btn ghost sm" data-a="reply" ${mailOf(a) ? '' : 'disabled'}>Antworten</button><button class="btn ghost sm" data-a="kalk">Angebot kalkulieren</button>${a.status === 'anfrage' ? '<button class="btn danger sm" data-a="absage">Absagen</button>' : ''}</div></div>` : ''}
+          <div class="actions"><button class="btn sm" data-a="open">Öffnen</button><select class="status-sel" data-a="tplsel" aria-label="Mit Vorlage antworten" ${mailOf(a) || intlPhone(telOf(a)) ? '' : 'disabled'}><option value="">Antworten mit Vorlage …</option>${vorlagen().map((t) => `<option value="${esc(t.id)}">${esc(t.label)}</option>`).join('')}</select><button class="btn ghost sm" data-a="dupA">Duplizieren</button><button class="btn ghost sm" data-a="kalk">Angebot kalkulieren</button>${a.status === 'anfrage' ? '<button class="btn danger sm" data-a="absage">Absagen</button>' : ''}</div></div>` : ''}
       </div>`;
     }).join('') : `<p class="empty" style="padding:14px 4px">${base.length ? 'Keine Anfrage passt zu Suche oder Filter.' : 'Keine offenen Anfragen. Neue kommen automatisch von der Website, dem Preisrechner, Kleinanzeigen/E-Mail (Gmail-Label „Lead“) und Etsy.'}</p>`}</section>
     ${pager(list.length, AF.page, per, 'af')}`;
 }
 $('v-anfragen').addEventListener('input', (e) => { if (e.target.id === 'afSearch') { AF.q = e.target.value; AF.page = 1; const pos = e.target.selectionStart; renderAnfragen(); const s = $('afSearch'); s.focus(); s.setSelectionRange(pos, pos); } });
-$('v-anfragen').addEventListener('change', (e) => { if (e.target.id === 'afAll') { AF.status = e.target.checked ? 'alle' : 'offen'; AF.page = 1; renderAnfragen(); } });
+$('v-anfragen').addEventListener('change', (e) => {
+  if (e.target.id === 'afAll') { AF.status = e.target.checked ? 'alle' : 'offen'; AF.page = 1; renderAnfragen(); return; }
+  if (e.target.dataset.a === 'tplsel' && e.target.value) { const id = e.target.closest('.inq')?.dataset.id; const v = e.target.value; e.target.value = ''; if (id) openAuftrag(id, 'nachrichten', v); }
+});
 $('v-anfragen').addEventListener('click', async (e) => {
   const f = e.target.closest('[data-f]'); if (f) { AF.filter = f.dataset.f; AF.page = 1; renderAnfragen(); return; }
   const p = e.target.closest('[data-pager] [data-p]'); if (p && !p.disabled) { AF.page = +p.dataset.p; renderAnfragen(); $('v-anfragen').scrollIntoView({ block: 'start' }); window.scrollTo({ top: 0 }); return; }
@@ -497,8 +495,10 @@ $('v-anfragen').addEventListener('click', async (e) => {
     renderAnfragen(); return;
   }
   const act = e.target.closest('[data-a]')?.dataset.a;
+  if (act === 'tplsel') return;
   if (act === 'open') openAuftrag(id);
   else if (act === 'reply') openAuftrag(id, 'nachrichten');
+  else if (act === 'dupA') { if (confirm(`Anfrage von ${a.name || a.email} als neuen Auftrag duplizieren?`)) { try { await duplizieren(a); } catch (err) { toast(errMsg(err), true); } } }
   else if (act === 'kalk') kalkFuerAuftrag(id);
   else if (act === 'absage') { if (confirm(`Anfrage von ${a.name || a.email} als abgesagt markieren?`)) { try { await setStatus(a, 'abgesagt'); toast('Als abgesagt markiert'); } catch (err) { toast(errMsg(err), true); } } }
 });
@@ -526,7 +526,6 @@ function renderAuftraege() {
   const stageItems = list.filter((c) => c.status === stageFilter).sort(sortFn);
   box.innerHTML = `<div class="view-head"><div><h1>Aufträge</h1><p>Vom Angebot bis zum Versand · Karten per Ziehen oder Pfeil weiterschieben</p></div>
     <div class="actions"><label class="toggle"><input type="checkbox" id="aqDone" ${showDoneCols ? 'checked' : ''}> Abgeschlossene</label><button class="btn sm" data-a="new">+ Auftrag</button></div></div>
-    ${dauerPanelHtml()}
     <div class="toolbar"><input class="search" id="aqSearch" type="search" placeholder="Auftrag, Kunde, Rechnungsnummer …" value="${esc(AQ.q)}" aria-label="Aufträge durchsuchen"></div>
     <div class="filters stage-pick" style="margin-bottom:12px">${cols.map((s) => `<button data-stage="${s.id}" aria-pressed="${s.id === stageFilter}"><span class="dot" style="background:${s.color}"></span>${esc(s.label)} <span class="note">${list.filter((c) => c.status === s.id).length}</span></button>`).join('')}</div>
     <div class="stage-list"><div class="cards">${stageItems.length ? stageItems.map(cardHtml).join('') : '<p class="empty">Keine Aufträge in diesem Schritt.</p>'}</div></div>
@@ -540,8 +539,6 @@ vA.addEventListener('input', (e) => { if (e.target.id === 'aqSearch') { AQ.q = e
 vA.addEventListener('change', (e) => { if (e.target.id === 'aqDone') { showDoneCols = e.target.checked; renderAuftraege(); } });
 vA.addEventListener('click', async (e) => {
   if (e.target.closest('[data-a="new"]')) { openAuftrag(null); return; }
-  if (e.target.closest('[data-a="newDauer"]')) { openDauer(null); return; }
-  const dz = e.target.closest('[data-dauer]'); if (dz) { openDauer(dz.dataset.dauer); return; }
   const st = e.target.closest('[data-stage]'); if (st) { stageFilter = st.dataset.stage; renderAuftraege(); return; }
   const mv = e.target.closest('[data-move]'); if (mv) { const c = kunde(mv.dataset.move); if (c) { try { await setStatus(c, mv.dataset.to); } catch (err) { toast(errMsg(err), true); } } return; }
   const o = e.target.closest('[data-open]'); if (o) openAuftrag(o.dataset.open);
@@ -682,10 +679,10 @@ function openDialog(d) {
   const show = () => { if (!history.state?.dlg) history.pushState({ dlg: 1 }, ''); if (!d.open) d.showModal(); };
   if (backPending) afterBack = show; else show();
 }
-['auftragDlg', 'kundeDlg', 'dauerDlg'].forEach((id) => $(id).addEventListener('close', () => {
+['auftragDlg', 'kundeDlg', 'editDlg'].forEach((id) => $(id).addEventListener('close', () => {
   if (id === 'auftragDlg') { openId = null; aDirty = false; }
   if (id === 'kundeDlg') openKundeId = null;
-  if (id === 'dauerDlg') openDauerId = null;
+  if (id === 'editDlg') edit = null;
   const otherOpen = document.querySelector('dialog[open]');
   if (!popping && !otherOpen && history.state?.dlg) { backPending = true; history.back(); }
   if (!otherOpen) renderView();
@@ -696,30 +693,47 @@ window.addEventListener('popstate', () => {
 });
 
 /* ===================== Vorlagen ===================== */
-const anrede = (c) => c?.name ? `Hallo ${c.name},` : 'Hallo,';
-const TEMPLATES = [
-  { id: 'frei', label: 'Freier Text', betreff: 'Ihre Anfrage bei LayerForm', text: (c) => `${anrede(c)}\n\n\n\n${SIGNATUR}` },
-  { id: 'rueckfrage', label: 'Rückfrage', betreff: 'Ihre Anfrage bei LayerForm', text: (c) => `${anrede(c)}\n\nvielen Dank für Ihre Anfrage${c.anliegen ? ` (${c.anliegen})` : ''}. Damit ich Ihnen ein genaues Angebot machen kann, schicken Sie mir bitte noch:\n- die 3D-Datei (STL oder STEP) oder ein Foto mit Maßen\n- die gewünschte Stückzahl\n- falls bekannt: Material und Farbe\n\n${SIGNATUR}` },
-  { id: 'angebot', label: 'Angebot', betreff: 'Ihr Angebot von LayerForm', text: (c) => c.angebotstext ? c.angebotstext.replace(/\nViele Grüße\n[\s\S]*$/, '\n' + SIGNATUR) : `${anrede(c)}\n\nvielen Dank für Ihre Anfrage. Gerne fertige ich Ihr Teil im 3D-Druck${c.anliegen ? `: ${c.anliegen}` : ''}.\n\nPreis: ${c.betrag ? euro(c.betrag) : '[Preis]'}\n${MWST}\n\nWenn das für Sie passt, geben Sie mir kurz Bescheid. Ich erstelle Ihnen dann die Rechnung und starte den Druck, sobald die Zahlung eingegangen ist.\n\nFür die Rechnung benötige ich Ihren Vor- und Nachnamen und Ihre Adresse, falls noch nicht geschickt.\n\n${SIGNATUR}` },
-  { id: 'nachfassen', label: 'Nachfassen', betreff: 'Kurze Rückfrage zu Ihrem Angebot', text: (c) => `${anrede(c)}\n\nich wollte kurz nachfragen, ob Sie mein Angebot${c.betrag ? ` über ${euro(c.betrag)}` : ''} erhalten haben und ob noch Fragen offen sind. Ich passe es gerne an.\n\n${SIGNATUR}` },
-  { id: 'erinnerung', label: 'Zahlungserinnerung', betreff: 'Erinnerung zu Ihrer Rechnung', text: (c) => `${anrede(c)}\n\nich wollte kurz an die Rechnung${c.rechnungsnr ? ` ${c.rechnungsnr}` : ''}${c.betrag ? ` über ${euro(c.betrag)}` : ''} erinnern. Sobald die Zahlung eingegangen ist, starte ich den Druck.\n\nFalls Sie bereits überwiesen haben, betrachten Sie diese Nachricht einfach als erledigt.\n\n${SIGNATUR}` },
-  { id: 'zahlung', label: 'Zahlung erhalten', betreff: 'Zahlung erhalten, Druck startet', text: (c) => `${anrede(c)}\n\nvielen Dank, Ihre Zahlung ist eingegangen. Ich starte jetzt den Druck und melde mich, sobald Ihr Auftrag versandbereit ist.\n\n${SIGNATUR}` },
-  { id: 'versand', label: 'Versand', betreff: 'Ihr Auftrag ist unterwegs', text: (c) => `${anrede(c)}\n\nIhr Auftrag ist fertig und heute auf dem Weg zu Ihnen. Sendungsnummer: [Sendungsnummer]\n\nBei Fragen melden Sie sich jederzeit gerne.\n\n${SIGNATUR}` },
-  { id: 'abholung', label: 'Abholbereit', betreff: 'Ihr Auftrag ist abholbereit', text: (c) => `${anrede(c)}\n\nIhr Auftrag ist fertig und kann abgeholt werden. Wann passt es Ihnen?\n\n${SIGNATUR}` },
-  { id: 'bewertung', label: 'Bewertung', betreff: 'Wie zufrieden sind Sie?', text: (c) => `${anrede(c)}\n\nich hoffe, Ihr Teil ist gut angekommen und passt. Wenn Sie zufrieden sind, würde ich mich sehr über eine kurze Bewertung bei Google freuen, das hilft mir als kleinem Betrieb enorm:\n${GOOGLE_BEWERTUNG}\n\nVielen Dank!\n${SIGNATUR}` },
-  { id: 'absage', label: 'Absage', betreff: 'Ihre Anfrage bei LayerForm', text: (c) => `${anrede(c)}\n\nvielen Dank für Ihre Anfrage. Leider kann ich diesen Auftrag nicht übernehmen.\n\nIch wünsche Ihnen viel Erfolg bei Ihrem Projekt.\n\n${SIGNATUR}` },
+const DEFAULT_VORLAGEN = [
+  { id: 'frei', label: 'Freier Text', betreff: 'Ihre Anfrage bei LayerForm', text: '{anrede}\n\n\n\n{signatur}' },
+  { id: 'eingang', label: 'Anfrage erhalten', betreff: 'Ihre Anfrage bei LayerForm', text: '{anrede}\n\nvielen Dank für Ihre Anfrage{anliegen_klammer}. Ich schaue mir alles in Ruhe an und melde mich bis [Tag] mit einem Angebot bei Ihnen.\n\n{signatur}' },
+  { id: 'rueckfrage', label: 'Infos benötigt', betreff: 'Ein paar Angaben fehlen noch', text: '{anrede}\n\nvielen Dank für Ihre Anfrage{anliegen_klammer}. Damit ich Ihnen ein genaues Angebot machen kann, brauche ich noch:\n- die 3D-Datei (STL oder STEP) oder ein Foto mit Maßen\n- die gewünschte Stückzahl\n- falls bekannt: Material und Farbe\n- bis wann Sie die Teile benötigen\n\nSie können die Dateien einfach als Antwort auf diese Mail schicken.\n\n{signatur}' },
+  { id: 'problem', label: 'Problem mit der Datei', betreff: 'Rückfrage zu Ihrer Datei', text: '{anrede}\n\nich habe mir Ihre Datei angesehen. Dabei ist mir Folgendes aufgefallen:\n[Problem beschreiben, z. B. Wandstärke zu dünn, Maße unklar, Datei beschädigt]\n\nIch schlage vor: [Lösungsvorschlag]. Passt das für Sie, oder schicken Sie mir eine angepasste Datei?\n\n{signatur}' },
+  { id: 'angebot', label: 'Angebot senden', betreff: 'Ihr Angebot von LayerForm', text: '{anrede}\n\nvielen Dank für Ihre Anfrage. Gerne fertige ich Ihren Auftrag{anliegen_doppelpunkt}.\n\n{positionen}\nGesamt: {betrag}\n{mwst}\n\nLieferzeit: ca. [Lieferzeit] nach Zahlungseingang.\n\nWenn das für Sie passt, geben Sie mir kurz Bescheid. Ich erstelle Ihnen dann die Rechnung und starte den Druck, sobald die Zahlung eingegangen ist. Für die Rechnung benötige ich Ihren vollständigen Namen und Ihre Adresse, falls noch nicht geschickt.\n\n{signatur}' },
+  { id: 'nachfassen', label: 'Nachfassen', betreff: 'Kurze Rückfrage zu Ihrem Angebot', text: '{anrede}\n\nich wollte kurz nachfragen, ob Sie mein Angebot über {betrag} erhalten haben und ob noch Fragen offen sind. Ich passe es gerne an.\n\n{signatur}' },
+  { id: 'termin', label: 'Liefertermin bestätigen', betreff: 'Ihr Liefertermin', text: '{anrede}\n\nvielen Dank für Ihren Auftrag{anliegen_klammer}. Ich habe ihn eingeplant, voraussichtlich ist er am [Datum] fertig.\n\nSobald alles bereit ist, melde ich mich wieder.\n\n{signatur}' },
+  { id: 'freigabe', label: 'Muster zur Freigabe', betreff: 'Bitte um Freigabe', text: '{anrede}\n\nanbei ein Foto vom ersten Musterteil. Bitte schauen Sie kurz drüber und geben Sie mir Bescheid, ob alles so passt. Danach starte ich die restliche Produktion.\n\n{signatur}' },
+  { id: 'erinnerung', label: 'Zahlungserinnerung', betreff: 'Erinnerung zu Ihrer Rechnung', text: '{anrede}\n\nich wollte kurz an die Rechnung {rechnungsnr} über {betrag} erinnern. Sobald die Zahlung eingegangen ist, starte ich den Druck.\n\nFalls Sie bereits überwiesen haben, betrachten Sie diese Nachricht einfach als erledigt.\n\n{signatur}' },
+  { id: 'zahlung', label: 'Zahlung erhalten', betreff: 'Zahlung erhalten, Druck startet', text: '{anrede}\n\nvielen Dank, Ihre Zahlung ist eingegangen. Ich starte jetzt den Druck und melde mich, sobald Ihr Auftrag versandbereit ist.\n\n{signatur}' },
+  { id: 'versand', label: 'Versand', betreff: 'Ihr Auftrag ist unterwegs', text: '{anrede}\n\nIhr Auftrag ist fertig und heute auf dem Weg zu Ihnen. Sendungsnummer: [Sendungsnummer]\n\nBei Fragen melden Sie sich jederzeit gerne.\n\n{signatur}' },
+  { id: 'abholung', label: 'Abholbereit', betreff: 'Ihr Auftrag ist abholbereit', text: '{anrede}\n\nIhr Auftrag ist fertig und kann in Bargteheide abgeholt werden. Wann passt es Ihnen?\n\n{signatur}' },
+  { id: 'bewertung', label: 'Bewertung', betreff: 'Wie zufrieden sind Sie?', text: '{anrede}\n\nich hoffe, Ihre Teile sind gut angekommen und passen. Wenn Sie zufrieden sind, würde ich mich sehr über eine kurze Bewertung bei Google freuen, das hilft mir als kleinem Betrieb enorm:\n{bewertungslink}\n\nVielen Dank!\n{signatur}' },
+  { id: 'absage', label: 'Absage', betreff: 'Ihre Anfrage bei LayerForm', text: '{anrede}\n\nvielen Dank für Ihre Anfrage. Leider kann ich diesen Auftrag nicht übernehmen.\n\nIch wünsche Ihnen viel Erfolg bei Ihrem Projekt.\n\n{signatur}' },
 ];
-const STATUS_TPL = { anfrage: 'rueckfrage', angebot: 'nachfassen', rechnung: 'erinnerung', bezahlt: 'zahlung', druck: 'zahlung', versandbereit: 'versand', abgeschlossen: 'bewertung', abgesagt: 'frei' };
+const vorlagen = () => (Array.isArray(S.meta.vorlagen?.items) && S.meta.vorlagen.items.length ? S.meta.vorlagen.items : DEFAULT_VORLAGEN);
+function fuelleVorlage(text, c) {
+  const pos = positionenVon(c);
+  const posText = pos.length ? pos.map((p) => `${p.menge} × ${p.name}${p.mats ? ` (${p.mats})` : ''}: ${euro(p.summe ?? (Number(p.menge) || 0) * (Number(p.einzel) || 0))}`).join('\n') + '\n' : '';
+  const name = c.name || ''; const vorname = c.vorname || c.anfrage?.vorname || name.split(/\s+/)[0] || '';
+  const werte = {
+    anrede: name ? `Hallo ${name},` : 'Hallo,', name, vorname, firma: c.firma || '', anliegen: c.anliegen || '',
+    anliegen_klammer: c.anliegen ? ` (${c.anliegen})` : '', anliegen_doppelpunkt: c.anliegen ? `: ${c.anliegen}` : '',
+    betrag: c.betrag ? euro(c.betrag) : '[Preis]', positionen: posText, rechnungsnr: c.rechnungsnr || '', kundennr: c.kundennr || kontaktVon(c)?.kundennr || '',
+    mwst: MWST, bewertungslink: GOOGLE_BEWERTUNG, signatur: SIGNATUR,
+  };
+  return String(text).replace(/\{(\w+)\}/g, (m, k) => (k in werte ? werte[k] : m)).replace(/ {2,}/g, ' ').replace(/ ([.,])/g, '$1').replace(/\n{3,}(?=\S)/g, (x) => x.length > 4 ? '\n\n\n\n' : x);
+}
+const STATUS_TPL = { anfrage: 'eingang', angebot: 'nachfassen', rechnung: 'erinnerung', bezahlt: 'zahlung', druck: 'zahlung', versandbereit: 'versand', abgeschlossen: 'bewertung', abgesagt: 'frei' };
 
 /* ===================== Auftrag (Detailansicht) ===================== */
 let openId = null, aTab = 'ueberblick', aDirty = false;
 let comp = null; // { tpl, betreff, text, antwortAuf }
 const isNew = () => openId === '__neu';
-function openAuftrag(id, tab) {
-  openId = id || '__neu'; aDirty = false; comp = null;
-  aTab = id ? (tab || 'ueberblick') : 'daten';
+function openAuftrag(id, tab, vorlage) {
+  openId = id || '__neu'; aDirty = false; comp = null; posDraft = null;
+  aTab = id ? (vorlage ? 'nachrichten' : (tab || 'ueberblick')) : 'daten';
   const a = id ? kunde(id) : null;
   if (id && !a) { toast('Auftrag nicht gefunden', true); return; }
+  if (a && vorlage) setComposer(a, vorlage);
   if (a?.neu) patch('kunden', a.id, { neu: false }).catch(() => {});
   renderAuftrag();
   openDialog($('auftragDlg'));
@@ -777,7 +791,7 @@ const NEXT = {
   abgesagt: { text: 'Abgesagt.', btns: [['status:anfrage', 'Wieder öffnen']] },
 };
 const NEXT_LIEFERUNG = {
-  druck: { text: 'Dauerauftrag: drucken. Bezahlt wird nach Lieferung per Rechnung.', btns: [['status:versandbereit', 'Fertig – liefern']] },
+  druck: { text: 'Lieferung auf Rechnung: drucken. Bezahlt wird nach Lieferung.', btns: [['status:versandbereit', 'Fertig – liefern']] },
   versandbereit: { text: 'Liefern und danach die Rechnung in Lexware schreiben.', btns: [['zusage', 'Rechnung schreiben']] },
   bezahlt: { text: 'Bezahlt. Auftrag abschließen.', btns: [['status:abgeschlossen', 'Abschließen']] },
 };
@@ -786,7 +800,7 @@ function ueberblickHtml(a) {
   const tel = intlPhone(telOf(a));
   const verlauf = (a.verlauf || []).slice(-10).reverse();
   return `<div class="nextbar"><p><b>Nächster Schritt:</b> ${esc(a.naechster || nx.text)}${a.wiedervorlage ? ` · Wiedervorlage ${esc(dmy(a.wiedervorlage))}` : ''}</p>${nx.btns.map(([k, l], i) => `<button class="btn ${i ? 'ghost ' : ''}sm" data-a="${esc(k)}">${esc(l)}</button>`).join('')}</div>
-    <div class="actions">${mailOf(a) ? `<button class="btn ghost sm" data-a="reply">E-Mail schreiben</button>` : ''}${tel ? `<a class="btn ghost sm" href="tel:+${esc(tel)}">Anrufen</a><a class="btn ghost sm" href="https://wa.me/${esc(tel)}" target="_blank" rel="noopener noreferrer">WhatsApp</a>` : ''}${a.status !== 'abgesagt' && !DONE.has(a.status) ? '<button class="btn danger sm" data-a="status:abgesagt">Absagen</button>' : ''}</div>
+    <div class="actions">${mailOf(a) ? `<button class="btn ghost sm" data-a="reply">E-Mail schreiben</button>` : ''}${tel ? `<a class="btn ghost sm" href="tel:+${esc(tel)}">Anrufen</a><a class="btn ghost sm" href="https://wa.me/${esc(tel)}" target="_blank" rel="noopener noreferrer">WhatsApp</a>` : ''}<button class="btn ghost sm" data-a="dup">Duplizieren</button>${a.status !== 'abgesagt' && !DONE.has(a.status) ? '<button class="btn danger sm" data-a="status:abgesagt">Absagen</button>' : ''}</div>
     <div class="fields">
       <div class="field"><span>Betrag</span><b>${esc(euro(a.betrag) || '–')}</b></div>
       <div class="field"><span>Status seit</span><b>${esc(dmy(a.statusSeit) || '–')}</b></div>
@@ -809,13 +823,14 @@ function threadHtml(a) {
 }
 function letzteEingehende(a) { return [...(a.nachrichten || [])].filter((m) => m.richtung === 'ein').sort((x, y) => String(y.datum).localeCompare(String(x.datum)))[0]; }
 function setComposer(a, tplId, preset) {
-  const tpl = TEMPLATES.find((t) => t.id === tplId) || TEMPLATES[0];
+  const tpls = vorlagen();
+  const tpl = tpls.find((t) => t.id === tplId) || tpls[0];
   const last = letzteEingehende(a);
   const reBetreff = last?.betreff ? (/^(re|aw):/i.test(last.betreff) ? last.betreff : 'Re: ' + last.betreff) : '';
   comp = {
     tpl: tpl.id,
-    betreff: preset?.betreff || (tpl.id === 'frei' || tpl.id === 'rueckfrage') && reBetreff ? reBetreff : (preset?.betreff || tpl.betreff),
-    text: preset?.text || tpl.text(a).replace(/^Hallo ,/, 'Hallo,'),
+    betreff: preset?.betreff || (['frei', 'rueckfrage', 'problem', 'eingang'].includes(tpl.id) && reBetreff ? reBetreff : tpl.betreff),
+    text: preset?.text || (tpl.id === 'angebot' && a.angebotstext ? a.angebotstext.replace(/\nViele Grüße\n[\s\S]*$/, '\n' + SIGNATUR) : fuelleVorlage(tpl.text, a)),
     antwortAuf: last?.mid && /^<.+>$/.test(last.mid) ? last.mid : '',
     an: mailOf(a),
   };
@@ -823,7 +838,7 @@ function setComposer(a, tplId, preset) {
 function renderComposer(a) {
   if (!comp) setComposer(a, letzteEingehende(a) ? 'frei' : (STATUS_TPL[a.status] || 'frei'));
   const tel = intlPhone(telOf(a));
-  $('aComposer').innerHTML = `<div class="tpl-chips">${TEMPLATES.map((t) => `<button type="button" data-tpl="${t.id}" aria-pressed="${t.id === comp.tpl}">${esc(t.label)}</button>`).join('')}</div>
+  $('aComposer').innerHTML = `<div class="tpl-chips">${vorlagen().map((t) => `<button type="button" data-tpl="${t.id}" aria-pressed="${t.id === comp.tpl}">${esc(t.label)}</button>`).join('')}</div>
     <div class="form"><label class="fld">An<input id="cAn" type="email" value="${esc(comp.an)}" placeholder="E-Mail des Kunden"></label><label class="fld">Betreff<input id="cBetreff" value="${esc(comp.betreff)}"></label>
     <label class="fld full">Nachricht<textarea id="cText" rows="9">${esc(comp.text)}</textarea></label></div>
     ${comp.antwortAuf ? '<p class="note">Wird als Antwort auf die letzte Kundenmail gesendet (bleibt beim Kunden im selben Verlauf).</p>' : ''}
@@ -854,8 +869,8 @@ function rechnungHtml(a) {
   <div class="steps">
     <div class="step"><h3>Kunde in Lexware</h3>${ohneAdresse ? '<p class="chip warn" style="margin-bottom:6px">Adresse fehlt noch – beim Kunden erfragen (Vorlage „Angebot“ fragt danach).</p>' : ''}
       <div class="copybox">${esc(block || '–')}</div><div class="actions"><button class="btn ghost sm" data-copy="kunde">Kundendaten kopieren</button>${(kontaktVon(a)?.kundennr || a.kundennr) ? `<span class="note">Kundennummer im CRM: ${esc(kontaktVon(a)?.kundennr || a.kundennr)}</span>` : ''}</div></div>
-    <div class="step"><h3>Positionen</h3>${pos.length ? `<table class="pos"><thead><tr><th>Bezeichnung</th><th>Menge</th><th>Einzel</th><th>Gesamt</th></tr></thead><tbody>${pos.map((p) => `<tr><td>${esc(p.name)}${p.mats ? `<small>${esc(p.mats)}</small>` : ''}</td><td>${esc(p.menge)}</td><td>${esc(euro(p.einzel))}</td><td>${esc(euro(p.summe))}</td></tr>`).join('')}</tbody><tfoot><tr><td colspan="3">Gesamt</td><td>${esc(euro(summe))}</td></tr></tfoot></table>
-      <div class="actions" style="margin-top:8px"><button class="btn ghost sm" data-copy="pos">Positionen kopieren</button><span class="note">${esc(MWST)}</span></div>` : '<p class="empty">Noch keine Positionen. Erst kalkulieren oder den Betrag unter „Daten“ eintragen.</p>'}</div>
+    <div class="step"><h3>Positionen</h3>${posEditorHtml(a)}
+      ${pos.length ? `<div class="actions" style="margin-top:8px"><button class="btn ghost sm" data-copy="pos">Positionen für Lexware kopieren</button><span class="note">${esc(MWST)}</span></div>` : ''}</div>
     <div class="step"><h3>Rechnung erstellen und eintragen</h3>
       <div class="actions" style="margin-bottom:10px"><a class="btn ghost sm" href="${LEXWARE_URL}" target="_blank" rel="noopener noreferrer">Lexware öffnen ↗</a></div>
       ${erstellt ? `<p>Rechnung <b>${esc(a.rechnungsnr)}</b> über ${esc(euro(a.betrag))} ist eingetragen.</p>${a.status === 'rechnung' ? '<div class="actions" style="margin-top:8px"><button class="btn sm" data-a="status:bezahlt">Zahlung eingegangen</button><button class="btn ghost sm" data-a="tpl:erinnerung">Zahlungserinnerung</button></div>' : ''}`
@@ -885,7 +900,8 @@ function datenForm(a) {
     <label class="fld">Nächster Schritt<input name="naechster" value="${esc(c.naechster)}" placeholder="z. B. Datei anfordern" autocomplete="off"></label>
     <label class="fld">Wiedervorlage<input name="wiedervorlage" type="date" value="${esc(c.wiedervorlage)}"></label>
     <label class="fld full">Notiz<textarea name="notiz" rows="4">${esc(c.notiz)}</textarea></label>
-    <div class="full actions" style="justify-content:space-between">${a ? '<button type="button" class="btn danger" data-a="delete">Auftrag löschen</button>' : '<span></span>'}<button class="btn" type="submit">${a ? 'Speichern' : 'Auftrag anlegen'}</button></div>
+    <label class="toggle full"><input type="checkbox" name="zahlungNachLieferung" ${c.zahlungNachLieferung ? 'checked' : ''}> Lieferung auf Rechnung (erst liefern, dann Rechnung, z. B. Firmenkunden)</label>
+    <div class="full actions" style="justify-content:space-between">${a ? '<span class="actions"><button type="button" class="btn danger" data-a="delete">Löschen</button><button type="button" class="btn ghost" data-a="dup">Duplizieren</button></span>' : '<span></span>'}<button class="btn" type="submit">${a ? 'Speichern' : 'Auftrag anlegen'}</button></div>
   </form>`;
 }
 
@@ -923,6 +939,7 @@ aBox.addEventListener('submit', async (e) => {
     name: f.name.value.trim(), email: f.email.value.trim(), telefon: f.telefon.value.trim(), firma: f.firma.value.trim(),
     kanal: f.kanal.value, adresse: f.adresse.value.trim(), anliegen: f.anliegen.value.trim(), betrag: parseNum(f.betrag.value),
     rechnungsnr: f.rechnungsnr.value.trim(), naechster: f.naechster.value.trim(), wiedervorlage: f.wiedervorlage.value || '', notiz: f.notiz.value.trim(),
+    zahlungNachLieferung: f.zahlungNachLieferung.checked,
   };
   if (!data.name && !data.email && !data.telefon) { toast('Bitte Name, E-Mail oder Telefon angeben.', true); f.name.focus(); return; }
   if (data.email && !/^\S+@\S+\.\S+$/.test(data.email)) { toast('Die E-Mail-Adresse sieht nicht vollständig aus.', true); f.email.focus(); return; }
@@ -969,6 +986,10 @@ aBox.addEventListener('click', async (e) => {
     if (act.startsWith('tpl:')) { aTab = 'nachrichten'; setComposer(a, act.slice(4)); $('aTabs').innerHTML = tabsHtml(a); renderATab(a); return; }
     switch (act) {
       case 'kunde': { const k = kontaktVon(a); if (k) openKunde(k.id); return; }
+      case 'dup': { if (!confirm(`Auftrag „${a.anliegen || a.name || ''}“ duplizieren?`)) return; await duplizieren(a); return; }
+      case 'ppAdd': posDraft.list.push({ name: '', mats: '', menge: 1, einzel: 0 }); posDraft.dirty = true; renderATab(a); return;
+      case 'ppDel': posDraft.list.splice(+actEl.dataset.i, 1); posDraft.dirty = true; renderATab(a); return;
+      case 'ppSave': await ppSpeichern(a); return;
       case 'reply': aTab = 'nachrichten'; comp = null; $('aTabs').innerHTML = tabsHtml(a); renderATab(a); return;
       case 'kalk': kalkFuerAuftrag(a.id); return;
       case 'zusage': aTab = 'rechnung'; $('aTabs').innerHTML = tabsHtml(a); renderATab(a); return;
@@ -986,7 +1007,7 @@ aBox.addEventListener('click', async (e) => {
         if (!betreff || text.length < 5) { toast('Betreff und Nachricht dürfen nicht leer sein.', true); return; }
         if (!confirm(`E-Mail „${betreff}“ jetzt an ${an} senden?`)) return;
         actEl.disabled = true; actEl.textContent = 'Sendet …';
-        await api('/api/intern/mail', { kundeId: a.id, an, betreff, text, vorlage: TEMPLATES.find((t) => t.id === comp.tpl)?.label || '', antwortAuf: comp.antwortAuf });
+        await api('/api/intern/mail', { kundeId: a.id, an, betreff, text, vorlage: vorlagen().find((t) => t.id === comp.tpl)?.label || '', antwortAuf: comp.antwortAuf });
         const tpl = comp.tpl;
         if (!a.email) await patch('kunden', a.id, { email: an });
         if (tpl === 'angebot' && a.status === 'anfrage') await setStatus(a, 'angebot');
@@ -995,7 +1016,7 @@ aBox.addEventListener('click', async (e) => {
         if (aTab === 'nachrichten' && kunde(a.id)) renderATab(kunde(a.id));
         return;
       }
-      case 'wa': { const tel = intlPhone(telOf(a)); if (tel) { window.open(`https://wa.me/${tel}?text=${encodeURIComponent(comp.text)}`, '_blank', 'noopener'); await patch('kunden', a.id, { verlauf: [...(a.verlauf || []), `${stamp()}: WhatsApp „${TEMPLATES.find((t) => t.id === comp.tpl)?.label || 'Nachricht'}“ geöffnet`].slice(-40) }); } return; }
+      case 'wa': { const tel = intlPhone(telOf(a)); if (tel) { window.open(`https://wa.me/${tel}?text=${encodeURIComponent(comp.text)}`, '_blank', 'noopener'); await patch('kunden', a.id, { verlauf: [...(a.verlauf || []), `${stamp()}: WhatsApp „${vorlagen().find((t) => t.id === comp.tpl)?.label || 'Nachricht'}“ geöffnet`].slice(-40) }); } return; }
       case 'copyMsg': if (await copyText(comp.text)) toast('Nachricht kopiert'); return;
       case 'kopen': kalkFuerAuftrag(a.id, actEl.dataset.k); return;
       case 'kdel': { if (!confirm('Kalkulation löschen?')) return; await patch('kunden', a.id, { kalkulationen: (a.kalkulationen || []).filter((k) => k.id !== actEl.dataset.k) }); return; }
@@ -1037,8 +1058,7 @@ function renderKundeDlg() {
   $('kundeBox').innerHTML = `<div class="dlg-head"><div class="ttl"><h2 id="kTitle">${esc(neu ? 'Neuer Kunde' : (k.name || k.email || 'Kunde'))}${k.kundennr ? ` <span class="chip cy">${esc(k.kundennr)}</span>` : ''}</h2><p>${neu ? 'Kundenstamm' : esc([k.firma, k.quelle ? 'Quelle: ' + k.quelle : '', k.angelegt ? 'seit ' + dmy(k.angelegt) : ''].filter(Boolean).join(' · '))}</p></div><button class="icon-btn" data-a="close" aria-label="Schließen">${ICON.x}</button></div>
   <div class="dlg-body">
     ${neu ? '' : `<div class="fields"><div class="field"><span>Aufträge</span><b>${au.length}</b></div><div class="field"><span>Umsatz (bezahlt)</span><b>${esc(euro(ums) || '0,00 €')}</b></div><div class="field"><span>Letzte Anfrage</span><b>${esc(dmy(k.letzteAnfrage) || '–')}</b></div></div>
-    ${dauerVonKunde(k)}
-    <div class="actions"><button class="btn sm" data-a="neuerAuftrag">+ Auftrag für diesen Kunden</button><button class="btn ghost sm" data-a="neuerDauer">+ Dauerauftrag</button><button class="btn ghost sm" data-a="lex">Für Lexware kopieren</button>${k.email ? `<a class="btn ghost sm" href="mailto:${esc(k.email)}">Mail-App</a>` : ''}${intlPhone(k.telefon) ? `<a class="btn ghost sm" href="tel:+${esc(intlPhone(k.telefon))}">Anrufen</a>` : ''}</div>`}
+    <div class="actions"><button class="btn sm" data-a="neuerAuftrag">+ Auftrag für diesen Kunden</button><button class="btn ghost sm" data-a="lex">Für Lexware kopieren</button>${k.email ? `<a class="btn ghost sm" href="mailto:${esc(k.email)}">Mail-App</a>` : ''}${intlPhone(k.telefon) ? `<a class="btn ghost sm" href="tel:+${esc(intlPhone(k.telefon))}">Anrufen</a>` : ''}</div>`}
     <form class="form" id="kForm">
       <label class="fld full">Name<input name="name" value="${esc(k.name)}" autocomplete="off"></label>
       <label class="fld">Firma<input name="firma" value="${esc(k.firma)}" autocomplete="off"></label>
@@ -1078,8 +1098,6 @@ kBox.addEventListener('click', async (e) => {
   if (act === 'lex') {
     const [st, plz, ort] = addrParts(k);
     if (await copyText([k.firma, k.name, st, [plz, ort].filter(Boolean).join(' '), k.email, k.telefon].filter(Boolean).join('\n'))) toast('Kundendaten kopiert');
-  } else if (act === 'neuerDauer') { openDauer(null, k);
-  } else if (act === 'dauer') { openDauer(e.target.closest('[data-a]').dataset.id);
   } else if (act === 'neuerAuftrag') {
     openAuftrag(null);
     const f = $('aForm'); f.name.value = k.name || ''; f.email.value = k.email || ''; f.telefon.value = k.telefon || ''; f.firma.value = k.firma || ''; f.adresse.value = k.adresse || addrParts(k).filter(Boolean).join(', ');
@@ -1089,116 +1107,189 @@ kBox.addEventListener('click', async (e) => {
   }
 });
 
-/* ===================== Daueraufträge ===================== */
-let openDauerId = null, dauerDraft = null;
-const EINHEIT = { woche: ['Woche', 'Wochen'], monat: ['Monat', 'Monate'] };
-const intervallText = (d) => { const n = Number(d.intervallAnzahl) || 1, e = EINHEIT[d.intervallEinheit || 'monat']; return n === 1 ? `jeden ${e[0]}`.replace('jeden Woche', 'jede Woche') : `alle ${n} ${e[1]}`; };
-const dauerSumme = (d) => (d.positionen || []).reduce((s, p) => s + (Number(p.menge) || 0) * (Number(p.einzel) || 0), 0);
-function dauerZeile(d) {
-  return `<button class="row" data-dauer="${esc(d.id)}" data-a="dauer" data-id="${esc(d.id)}"><span class="dot" style="background:${d.aktiv === false ? 'var(--subtle)' : 'var(--ok)'}"></span><span class="main"><b><span>${esc(d.firma || d.name || 'Kunde')} · ${esc(d.bezeichnung || 'Dauerauftrag')}</span></b><small>${esc(intervallText(d))} · nächste Lieferung ${esc(dmy(d.naechste) || '–')}${d.aktiv === false ? ' · pausiert' : ''}</small></span><span class="side"><b>${esc(euro(dauerSumme(d)))}</b><small>je Lieferung</small></span></button>`;
+/* ===================== Katalog: Produkte und Vorlagen ===================== */
+const KAT = { tab: 'produkte', q: '' };
+const produkte = () => [...S.produkte].sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'de'));
+const PLATZHALTER = [
+  ['{anrede}', 'Hallo Name,'], ['{name}', 'Name'], ['{vorname}', 'Vorname'], ['{firma}', 'Firma'], ['{anliegen}', 'Worum geht es'],
+  ['{betrag}', 'Betrag'], ['{positionen}', 'Positionsliste'], ['{rechnungsnr}', 'Rechnungsnummer'], ['{kundennr}', 'Kundennummer'],
+  ['{mwst}', '§ 19 UStG-Hinweis'], ['{bewertungslink}', 'Google-Bewertung'], ['{signatur}', 'Grußformel'],
+];
+function renderKatalog() {
+  const box = $('v-katalog');
+  const q = norm(KAT.q);
+  const head = `<div class="view-head"><div><h1>Produkte &amp; Vorlagen</h1><p>Produkte landen mit einem Klick als Position im Auftrag und in der Lexware-Rechnung. Vorlagen nutzt du beim Antworten.</p></div>
+    <div class="actions">${KAT.tab === 'produkte' ? '<button class="btn sm" data-a="pNew">+ Produkt</button>' : '<button class="btn sm" data-a="vNew">+ Vorlage</button>'}</div></div>
+    <div class="filters" style="margin-bottom:12px"><button data-kt="produkte" aria-pressed="${KAT.tab === 'produkte'}">Produkte <span class="note">${S.produkte.length}</span></button><button data-kt="vorlagen" aria-pressed="${KAT.tab === 'vorlagen'}">E-Mail-Vorlagen <span class="note">${vorlagen().length}</span></button></div>`;
+  if (KAT.tab === 'produkte') {
+    const list = produkte().filter((p) => !q || [p.name, p.artikelnr, p.material, p.beschreibung].some((f) => norm(f).includes(q)));
+    box.innerHTML = head + `<div class="toolbar"><input class="search" id="katSearch" type="search" placeholder="Produkt, Artikelnummer, Material …" value="${esc(KAT.q)}" aria-label="Produkte durchsuchen"></div>
+      <section class="panel" style="padding:4px 12px"><div class="rows">${list.length ? list.map((p) => `<button class="row" data-prod="${esc(p.id)}">
+        <span class="dot" style="background:${p.aktiv === false ? 'var(--subtle)' : 'var(--cyan)'}"></span>
+        <span class="main"><b><span>${esc(p.name)}</span>${p.artikelnr ? `<span class="note">${esc(p.artikelnr)}</span>` : ''}</b><small>${esc([p.beschreibung, p.material, p.aktiv === false ? 'inaktiv' : ''].filter(Boolean).join(' · ') || '–')}</small></span>
+        <span class="side"><b>${esc(euro(p.preis))}</b><small>je ${esc(p.einheit || 'Stück')}</small></span></button>`).join('') : `<p class="empty" style="padding:14px 4px">${S.produkte.length ? 'Kein Produkt gefunden.' : 'Noch keine Produkte. Lege Artikel an, die du öfter verkaufst, oder speichere eine Kalkulation als Produkt.'}</p>`}</div></section>`;
+  } else {
+    box.innerHTML = head + `<section class="panel" style="padding:4px 12px"><div class="rows">${vorlagen().map((v) => `<button class="row" data-vorl="${esc(v.id)}">
+        <span class="main"><b><span>${esc(v.label)}</span></b><small>${esc(v.betreff)} · ${esc(String(v.text).replace(/\{\w+\}/g, '').replace(/\s+/g, ' ').trim().slice(0, 90))}</small></span>
+        <span class="side"><small>bearbeiten</small></span></button>`).join('')}</div></section>
+      <p class="note" style="margin-top:10px">Platzhalter werden beim Schreiben automatisch gefüllt: ${PLATZHALTER.map(([k]) => esc(k)).join(' ')}. Text in [eckigen Klammern] musst du vor dem Senden ersetzen.</p>
+      <div class="actions" style="margin-top:10px"><button class="btn ghost sm" data-a="vReset">Standardvorlagen wiederherstellen</button></div>`;
+  }
 }
-function dauerPanelHtml() {
-  const list = [...S.dauerauftraege].sort((a, b) => String(a.naechste || '').localeCompare(String(b.naechste || '')));
-  return `<section class="panel" style="margin-bottom:14px"><h2>Daueraufträge <button class="link-btn" data-a="newDauer">+ Dauerauftrag</button></h2>
-    ${list.length ? `<div class="rows">${list.map(dauerZeile).join('')}</div>` : '<p class="empty">Noch keine Daueraufträge. Für Stammkunden, die regelmäßig dasselbe bestellen.</p>'}</section>`;
-}
-function dauerVonKunde(k) {
-  const list = S.dauerauftraege.filter((d) => d.kontaktId === k.id);
-  return list.length ? `<div><span class="lbl">Daueraufträge</span><div class="rows">${list.map(dauerZeile).join('')}</div></div>` : '';
-}
-function openDauer(id, k) {
-  openDauerId = id || '__neu';
-  const d = id ? S.dauerauftraege.find((x) => x.id === id) : null;
-  if (id && !d) { toast('Dauerauftrag nicht gefunden', true); return; }
-  dauerDraft = d ? JSON.parse(JSON.stringify(d)) : {
-    kontaktId: k?.id || '', kundennr: k?.kundennr || '', name: k?.name || '', firma: k?.firma || '', email: k?.email || '', telefon: k?.telefon || '',
-    adresse: k?.adresse || '', bezeichnung: '', positionen: [{ name: '', mats: '', menge: 1, einzel: 0 }], intervallAnzahl: 1, intervallEinheit: 'monat',
-    naechste: plusDays(28), vorlaufTage: 7, aktiv: true, notiz: '',
-  };
-  renderDauer();
-  openDialog($('dauerDlg'));
-}
-function renderDauer() {
-  const d = dauerDraft, neu = openDauerId === '__neu';
-  const erstellt = neu ? [] : (d.auftraege || []).map(kunde).filter(Boolean).reverse();
-  $('dauerBox').innerHTML = `<div class="dlg-head"><div class="ttl"><h2>${neu ? 'Neuer Dauerauftrag' : esc(d.bezeichnung || 'Dauerauftrag')}</h2><p>Erzeugt automatisch zum Termin einen Auftrag mit diesen Positionen (${esc(d.vorlaufTage || 0)} Tage vorher). Jede Lieferung lässt sich danach einzeln anpassen.</p></div><button class="icon-btn" data-a="close" aria-label="Schließen">${ICON.x}</button></div>
-  <div class="dlg-body"><form class="form" id="dForm">
-    <label class="fld full">Kunde<select name="kontaktId"><option value="">– Kunde wählen –</option>${[...S.kontakte].sort((a, b) => String(a.firma || a.name).localeCompare(String(b.firma || b.name))).map((k) => `<option value="${esc(k.id)}" ${k.id === d.kontaktId ? 'selected' : ''}>${esc([k.firma, k.name].filter(Boolean).join(' · ') || k.email)}${k.kundennr ? ' (' + esc(k.kundennr) + ')' : ''}</option>`).join('')}</select></label>
-    <label class="fld full">Bezeichnung<input name="bezeichnung" value="${esc(d.bezeichnung)}" placeholder="z. B. Boxen-Lieferung" autocomplete="off"></label>
-    <div class="full"><span class="lbl">Positionen je Lieferung</span>
-      <table class="pos"><thead><tr><th>Bezeichnung</th><th>Menge</th><th>Einzel €</th><th>Gesamt</th><th></th></tr></thead><tbody>
-      ${(d.positionen || []).map((p, i) => `<tr><td><input class="search" style="display:block;width:100%;height:40px;border-radius:10px;padding:0 10px;font-size:15px" data-p="${i}" data-f="name" value="${esc(p.name)}" placeholder="Bezeichnung"><input class="search" style="display:block;width:100%;height:34px;border-radius:10px;padding:0 10px;font-size:13px;margin-top:4px" data-p="${i}" data-f="mats" value="${esc(p.mats || '')}" placeholder="Beschreibung (optional)"></td>
-        <td><input class="search" style="height:40px;border-radius:10px;padding:0 8px;width:70px;font-size:15px" inputmode="numeric" data-p="${i}" data-f="menge" value="${esc(p.menge)}"></td>
-        <td><input class="search" style="height:40px;border-radius:10px;padding:0 8px;width:90px;font-size:15px" inputmode="decimal" data-p="${i}" data-f="einzel" value="${esc(String(p.einzel ?? '').replace('.', ','))}"></td>
-        <td id="dSum${i}">${esc(euro((Number(p.menge) || 0) * (Number(p.einzel) || 0)))}</td><td><button type="button" class="icon-btn" data-a="posDel" data-i="${i}" aria-label="Position entfernen">${ICON.x}</button></td></tr>`).join('')}
-      </tbody><tfoot><tr><td colspan="3">Summe je Lieferung</td><td id="dTotal">${esc(euro(dauerSumme(d)))}</td><td></td></tr></tfoot></table>
-      <button type="button" class="link-btn" data-a="posAdd" style="margin-top:8px">+ Position</button></div>
-    <label class="fld">Intervall<span style="display:flex;gap:6px"><input name="intervallAnzahl" type="number" min="1" max="52" value="${esc(d.intervallAnzahl || 1)}" style="width:80px"><select name="intervallEinheit"><option value="woche" ${d.intervallEinheit === 'woche' ? 'selected' : ''}>Woche(n)</option><option value="monat" ${d.intervallEinheit !== 'woche' ? 'selected' : ''}>Monat(e)</option></select></span></label>
-    <label class="fld">Nächste Lieferung<input name="naechste" type="date" value="${esc(d.naechste)}" required></label>
-    <label class="fld">Auftrag anlegen … Tage vorher<input name="vorlaufTage" type="number" min="0" max="60" value="${esc(d.vorlaufTage ?? 7)}"></label>
-    <label class="toggle" style="align-self:end"><input type="checkbox" name="aktiv" ${d.aktiv !== false ? 'checked' : ''}> aktiv</label>
-    <label class="fld full">Notiz (kommt in jeden Auftrag)<textarea name="notiz" rows="3">${esc(d.notiz)}</textarea></label>
-    <div class="full actions" style="justify-content:space-between">${neu ? '<span></span>' : '<button type="button" class="btn danger" data-a="dDel">Löschen</button>'}<span class="actions">${neu ? '' : '<button type="button" class="btn ghost" data-a="dJetzt">Nächste Lieferung jetzt anlegen</button>'}<button class="btn" type="submit">${neu ? 'Dauerauftrag anlegen' : 'Speichern'}</button></span></div>
-  </form>
-  ${erstellt.length ? `<div><span class="lbl">Bisherige Lieferungen</span><div class="rows">${erstellt.map((a) => `<button class="row" data-open="${esc(a.id)}"><span class="dot" style="background:${SL(a.status).color}"></span><span class="main"><b><span>${esc(a.anliegen)}</span></b><small>${esc(SL(a.status).label)}${a.rechnungsnr ? ' · ' + esc(a.rechnungsnr) : ''}</small></span><span class="side"><b>${esc(euro(a.betrag))}</b></span></button>`).join('')}</div></div>` : ''}
-  </div>`;
-}
-const dBox = $('dauerBox');
-dBox.addEventListener('input', (e) => {
-  const t = e.target; if (!t.dataset.p) return;
-  const p = dauerDraft.positionen[+t.dataset.p]; const f = t.dataset.f;
-  p[f] = f === 'menge' || f === 'einzel' ? (parseNum(t.value) ?? 0) : t.value;
-  const cell = $('dSum' + t.dataset.p); if (cell) cell.textContent = euro((Number(p.menge) || 0) * (Number(p.einzel) || 0));
-  $('dTotal').textContent = euro(dauerSumme(dauerDraft));
+const vKat = $('v-katalog');
+vKat.addEventListener('input', (e) => { if (e.target.id === 'katSearch') { KAT.q = e.target.value; const pos = e.target.selectionStart; renderKatalog(); const s = $('katSearch'); s.focus(); s.setSelectionRange(pos, pos); } });
+vKat.addEventListener('click', async (e) => {
+  const t = e.target.closest('[data-kt]'); if (t) { KAT.tab = t.dataset.kt; KAT.q = ''; renderKatalog(); return; }
+  const p = e.target.closest('[data-prod]'); if (p) { openProdukt(p.dataset.prod); return; }
+  const v = e.target.closest('[data-vorl]'); if (v) { openVorlage(v.dataset.vorl); return; }
+  const a = e.target.closest('[data-a]')?.dataset.a;
+  if (a === 'pNew') openProdukt(null);
+  else if (a === 'vNew') openVorlage(null);
+  else if (a === 'vReset') {
+    if (!confirm('Alle Vorlagen auf den Standard zurücksetzen? Eigene Änderungen gehen verloren.')) return;
+    try { await put('meta', 'vorlagen', { items: DEFAULT_VORLAGEN }); renderKatalog(); toast('Standardvorlagen wiederhergestellt'); } catch (err) { toast(errMsg(err), true); }
+  }
 });
-function dauerAusForm() {
-  const f = $('dForm'); const d = dauerDraft;
-  const k = kontakt(f.kontaktId.value);
-  Object.assign(d, {
-    kontaktId: f.kontaktId.value, bezeichnung: f.bezeichnung.value.trim(), intervallAnzahl: Math.max(1, parseInt(f.intervallAnzahl.value, 10) || 1),
-    intervallEinheit: f.intervallEinheit.value, naechste: f.naechste.value, vorlaufTage: Math.max(0, parseInt(f.vorlaufTage.value, 10) || 0),
-    aktiv: f.aktiv.checked, notiz: f.notiz.value.trim(),
-  });
-  if (k) Object.assign(d, { kundennr: k.kundennr || '', name: k.name || '', firma: k.firma || '', email: k.email || '', telefon: k.telefon || '', adresse: k.adresse || addrParts(k).filter(Boolean).join(', ') });
-  d.positionen = (d.positionen || []).filter((p) => String(p.name || '').trim()).map((p) => ({ name: String(p.name).trim(), mats: String(p.mats || '').trim(), menge: Number(p.menge) || 0, einzel: Number(p.einzel) || 0, summe: Math.round((Number(p.menge) || 0) * (Number(p.einzel) || 0) * 100) / 100 }));
-  return d;
+
+/* Bearbeiten-Dialog für Produkt oder Vorlage */
+let edit = null; // { art: 'produkt'|'vorlage', id, neu }
+function openProdukt(id, preset) {
+  const p = id ? S.produkte.find((x) => x.id === id) : { einheit: 'Stück', aktiv: true, ...(preset || {}) };
+  if (!p) return;
+  edit = { art: 'produkt', id: id || uid('p'), neu: !id };
+  $('editBox').innerHTML = `<div class="dlg-head"><div class="ttl"><h2>${id ? esc(p.name) : 'Neues Produkt'}</h2><p>Erscheint als Position in Aufträgen und in der Lexware-Rechnung</p></div><button class="icon-btn" data-a="close" aria-label="Schließen">${ICON.x}</button></div>
+  <div class="dlg-body"><form class="form" id="eForm">
+    <label class="fld full">Bezeichnung (wie auf der Rechnung)<input name="name" value="${esc(p.name)}" required autocomplete="off" placeholder="z. B. Box komplett (Box + Deckel)"></label>
+    <label class="fld">Preis je Einheit €<input name="preis" inputmode="decimal" value="${esc(p.preis != null ? String(p.preis).replace('.', ',') : '')}" autocomplete="off"></label>
+    <label class="fld">Einheit<input name="einheit" value="${esc(p.einheit || 'Stück')}" autocomplete="off"></label>
+    <label class="fld">Artikelnummer<input name="artikelnr" value="${esc(p.artikelnr)}" autocomplete="off" placeholder="optional, wie in Lexware"></label>
+    <label class="fld">Material / Farbe<input name="material" value="${esc(p.material)}" autocomplete="off" placeholder="z. B. PETG schwarz"></label>
+    <label class="fld full">Beschreibung (zweite Zeile auf der Rechnung)<input name="beschreibung" value="${esc(p.beschreibung)}" autocomplete="off"></label>
+    <label class="fld full">Interne Notiz<textarea name="notiz" rows="3" placeholder="Druckzeit, Gewicht, Druckprofil …">${esc(p.notiz)}</textarea></label>
+    <label class="toggle"><input type="checkbox" name="aktiv" ${p.aktiv !== false ? 'checked' : ''}> aktiv (in Auswahllisten anzeigen)</label>
+    <div class="full actions" style="justify-content:space-between">${id ? '<button type="button" class="btn danger" data-a="eDel">Löschen</button>' : '<span></span>'}<button class="btn" type="submit">${id ? 'Speichern' : 'Produkt anlegen'}</button></div>
+  </form></div>`;
+  openDialog($('editDlg'));
 }
-dBox.addEventListener('submit', async (e) => {
-  if (e.target.id !== 'dForm') return; e.preventDefault();
-  const d = dauerAusForm();
-  if (!d.kontaktId) { toast('Bitte einen Kunden wählen.', true); return; }
-  if (!d.positionen.length) { toast('Bitte mindestens eine Position eintragen.', true); renderDauer(); return; }
-  if (!d.naechste) { toast('Bitte das Datum der nächsten Lieferung eintragen.', true); return; }
-  const { id, ...data } = d;
-  try {
-    const nid = openDauerId === '__neu' ? uid('da') : openDauerId;
-    await put('dauerauftraege', nid, data);
-    openDauerId = nid; dauerDraft = { ...data, id: nid }; renderDauer();
-    toast(`Gespeichert. Nächster Auftrag wird am ${dmy(plusDaysFrom(d.naechste, -d.vorlaufTage))} automatisch angelegt.`);
-  } catch (err) { toast(errMsg(err), true); }
-});
-function plusDaysFrom(iso, n) { return new Date(Date.parse(iso + 'T12:00:00') + n * DAY).toLocaleDateString('sv-SE'); }
-dBox.addEventListener('click', async (e) => {
-  const o = e.target.closest('[data-open]'); if (o) { openAuftrag(o.dataset.open); if ($('dauerDlg').open) $('dauerDlg').close(); return; }
+function openVorlage(id) {
+  const v = id ? vorlagen().find((x) => x.id === id) : { label: '', betreff: 'Ihre Anfrage bei LayerForm', text: '{anrede}\n\n\n\n{signatur}' };
+  if (!v) return;
+  edit = { art: 'vorlage', id: id || uid('v'), neu: !id };
+  $('editBox').innerHTML = `<div class="dlg-head"><div class="ttl"><h2>${id ? esc(v.label) : 'Neue Vorlage'}</h2><p>Platzhalter in geschweiften Klammern werden beim Schreiben gefüllt</p></div><button class="icon-btn" data-a="close" aria-label="Schließen">${ICON.x}</button></div>
+  <div class="dlg-body"><form class="form" id="eForm">
+    <label class="fld">Name der Vorlage<input name="label" value="${esc(v.label)}" required autocomplete="off" placeholder="z. B. Lieferzeit bestätigen"></label>
+    <label class="fld">Betreff<input name="betreff" value="${esc(v.betreff)}" required autocomplete="off"></label>
+    <label class="fld full">Text<textarea name="text" rows="14" required>${esc(v.text)}</textarea></label>
+    <div class="full tpl-chips" style="flex-wrap:wrap">${PLATZHALTER.map(([k, l]) => `<button type="button" data-ins="${esc(k)}" title="${esc(l)}">${esc(k)}</button>`).join('')}</div>
+    <div class="full actions" style="justify-content:space-between">${id && id !== 'frei' ? '<button type="button" class="btn danger" data-a="eDel">Löschen</button>' : '<span></span>'}<button class="btn" type="submit">${id ? 'Speichern' : 'Vorlage anlegen'}</button></div>
+  </form></div>`;
+  openDialog($('editDlg'));
+}
+const eBox = $('editBox');
+eBox.addEventListener('click', async (e) => {
+  const ins = e.target.closest('[data-ins]');
+  if (ins) { const ta = eBox.querySelector('textarea[name=text]'); const s = ta.selectionStart; ta.setRangeText(ins.dataset.ins, s, ta.selectionEnd, 'end'); ta.focus(); return; }
   const a = e.target.closest('[data-a]')?.dataset.a; if (!a) return;
-  if (a === 'close') { $('dauerDlg').close(); return; }
-  if (a === 'posAdd') { dauerAusForm(); dauerDraft.positionen.push({ name: '', mats: '', menge: 1, einzel: 0 }); renderDauer(); return; }
-  if (a === 'posDel') { dauerAusForm(); dauerDraft.positionen.splice(+e.target.closest('[data-i]').dataset.i, 1); renderDauer(); return; }
+  if (a === 'close') { $('editDlg').close(); return; }
+  if (a === 'eDel') {
+    try {
+      if (edit.art === 'produkt') { if (!confirm('Produkt löschen? Bestehende Aufträge behalten ihre Positionen.')) return; await remove('produkte', edit.id); }
+      else { if (!confirm('Vorlage löschen?')) return; await put('meta', 'vorlagen', { items: vorlagen().filter((x) => x.id !== edit.id) }); }
+      $('editDlg').close(); toast('Gelöscht'); renderView();
+    } catch (err) { toast(errMsg(err), true); }
+  }
+});
+eBox.addEventListener('submit', async (e) => {
+  if (e.target.id !== 'eForm') return; e.preventDefault();
+  const f = e.target;
   try {
-    if (a === 'dDel') {
-      if (!confirm('Dauerauftrag löschen? Bereits angelegte Aufträge bleiben erhalten.')) return;
-      await remove('dauerauftraege', openDauerId); $('dauerDlg').close(); toast('Dauerauftrag gelöscht'); return;
+    if (edit.art === 'produkt') {
+      const d = { name: f.name.value.trim(), preis: parseNum(f.preis.value), einheit: f.einheit.value.trim() || 'Stück', artikelnr: f.artikelnr.value.trim(), material: f.material.value.trim(), beschreibung: f.beschreibung.value.trim(), notiz: f.notiz.value.trim(), aktiv: f.aktiv.checked };
+      if (!d.name) { toast('Bitte eine Bezeichnung eintragen.', true); return; }
+      const alt = S.produkte.find((x) => x.id === edit.id) || {};
+      await put('produkte', edit.id, { ...alt, ...d, id: undefined, angelegt: alt.angelegt || new Date().toISOString() });
+    } else {
+      const d = { id: edit.id, label: f.label.value.trim(), betreff: f.betreff.value.trim(), text: f.text.value.replace(/\r/g, '') };
+      if (!d.label) { toast('Bitte einen Namen eintragen.', true); return; }
+      const list = vorlagen().map((x) => ({ ...x }));
+      const i = list.findIndex((x) => x.id === edit.id);
+      if (i >= 0) list[i] = d; else list.push(d);
+      await put('meta', 'vorlagen', { items: list });
     }
-    if (a === 'dJetzt') {
-      if (!confirm(`Den Auftrag für die Lieferung am ${dmy(dauerDraft.naechste)} jetzt anlegen?`)) return;
-      const r = await api(DB, { op: 'dauerauftrag-jetzt', id: openDauerId });
-      await sync(true);
-      const nid = r.erstellt?.[0];
-      $('dauerDlg').close();
-      if (nid && kunde(nid)) openAuftrag(nid); else toast('Für diesen Termin gab es den Auftrag schon.');
-    }
+    $('editDlg').close(); toast(edit.neu ? 'Angelegt' : 'Gespeichert'); renderView();
   } catch (err) { toast(errMsg(err), true); }
 });
+
+/* Auftrag duplizieren: Kunde, Positionen, Betrag und Notiz übernehmen, Verlauf und Nachrichten nicht */
+const DUP_FELDER = ['name', 'email', 'telefon', 'firma', 'adresse', 'kanal', 'kundentyp', 'anliegen', 'betrag', 'positionen', 'notiz', 'material', 'kontaktId', 'kundennr', 'zahlungNachLieferung', 'angebotstext'];
+async function duplizieren(a) {
+  const id = uid('m'), jetzt = new Date().toISOString();
+  const data = Object.fromEntries(DUP_FELDER.filter((k) => a[k] != null && a[k] !== '').map((k) => [k, JSON.parse(JSON.stringify(a[k]))]));
+  const status = a.status === 'anfrage' ? 'anfrage' : 'angebot';
+  await put('kunden', id, {
+    ...data, status, statusSeit: jetzt, letzteAktivitaet: jetzt, neu: false, quelle: 'kopie', kopieVon: a.id,
+    naechster: 'Kopie prüfen: Menge, Preis und Status anpassen', wiedervorlage: '',
+    anfrage: { quelle: 'Kopie', eingang: jetzt, nachricht: a.anfrage?.nachricht || a.anliegen || '' },
+    verlauf: [`${stamp()}: Kopie von „${a.anliegen || a.name || 'Auftrag'}“ (${dmy(eingang(a))})`],
+  });
+  openAuftrag(id, 'rechnung');
+  toast('Kopie angelegt. Positionen anpassen und Status oben wählen.');
+}
+
+/* Positionen bearbeiten (Reiter Rechnung) */
+let posDraft = null; // { id, list }
+function posEditorHtml(a) {
+  if (!posDraft || posDraft.id !== a.id) posDraft = { id: a.id, list: JSON.parse(JSON.stringify(positionenVon(a))), dirty: false };
+  const list = posDraft.list;
+  const summe = list.reduce((s, p) => s + (Number(p.menge) || 0) * (Number(p.einzel) || 0), 0);
+  const aktiv = produkte().filter((p) => p.aktiv !== false);
+  const inp = (i, f, v, ph, mode, w) => `<input class="search pp" data-pp="${i}" data-f="${f}" value="${esc(v)}" placeholder="${ph}" ${mode ? `inputmode="${mode}"` : ''} style="${w}" aria-label="${ph}">`;
+  return `<div class="pos-edit">${list.map((p, i) => `<div class="pe-row">
+      <div class="pe-name">${inp(i, 'name', p.name, 'Bezeichnung', '', '')}${inp(i, 'mats', p.mats || '', 'Beschreibung (optional)', '', 'height:34px;font-size:13px;margin-top:4px')}</div>
+      <div class="pe-num"><label><span>Menge</span>${inp(i, 'menge', p.menge, 'Menge', 'decimal', '')}</label><label><span>Einzel €</span>${inp(i, 'einzel', String(p.einzel ?? '').replace('.', ','), 'Einzelpreis', 'decimal', '')}</label>
+      <span class="pe-sum" id="ppSum${i}">${esc(euro((Number(p.menge) || 0) * (Number(p.einzel) || 0)))}</span>
+      <button type="button" class="icon-btn" data-a="ppDel" data-i="${i}" aria-label="Position entfernen">${ICON.x}</button></div></div>`).join('') || '<p class="empty">Noch keine Positionen.</p>'}
+    <div class="actions" style="margin-top:8px"><button type="button" class="btn ghost sm" data-a="ppAdd">+ Position</button>
+      ${aktiv.length ? `<select id="ppProd" class="status-sel" aria-label="Produkt hinzufügen"><option value="">+ Produkt aus Katalog …</option>${aktiv.map((p) => `<option value="${esc(p.id)}">${esc(p.name)} · ${esc(euro(p.preis))}</option>`).join('')}</select>` : '<button type="button" class="link-btn" data-view="katalog" data-go>Produkte anlegen</button>'}</div>
+    <div class="pe-foot"><span>Gesamt <b id="ppTotal">${esc(euro(summe))}</b></span><button type="button" class="btn sm" data-a="ppSave" ${posDraft.dirty ? '' : 'disabled'}>Positionen speichern</button></div></div>`;
+}
+function ppRefresh() {
+  const list = posDraft.list;
+  list.forEach((p, i) => { const c = $('ppSum' + i); if (c) c.textContent = euro((Number(p.menge) || 0) * (Number(p.einzel) || 0)); });
+  const t = $('ppTotal'); if (t) t.textContent = euro(list.reduce((s, p) => s + (Number(p.menge) || 0) * (Number(p.einzel) || 0), 0));
+  const b = aBox.querySelector('[data-a="ppSave"]'); if (b) b.disabled = !posDraft.dirty;
+}
+async function ppSpeichern(a) {
+  const list = posDraft.list.filter((p) => String(p.name || '').trim()).map((p) => {
+    const menge = Number(p.menge) || 0, einzel = Number(p.einzel) || 0;
+    return { name: String(p.name).trim(), ...(String(p.mats || '').trim() ? { mats: String(p.mats).trim() } : {}), menge, einzel, summe: Math.round(menge * einzel * 100) / 100, ...(p.produktId ? { produktId: p.produktId } : {}) };
+  });
+  const betrag = Math.round(list.reduce((s, p) => s + p.summe, 0) * 100) / 100;
+  await patch('kunden', a.id, { positionen: list, betrag: list.length ? betrag : a.betrag, verlauf: [...(a.verlauf || []), `${stamp()}: Positionen geändert (${euro(betrag)})`].slice(-40) });
+  posDraft = null; renderATab(kunde(a.id)); toast('Positionen gespeichert');
+}
+aBox.addEventListener('input', (e) => {
+  const t = e.target; if (!t.dataset.pp || !posDraft) return;
+  const p = posDraft.list[+t.dataset.pp]; const f = t.dataset.f;
+  p[f] = f === 'menge' || f === 'einzel' ? (parseNum(t.value) ?? 0) : t.value;
+  posDraft.dirty = true; ppRefresh();
+});
+aBox.addEventListener('change', (e) => {
+  if (e.target.id !== 'ppProd' || !e.target.value || !posDraft) return;
+  const pr = S.produkte.find((x) => x.id === e.target.value); if (!pr) return;
+  posDraft.list.push({ name: pr.name, mats: [pr.beschreibung, pr.material].filter(Boolean).join(', '), menge: 1, einzel: Number(pr.preis) || 0, produktId: pr.id });
+  posDraft.dirty = true; renderATab(kunde(openId));
+});
+
+/* Direktlink: /intern#auftrag=ID&vorlage=rueckfrage (z. B. aus der Benachrichtigungsmail) */
+function handleHash() {
+  const m = location.hash.match(/auftrag=([\w-]+)/); if (!m) return;
+  const t = (location.hash.match(/vorlage=([\w-]+)/) || [])[1];
+  history.replaceState(history.state, '', location.pathname + location.search);
+  if (kunde(m[1])) openAuftrag(m[1], t ? 'nachrichten' : undefined, t); else toast('Auftrag nicht gefunden', true);
+}
+window.addEventListener('hashchange', () => { if (!locked && S.loaded) handleHash(); });
+
 /* ===================== Kalkulator (Werte wie src/pricing.ts der Website) ===================== */
 const P = {
   filament: { PLA: 15, PETG: 16, ABS: 18, ASA: 26 }, // € pro 1000 g, TPU manuell
@@ -1356,6 +1447,7 @@ function renderResult() {
     ${r && r.rabattStufen.length ? `<p class="cyan-note">Mengenrabatt: ${esc(r.rabattStufen.join(', '))}</p>` : ''}
     ${r && r.minAufschlag > 0 ? `<p class="cyan-note">Mindestpreis von ${euro(r.minStk)} pro Teil greift.</p>` : ''}
     <div class="two-btn"><button class="ghost2" data-a="copyOffer" ${r ? '' : 'disabled'}>Angebot kopieren</button><button class="ghost2" data-a="shareOffer" ${r ? '' : 'disabled'}>Angebot senden</button></div>
+    <div class="two-btn" style="grid-template-columns:1fr"><button class="ghost2" data-a="asProduct" ${r ? '' : 'disabled'}>Als Produkt speichern</button></div>
     ${r ? (kalkCtx ? `<div class="two-btn"><button class="ghost2 cy" data-a="assign">Am Auftrag speichern</button><button class="ghost2" data-a="toOrder">Zum Auftrag</button></div>` : active.length ? `<div class="assign"><select id="assignSel" aria-label="Auftrag"><option value="">Am Auftrag speichern …</option>${active.map((c) => `<option value="${esc(c.id)}">${esc(c.name || c.email || c.telefon)}${c.anliegen ? ' · ' + esc(String(c.anliegen).slice(0, 28)) : ''}</option>`).join('')}</select><button class="ghost2" style="padding:0 14px" data-a="assign">Speichern</button></div>` : '') : ''}
     <button class="toggle-row" data-a="details" ${r ? '' : 'disabled'}>Aufschlüsselung <span>${ui.details ? '▲' : '▼'}</span></button>
     ${ui.details && r ? `<div class="bd">
@@ -1482,6 +1574,7 @@ async function onKalkClick(e) {
       await kalkAmAuftragSpeichern(id, r, b); return;
     }
     case 'toOrder': if (kalkCtx) openAuftrag(kalkCtx.auftragId, 'kalk'); return;
+    case 'asProduct': if (r) { const n = Math.max(1, r.teile || 1); openProdukt(null, { preis: Math.round(r.gesamt / n * 100) / 100, material: [...new Set(calc.plates.map((p) => p.mat1).filter(Boolean))].join(', '), notiz: `Aus Kalkulation vom ${stamp()}: ${euro(r.gesamt)} für ${n} Teil${n === 1 ? '' : 'e'}` }); } return;
     case 'unbind': kalkCtx = null; return renderKalk();
     case 'details': ui.details = !ui.details; return renderResult();
     case 'rates': ui.rates = !ui.rates; return renderKalk();
@@ -1569,6 +1662,7 @@ async function startApp() {
   try { await sync(true); } catch (e) { toast(errMsg(e), true); }
   if (S.meta.zusatz && Array.isArray(S.meta.zusatz.items)) extraStore = { items: S.meta.zusatz.items };
   go(view);
+  handleHash();
   loadHist();
   clearInterval(pollTimer);
   pollTimer = setInterval(() => { if (!document.hidden && !locked) sync().catch(() => {}); }, 20000);

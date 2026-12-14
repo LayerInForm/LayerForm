@@ -75,7 +75,7 @@ export const PAGE_META: Record<string, { title: string; description: string }> =
 
 export function structuredData(path: string) {
   const page = SERVICE_PAGES.find(item => item.path === path);
-  const organization = { '@type': 'Organization', '@id': SITE_URL + '/#organization', name: 'LayerForm', url: SITE_URL + '/', logo: SITE_URL + '/favicon-512x512.png', email: CONTACT_EMAIL, telephone: CONTACT_PHONE, address: { '@type': 'PostalAddress', ...BUSINESS_ADDRESS }, areaServed: { '@type': 'Country', name: 'Deutschland' }, location: { '@type': 'Place', name: 'Bargteheide, Schleswig-Holstein' }, sameAs: ['https://www.instagram.com/ridel.projects/', 'https://www.tiktok.com/@ridel.projects'] };
+  const organization = { '@type': 'Organization', '@id': SITE_URL + '/#organization', name: 'LayerForm', url: SITE_URL + '/', logo: SITE_URL + '/logo.png', email: CONTACT_EMAIL, telephone: CONTACT_PHONE, address: { '@type': 'PostalAddress', ...BUSINESS_ADDRESS }, areaServed: { '@type': 'Country', name: 'Deutschland' }, location: { '@type': 'Place', name: 'Bargteheide, Schleswig-Holstein' }, sameAs: ['https://www.instagram.com/ridel.projects/', 'https://www.tiktok.com/@ridel.projects'] };
   const website = { '@type': 'WebSite', '@id': SITE_URL + '/#website', url: SITE_URL + '/', name: 'LayerForm', inLanguage: 'de-DE', publisher: { '@id': organization['@id'] } };
   return { '@context': 'https://schema.org', '@graph': [organization,
     website,

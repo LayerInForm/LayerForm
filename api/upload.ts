@@ -7,9 +7,9 @@ import { db } from './_lib/intern.js';
  * Erzeugt Upload-Berechtigungen für den Preisrechner.
  * Die Dateien gehen direkt vom Browser in den Vercel-Blob-Speicher (auch große STL-Dateien).
  * Benötigt die Umgebungsvariable BLOB_READ_WRITE_TOKEN (wird beim Verbinden eines Blob-Speichers automatisch gesetzt).
- * Schutz: nur von der eigenen Website, höchstens 30 Dateien pro Stunde und Anschluss, nur 3D-Formate bis 50 MB.
+ * Schutz: nur von der eigenen Website, höchstens 30 Dateien pro Stunde und Anschluss, nur 3D-Formate, Bilder, PDF/DXF/ZIP bis 50 MB.
  */
-const LIMIT_PRO_STUNDE = 30;
+const LIMIT_PRO_STUNDE = 40;
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   res.setHeader('Cache-Control', 'no-store');
@@ -37,7 +37,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       body,
       request: req,
       onBeforeGenerateToken: async (pathname) => {
-        if (!/^anfragen\/[\w.\-]+\.(stl|3mf|step|stp)$/i.test(pathname)) throw new Error('Nur STL-, 3MF- und STEP-Dateien erlaubt');
+        if (!/^anfragen\/[\w.\-]+\.(stl|3mf|step|stp|obj|jpe?g|png|webp|heic|pdf|dxf|svg|zip)$/i.test(pathname)) throw new Error('Dateityp nicht erlaubt');
         return { maximumSizeInBytes: 50 * 1024 * 1024, addRandomSuffix: true };
       },
     });
