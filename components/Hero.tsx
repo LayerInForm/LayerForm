@@ -8,8 +8,6 @@ interface HeroProps {
   onCalculatorClick?: () => void; // fehlt, wenn der Preisrechner ausgeschaltet ist
 }
 
-/** Porträt von Benjamin. Sobald die Datei existiert (z. B. public/benjamin.webp), hier den Pfad eintragen. */
-const PORTRAIT_SRC: string | null = null;
 const WHATSAPP_URL = 'https://wa.me/4917685922649';
 
 const FAKTEN = [
@@ -22,10 +20,10 @@ const FAKTEN = [
 export const Hero: React.FC<HeroProps> = ({ onInquiryClick, onCalculatorClick }) => (
   <section className="border-b border-black/[.08]">
     <div className="mx-auto max-w-7xl px-5 pb-14 pt-28 md:px-8 md:pb-20 md:pt-36">
-      <div className="grid gap-10 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,0.65fr)] lg:gap-16">
+      <div>
         <div>
           <p className="text-[15px] text-fg-muted">LayerForm · Werkstatt in Bargteheide</p>
-          <h1 className="mt-4 max-w-[18ch] text-[clamp(2.4rem,5.2vw,4.25rem)] font-semibold leading-[1.06] tracking-[-.025em]">
+          <h1 className="mt-4 max-w-[22ch] text-[clamp(2.4rem,5.2vw,4.25rem)] font-semibold leading-[1.06] tracking-[-.025em]">
             3D-Druck und Konstruktion für Ersatzteile, Prototypen und Kleinserien
           </h1>
           <p className="mt-6 max-w-[56ch] text-lg leading-relaxed text-fg-muted">
@@ -50,19 +48,6 @@ export const Hero: React.FC<HeroProps> = ({ onInquiryClick, onCalculatorClick })
           </p>
         </div>
 
-        <figure className="lg:pt-2">
-          <div className="relative aspect-[4/5] overflow-hidden rounded-media bg-surface-2">
-            {PORTRAIT_SRC ? (
-              <img src={PORTRAIT_SRC} alt="Benjamin Ridel in seiner Werkstatt" width={800} height={1000} fetchPriority="high" className="h-full w-full object-cover" />
-            ) : (
-              <div className="flex h-full flex-col items-center justify-center gap-3 text-fg-subtle">
-                <span className="grid h-24 w-24 place-items-center rounded-full bg-bg text-3xl font-semibold text-fg-muted">BR</span>
-                <span className="text-sm">Foto folgt</span>
-              </div>
-            )}
-          </div>
-          <figcaption className="mt-3 text-sm text-fg-muted">Benjamin Ridel, Inhaber von LayerForm</figcaption>
-        </figure>
       </div>
 
       <div className="mt-14 grid gap-4 sm:grid-cols-3 md:mt-16">
