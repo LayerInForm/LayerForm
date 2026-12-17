@@ -8,7 +8,7 @@ import { heute, holen, mitNachricht, speichern, type Nachricht } from '../_lib/c
  * Antworten des Kunden landen in Gmail (Reply-To) und kommen über den Gmail-Abgleich zurück in den Auftrag.
  * Bei einer Antwort auf eine Kundenmail werden In-Reply-To/References gesetzt, damit der Verlauf beim Kunden zusammenbleibt.
  * Die Kopie (BCC) trägt den Kopf "X-LayerForm-CRM", damit der Gmail-Abgleich sie nicht doppelt einträgt.
- * Umgebungsvariablen: RESEND_API_KEY, CRM_ABSENDER, CRM_ANTWORT_AN, CRM_BCC (leer = keine Kopie)
+ * Umgebungsvariablen: RESEND_API_KEY, CRM_ABSENDER, CRM_ANTWORT_AN, CRM_BCC + CRM_KOPIE=an (sonst keine Kopie)
  */
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
 const MAIL = /^[^\s@,;<>"]+@[^\s@,;<>"]+\.[^\s@,;<>"]+$/;
@@ -37,7 +37,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
   const from = process.env.CRM_ABSENDER || 'LayerForm <info@layer-form.de>';
   const replyTo = process.env.CRM_ANTWORT_AN || 'info@layer-form.de';
-  const bcc = process.env.CRM_BCC ?? 'info@layer-form.de';
+  // Keine Kopie an LayerForm: gesendete Mails stehen im Auftrag unter „Nachrichten“. Nur mit CRM_KOPIE=an wieder aktiv.
+  const bcc = process.env.CRM_KOPIE === 'an' ? (process.env.CRM_BCC || '') : '';
   const html = `<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.55;color:#111;max-width:600px;white-space:pre-wrap">${esc(text)}</div>`;
   const headers: Record<string, string> = { 'X-LayerForm-CRM': kundeId };
   if (antwortAuf) { headers['In-Reply-To'] = antwortAuf; headers.References = antwortAuf; }
