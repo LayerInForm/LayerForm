@@ -4,7 +4,7 @@ import { ArrowUpRight, List, MagnifyingGlass, X } from '@phosphor-icons/react';
 import { ETSY_URL } from './links';
 import type { View } from '../App';
 import { PREISRECHNER_AKTIV } from '../src/features';
-import { Magnetic } from './interactions';
+import { IconSwap, Magnetic } from './interactions';
 
 interface NavbarProps {
   currentView: View;
@@ -58,6 +58,7 @@ const SPRING = { type: 'spring', stiffness: 420, damping: 36 } as const;
 export const Navbar: React.FC<NavbarProps> = ({ currentView, setView }) => {
   const [open, setOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
+  const [tief, setTief] = useState(false);
   const [active, setActive] = useState<string | null>(null);
   const [hover, setHover] = useState<string | null>(null);
   const [suche, setSuche] = useState(false);
@@ -71,7 +72,7 @@ export const Navbar: React.FC<NavbarProps> = ({ currentView, setView }) => {
   const suchFeld = useRef<HTMLInputElement>(null);
   const suchBox = useRef<HTMLDivElement>(null);
 
-  useMotionValueEvent(scrollY, 'change', (y) => setScrolled(y > 24));
+  useMotionValueEvent(scrollY, 'change', (y) => { setScrolled(y > 24); setTief(y > 700); });
 
   // Aktiven Abschnitt markieren
   useEffect(() => {
@@ -212,7 +213,7 @@ export const Navbar: React.FC<NavbarProps> = ({ currentView, setView }) => {
                 className={`flex h-11 items-center overflow-hidden rounded-full border transition-colors ${suche ? 'border-cyan/50 bg-bg/70' : 'border-transparent hover:bg-white/[.07]'}`}
               >
                 <button type="button" onClick={() => setSuche((s) => !s)} aria-label={suche ? 'Suche schließen' : 'Website durchsuchen'} aria-expanded={suche} className="grid h-11 w-11 shrink-0 place-items-center text-fg-muted hover:text-fg">
-                  <MagnifyingGlass size={19} weight="bold" aria-hidden="true" />
+                  <IconSwap swapKey={suche ? 'x' : 'lupe'}>{suche ? <X size={18} weight="bold" aria-hidden="true" /> : <MagnifyingGlass size={19} weight="bold" aria-hidden="true" />}</IconSwap>
                 </button>
                 {suche && (
                   <input
@@ -257,15 +258,18 @@ export const Navbar: React.FC<NavbarProps> = ({ currentView, setView }) => {
             aria-controls="mobile-menu"
             aria-label={open ? 'Menü schließen' : 'Menü öffnen'}
           >
-            <AnimatePresence initial={false} mode="popLayout">
-              <motion.span key={open ? 'x' : 'list'} initial={reduce ? false : { rotate: -60, opacity: 0, scale: 0.6 }} animate={{ rotate: 0, opacity: 1, scale: 1 }} exit={reduce ? undefined : { rotate: 60, opacity: 0, scale: 0.6 }} transition={{ type: 'spring', stiffness: 500, damping: 30 }}>
-                {open ? <X size={22} /> : <List size={22} />}
-              </motion.span>
-            </AnimatePresence>
+            <IconSwap swapKey={open ? 'x' : 'list'}>{open ? <X size={22} /> : <List size={22} />}</IconSwap>
           </button>
         </nav>
       </motion.div>
 
+      {/* Stage the focus: der Rest der Seite tritt zurück, solange das Menü offen ist */}
+      <AnimatePresence>
+        {open && (
+          <motion.div key="stage" aria-hidden="true" onClick={() => setOpen(false)} className="pointer-events-auto fixed inset-0 -z-10 bg-bg/55 backdrop-blur-[3px] md:hidden"
+            initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }} />
+        )}
+      </AnimatePresence>
       {/* Origin-aware Menü (Handy): skaliert aus dem Menü-Knopf heraus */}
       <AnimatePresence>
         {open && (
@@ -302,6 +306,20 @@ export const Navbar: React.FC<NavbarProps> = ({ currentView, setView }) => {
             )}
             <button onClick={() => { setOpen(false); setView('inquiry'); }} className="btn-primary mt-2 w-full">
               Projekt anfragen
+            </button>
+          </motion.div>
+        )}
+      </AnimatePresence>
+      {/* Fitts: großer Anfrage-Knopf im Daumenbereich (Handy, nach dem Hero) */}
+      <AnimatePresence>
+        {tief && !open && currentView === 'home' && (
+          <motion.div
+            className="pointer-events-auto fixed inset-x-3 bottom-[calc(58px+env(safe-area-inset-bottom))] md:hidden"
+            initial={reduce ? { opacity: 0 } : { opacity: 0, y: 40 }} animate={{ opacity: 1, y: 0 }} exit={reduce ? { opacity: 0 } : { opacity: 0, y: 40 }}
+            transition={{ type: 'spring', stiffness: 420, damping: 34 }}
+          >
+            <button onClick={() => setView('inquiry')} className="btn-primary h-14 w-full rounded-2xl text-base shadow-[0_12px_32px_-8px_rgba(0,229,255,.45)]">
+              Projekt anfragen <ArrowUpRight size={16} weight="bold" aria-hidden="true" />
             </button>
           </motion.div>
         )}

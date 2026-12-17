@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
-import { Magnetic, SkeletonImage, VelocityTilt } from './interactions';
+import { MaskReveal, Magnetic, SkeletonImage, VelocityTilt } from './interactions';
+import { X } from '@phosphor-icons/react';
 import { ArrowUpRight, Buildings, User } from '@phosphor-icons/react';
 import { EASE_OUT, Reveal } from './effects';
 import { ETSY_URL } from './links';
@@ -63,25 +64,28 @@ const GROUPS: Record<
   },
 };
 
-const ProjectCard: React.FC<{ p: Project; big?: boolean; onInquiry: (topic?: string) => void }> = ({ p, big, onInquiry }) => (
+const ProjectCard: React.FC<{ p: Project; big?: boolean; onOpen: (p: Project) => void; hidden?: boolean }> = ({ p, big, onOpen, hidden }) => (
   <VelocityTilt className={big ? 'col-span-2' : ''}>
+  <MaskReveal>
   <figure>
     <button
-      onClick={() => onInquiry(`Anfrage bezüglich Referenzprojekt: ${p.title}`)}
-      aria-label={`Ähnliches wie „${p.title}“ anfragen`}
+      onClick={() => onOpen(p)}
+      aria-label={`${p.title} ansehen`}
+      aria-haspopup="dialog"
       className="group block w-full text-left"
     >
-      <span className={`relative block overflow-hidden rounded-panel bg-surface ${big ? 'aspect-[16/10]' : 'aspect-[4/5] sm:aspect-[4/3]'}`}>
+      {/* Expand the same element: dieses Bild wächst beim Öffnen zur Großansicht */}
+      <motion.span layoutId={`projekt-${p.image}`} style={{ opacity: hidden ? 0 : 1 }} className={`relative block overflow-hidden rounded-panel bg-surface ${big ? 'aspect-[16/10]' : 'aspect-[4/5] sm:aspect-[4/3]'}`}>
         <SkeletonImage
           src={p.image}
           alt={p.title}
           width={1200}
           height={900}
           loading="lazy"
-          className="h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.03]"
+          className="h-full w-full object-cover duration-700 ease-out group-hover:scale-[1.03]"
         />
         <span className="pointer-events-none absolute inset-0 rounded-xl shadow-[inset_0_0_0_1px_rgba(255,255,255,.08)]" />
-      </span>
+      </motion.span>
       <figcaption className="mt-3 flex items-start justify-between gap-3">
         <span>
           <span className="block text-[15px] font-semibold leading-snug text-fg md:text-base">{p.title}</span>
@@ -96,13 +100,75 @@ const ProjectCard: React.FC<{ p: Project; big?: boolean; onInquiry: (topic?: str
       </figcaption>
     </button>
   </figure>
+  </MaskReveal>
   </VelocityTilt>
 );
+
+/** Großansicht: Hintergrund tritt zurück (Stage the focus), nach unten/oben ziehen schließt (Rubber Band + Schwelle). */
+const ProjectOverlay: React.FC<{ p: Project; onClose: () => void; onInquiry: (topic?: string) => void }> = ({ p, onClose, onInquiry }) => {
+  const reduce = useReducedMotion();
+  const closeBtn = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    const prev = document.activeElement as HTMLElement | null;
+    closeBtn.current?.focus({ preventScroll: true });
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    const ov = document.documentElement.style.overflow;
+    document.documentElement.style.overflow = 'hidden';
+    window.addEventListener('keydown', onKey);
+    return () => { window.removeEventListener('keydown', onKey); document.documentElement.style.overflow = ov; prev?.focus({ preventScroll: true }); };
+  }, [onClose]);
+  return (
+    <>
+      <motion.div
+        aria-hidden="true"
+        className="fixed inset-0 z-[70] bg-bg/75 backdrop-blur-md"
+        initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.25 }}
+        onClick={onClose}
+      />
+      <div className="pointer-events-none fixed inset-0 z-[71] grid place-items-center p-3 sm:p-6">
+        <motion.div
+          layoutId={`projekt-${p.image}`}
+          role="dialog"
+          aria-modal="true"
+          aria-label={p.title}
+          drag={reduce ? false : 'y'}
+          dragConstraints={{ top: 0, bottom: 0 }}
+          dragElastic={0.45}
+          onDragEnd={(_, info) => { if (Math.abs(info.offset.y) > 110 || Math.abs(info.velocity.y) > 650) onClose(); }}
+          transition={{ type: 'spring', stiffness: 330, damping: 34 }}
+          className="pointer-events-auto relative w-full max-w-3xl touch-pan-x overflow-hidden rounded-panel bg-surface shadow-[0_40px_120px_-30px_rgba(0,0,0,.8)]"
+        >
+          <img src={p.image} alt={p.title} width={1200} height={900} draggable={false} className="aspect-[4/3] w-full select-none object-cover sm:aspect-[16/10]" />
+          <button ref={closeBtn} onClick={onClose} aria-label="Großansicht schließen" className="absolute right-3 top-3 grid h-11 w-11 place-items-center rounded-full bg-bg/70 text-fg backdrop-blur-md transition-colors hover:bg-bg/90">
+            <X size={20} weight="bold" aria-hidden="true" />
+          </button>
+          <motion.div
+            initial={{ opacity: 0, y: reduce ? 0 : 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, transition: { duration: 0.1 } }}
+            transition={{ delay: 0.15, duration: 0.35, ease: EASE_OUT }}
+            className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6"
+          >
+            <div>
+              <p className="text-sm text-fg-subtle">{p.category}</p>
+              <h3 className="mt-0.5 text-xl font-semibold sm:text-2xl">{p.title}</h3>
+            </div>
+            <Magnetic className="w-full sm:w-auto">
+              <button onClick={() => { onClose(); onInquiry(`Anfrage bezüglich Referenzprojekt: ${p.title}`); }} className="btn-primary w-full !min-h-14 sm:w-auto">
+                Ähnliches Projekt anfragen <ArrowUpRight size={16} weight="bold" aria-hidden="true" />
+              </button>
+            </Magnetic>
+          </motion.div>
+          <span aria-hidden="true" className="absolute left-1/2 top-2 h-1 w-10 -translate-x-1/2 rounded-full bg-white/40 sm:hidden" />
+        </motion.div>
+      </div>
+    </>
+  );
+};
 
 export const Projects: React.FC<ProjectsProps> = ({ onInquiry }) => {
   const [group, setGroup] = useState<Group>('unternehmen');
   const reduce = useReducedMotion();
   const g = GROUPS[group];
+  const [offen, setOffen] = useState<Project | null>(null);
 
   return (
     <section id="projekte" className="relative">
@@ -186,12 +252,15 @@ export const Projects: React.FC<ProjectsProps> = ({ onInquiry }) => {
 
             <div className="grid grid-cols-2 gap-x-4 gap-y-8 md:gap-x-6 lg:col-span-8">
               {g.projects.map((p, i) => (
-                <ProjectCard key={p.title} p={p} big={i === 0} onInquiry={onInquiry} />
+                <ProjectCard key={p.title} p={p} big={i === 0} onOpen={setOffen} hidden={offen?.image === p.image} />
               ))}
             </div>
           </motion.div>
         </AnimatePresence>
       </div>
+      <AnimatePresence>
+        {offen && <ProjectOverlay p={offen} onClose={() => setOffen(null)} onInquiry={onInquiry} />}
+      </AnimatePresence>
     </section>
   );
 };

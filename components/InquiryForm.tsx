@@ -1,7 +1,7 @@
 import { useSpamProtection } from './SpamProtection';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
-import { HoldToConfirm, ProgressButton, SquashSegment } from './interactions';
+import { HoldToConfirm, ProgressButton, PulseConfirm, SquashSegment } from './interactions';
 import { ArrowLeft, Buildings, CheckCircle, LinkSimple, Paperclip, UploadSimple, User, X } from '@phosphor-icons/react';
 
 interface InquiryFormProps {
@@ -250,7 +250,7 @@ export const InquiryForm: React.FC<InquiryFormProps> = ({ initialProduct, initia
                   exit={{ opacity: 0 }}
                   className="py-10 text-center"
                 >
-                  <CheckCircle size={52} className="mx-auto text-cyan" aria-hidden="true" />
+                  <PulseConfirm pulseKey="ok" className="mx-auto grid w-fit rounded-full"><CheckCircle size={52} className="text-cyan" aria-hidden="true" /></PulseConfirm>
                   <h2 className="mt-6 text-3xl font-semibold">Anfrage eingegangen</h2>
                   <p className="mx-auto mt-3 max-w-md text-lg leading-relaxed text-fg-muted">
                     Vielen Dank! Ihre Anfrage ist bei uns eingegangen. Wir prüfen Ihre Angaben und melden uns persönlich bei Ihnen.
@@ -333,14 +333,14 @@ export const InquiryForm: React.FC<InquiryFormProps> = ({ initialProduct, initia
                     {files.length > 0 && (
                       <ul className="mt-3 space-y-2">
                         {files.map((f) => (
-                          <li key={f.name + f.size} className="flex items-center gap-3 rounded-xl border border-white/10 bg-bg/60 px-4 py-2.5 text-[15px]">
+                          <motion.li key={f.name + f.size} initial={{ boxShadow: '0 0 0 3px rgba(0,229,255,.55)' }} animate={{ boxShadow: '0 0 0 0px rgba(0,229,255,0)' }} transition={{ duration: 0.8, ease: 'easeOut' }} className="flex items-center gap-3 rounded-xl border border-white/10 bg-bg/60 px-4 py-2.5 text-[15px]">
                             <Paperclip size={16} className="shrink-0 text-cyan" aria-hidden="true" />
                             <span className="min-w-0 flex-1 truncate">{f.name}</span>
                             <span className="shrink-0 text-sm text-fg-muted">{groesse(f.size)}</span>
                             <HoldToConfirm onConfirm={() => setFiles((cur) => cur.filter((c) => c !== f))} label={`${f.name} entfernen`} className="h-8 w-8 shrink-0 rounded-full text-fg-muted hover:bg-white/10 hover:text-fg">
                               <X size={16} aria-hidden="true" />
                             </HoldToConfirm>
-                          </li>
+                          </motion.li>
                         ))}
                       </ul>
                     )}

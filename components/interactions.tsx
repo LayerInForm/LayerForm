@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { animate, motion, useMotionValue, useReducedMotion, useSpring, useTransform } from 'motion/react';
+import { AnimatePresence, animate, motion, useMotionValue, useReducedMotion, useSpring, useTransform } from 'motion/react';
 
 /**
  * Mikro-Interaktionen der Website:
@@ -193,5 +193,66 @@ export const SkeletonImage: React.FC<React.ImgHTMLAttributes<HTMLImageElement>> 
         className={`${className ?? ''} transition-[opacity,filter,transform] duration-700 ease-out ${loaded || reduce ? 'opacity-100 blur-0' : 'opacity-0 blur-md'}`}
       />
     </>
+  );
+};
+
+/* ---------- Crossfade Icons mit Blur: Symbolwechsel ohne harten Sprung ---------- */
+export const IconSwap: React.FC<{ swapKey: string; children: React.ReactNode }> = ({ swapKey, children }) => {
+  const reduce = useReducedMotion();
+  return (
+    <span className="relative grid place-items-center">
+      <AnimatePresence initial={false} mode="popLayout">
+        <motion.span
+          key={swapKey}
+          className="grid place-items-center"
+          initial={reduce ? { opacity: 0 } : { opacity: 0, scale: 0.5, filter: 'blur(6px)' }}
+          animate={{ opacity: 1, scale: 1, filter: 'blur(0px)' }}
+          exit={reduce ? { opacity: 0 } : { opacity: 0, scale: 0.5, filter: 'blur(6px)' }}
+          transition={{ duration: 0.22, ease: [0.23, 1, 0.32, 1] }}
+        >
+          {children}
+        </motion.span>
+      </AnimatePresence>
+    </span>
+  );
+};
+
+/* ---------- Pulse to Confirm: kurzer Ring-Puls als Bestätigung ---------- */
+export const PulseConfirm: React.FC<{ pulseKey: string | number; children: React.ReactNode; className?: string; color?: string }> = ({ pulseKey, children, className, color = 'rgba(0,229,255,.55)' }) => {
+  const reduce = useReducedMotion();
+  return (
+    <span className={`relative ${className ?? 'inline-grid'}`}>
+      {!reduce && (
+        <AnimatePresence>
+          <motion.span
+            key={pulseKey}
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 rounded-[inherit]"
+            style={{ boxShadow: `0 0 0 2px ${color}`, borderRadius: 'inherit' }}
+            initial={{ opacity: 0.9, scale: 1 }}
+            animate={{ opacity: 0, scale: 1.25 }}
+            transition={{ duration: 0.7, ease: 'easeOut' }}
+          />
+        </AnimatePresence>
+      )}
+      {children}
+    </span>
+  );
+};
+
+/* ---------- Reveal with Mask: Inhalt wird beim Scrollen von unten freigelegt ---------- */
+export const MaskReveal: React.FC<{ children: React.ReactNode; className?: string; delay?: number }> = ({ children, className, delay = 0 }) => {
+  const reduce = useReducedMotion();
+  if (reduce) return <div className={className}>{children}</div>;
+  return (
+    <motion.div
+      className={className}
+      initial={{ clipPath: 'inset(0% 0% 100% 0% round 1.25rem)' }}
+      whileInView={{ clipPath: 'inset(0% 0% 0% 0% round 0rem)' }}
+      viewport={{ once: true, margin: '0px 0px -10% 0px' }}
+      transition={{ duration: 0.9, delay, ease: [0.77, 0, 0.175, 1] }}
+    >
+      {children}
+    </motion.div>
   );
 };
