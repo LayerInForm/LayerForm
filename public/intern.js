@@ -521,6 +521,13 @@ $('v-anfragen').addEventListener('click', async (e) => {
 
 /* ===================== Aufträge ===================== */
 let stageFilter = 'angebot', showDoneCols = false, dragId = null;
+const doneAlle = new Set(); // abgeschlossene Spalten, die komplett angezeigt werden
+const DONE_LIMIT = 4;
+const neuesteZuerst = (a, b) => String(b.statusSeit || b.letzteAktivitaet || '').localeCompare(String(a.statusSeit || a.letzteAktivitaet || ''));
+function spaltenKarten(id, items) {
+  if (!DONE.has(id) || AQ.q || doneAlle.has(id) || items.length <= DONE_LIMIT) return items.map(cardHtml).join('') + (DONE.has(id) && doneAlle.has(id) && items.length > DONE_LIMIT && !AQ.q ? `<button class="link-btn more-btn" data-more="${id}">Weniger anzeigen</button>` : '');
+  return items.slice(0, DONE_LIMIT).map(cardHtml).join('') + `<button class="link-btn more-btn" data-more="${id}">Alle ${items.length} anzeigen</button>`;
+}
 const AQ = { q: '' };
 function cardHtml(c) {
   const idx = ORDER[c.status];
@@ -544,16 +551,18 @@ function renderAuftraege() {
     <div class="actions"><label class="toggle"><input type="checkbox" id="aqDone" ${showDoneCols ? 'checked' : ''}> Abgeschlossene</label><button class="btn sm" data-a="new">+ Auftrag</button></div></div>
     <div class="toolbar"><input class="search" id="aqSearch" type="search" placeholder="Auftrag, Kunde, Rechnungsnummer …" value="${esc(AQ.q)}" aria-label="Aufträge durchsuchen"></div>
     <div class="filters stage-pick" style="margin-bottom:12px">${cols.map((s) => `<button data-stage="${s.id}" aria-pressed="${s.id === stageFilter}"><span class="dot" style="background:${s.color}"></span>${esc(s.label)} <span class="note">${list.filter((c) => c.status === s.id).length}</span></button>`).join('')}</div>
-    <div class="stage-list"><div class="cards">${stageItems.length ? stageItems.map(cardHtml).join('') : '<p class="empty">Keine Aufträge in diesem Schritt.</p>'}</div></div>
+    <div class="stage-list"><div class="cards">${stageItems.length ? spaltenKarten(stageFilter, DONE.has(stageFilter) ? [...stageItems].sort(neuesteZuerst) : stageItems) : '<p class="empty">Keine Aufträge in diesem Schritt.</p>'}</div></div>
     <div class="board">${cols.map((s) => {
-      const items = list.filter((c) => c.status === s.id).sort(sortFn);
-      return `<section class="col" data-col="${s.id}"><div class="col-head"><span><span class="dot" style="background:${s.color};margin-right:8px"></span>${esc(s.label)}</span><small>${items.length}${sumOf(items) ? ' · ' + esc(euro0(sumOf(items))) : ''}</small></div><div class="cards">${items.length ? items.map(cardHtml).join('') : '<p class="empty">–</p>'}</div></section>`;
+      const items = list.filter((c) => c.status === s.id).sort(DONE.has(s.id) ? neuesteZuerst : sortFn);
+      return `<section class="col" data-col="${s.id}"><div class="col-head"><span><span class="dot" style="background:${s.color};margin-right:8px"></span>${esc(s.label)}</span><small>${items.length}${sumOf(items) ? ' · ' + esc(euro0(sumOf(items))) : ''}</small></div><div class="cards">${items.length ? spaltenKarten(s.id, items) : '<p class="empty">–</p>'}</div></section>`;
     }).join('')}</div>`;
 }
 const vA = $('v-auftraege');
 vA.addEventListener('input', (e) => { if (e.target.id === 'aqSearch') { AQ.q = e.target.value; const pos = e.target.selectionStart; renderAuftraege(); const s = $('aqSearch'); s.focus(); s.setSelectionRange(pos, pos); } });
 vA.addEventListener('change', (e) => { if (e.target.id === 'aqDone') { showDoneCols = e.target.checked; renderAuftraege(); } });
 vA.addEventListener('click', async (e) => {
+  const more = e.target.closest('[data-more]');
+  if (more) { const id = more.dataset.more; if (doneAlle.has(id)) doneAlle.delete(id); else doneAlle.add(id); renderAuftraege(); return; }
   if (e.target.closest('[data-a="new"]')) { openAuftrag(null); return; }
   const st = e.target.closest('[data-stage]'); if (st) { stageFilter = st.dataset.stage; renderAuftraege(); return; }
   const mv = e.target.closest('[data-move]'); if (mv) { const c = kunde(mv.dataset.move); if (c) { try { await setStatus(c, mv.dataset.to); } catch (err) { toast(errMsg(err), true); } } return; }
