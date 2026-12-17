@@ -433,11 +433,24 @@ function feldWert(k, v) {
 }
 function anfrageFelder(a) {
   const f = a.anfrage || {};
-  const out = FELD.map(([k, label]) => [label, feldWert(k, f[k])]).filter(([, v]) => v);
+  const g = { ...f };
+  const name = [g.vorname, g.nachname].filter(Boolean).join(' ');
+  const adresse = [g.strasse, [g.plz, g.ort].filter(Boolean).join(' ')].filter(Boolean).join(', ');
+  const felder = FELD.flatMap(([k, label]) => {
+    if (k === 'vorname') return name ? [['name', 'Name']] : [];
+    if (k === 'nachname' || k === 'plz' || k === 'ort') return [];
+    if (k === 'strasse') return adresse ? [['adresse', 'Adresse']] : [];
+    return [[k, label]];
+  });
+  g.name = name; g.adresse = adresse;
+  const out = felder.map(([k, label]) => [label, feldWert(k, g[k])]).filter(([, v]) => v);
   if (!a.anfrage) {
     for (const [label, v] of [['E-Mail', a.email], ['Telefon', a.telefon], ['Firma', a.firma], ['Adresse', a.adresse], ['Kanal', a.kanal]]) if (v) out.push([label, v]);
   }
   return out;
+}
+function kurzLink(l) {
+  try { const u = new URL(l); const pfad = u.pathname.replace(/\/$/, ''); const t = u.hostname.replace(/^www\./, '') + (pfad.length > 40 ? pfad.slice(0, 38) + '…' : pfad); return t; } catch { return l.slice(0, 60); }
 }
 function anfrageDetails(a) {
   const felder = anfrageFelder(a);
@@ -448,7 +461,7 @@ function anfrageDetails(a) {
   return `${felder.length ? `<div class="fields">${felder.map(([l, v]) => `<div class="field"><span>${esc(l)}</span><b>${esc(v)}</b></div>`).join('')}</div>` : ''}
     ${platten.length ? `<div><span class="lbl">Teile aus dem Preisrechner</span><table class="pos"><thead><tr><th>Platte</th><th>Teile</th></tr></thead><tbody>${platten.map((p) => `<tr><td>${esc(p.plate)}</td><td style="text-align:left">${(p.items || []).map((i) => `${esc(i.qty)} × ${esc(i.name)}`).join('<br>')}</td></tr>`).join('')}</tbody></table></div>` : ''}
     ${nachricht ? `<div><span class="lbl">Nachricht des Kunden</span><div class="msgbox">${esc(nachricht)}</div></div>` : ''}
-    ${links.length ? `<div><span class="lbl">Links</span><div class="files">${links.map((l) => `<a href="${esc(l)}" target="_blank" rel="noopener noreferrer">${ICON.link || ''}<span>${esc(l.replace(/^https?:\/\//, ''))}</span></a>`).join('')}</div></div>` : ''}
+    ${links.length ? `<div><span class="lbl">Links</span><div class="files">${links.map((l) => `<a href="${esc(l)}" target="_blank" rel="noopener noreferrer" title="${esc(l)}">${ICON.link}<span>${esc(kurzLink(l))}</span></a>`).join('')}</div></div>` : ''}
     ${dateien.length ? `<div><span class="lbl">Dateien</span><div class="files">${dateien.map((d) => `<a href="${esc(d.url)}" target="_blank" rel="noopener noreferrer">${ICON.clip}<span>${esc(d.name || 'Datei')}</span></a>`).join('')}</div></div>` : ''}`;
 }
 function renderAnfragen() {
