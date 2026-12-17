@@ -1,6 +1,7 @@
 import { useSpamProtection } from './SpamProtection';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { HoldToConfirm, ProgressButton, SquashSegment } from './interactions';
 import { ArrowLeft, Buildings, CheckCircle, LinkSimple, Paperclip, UploadSimple, User, X } from '@phosphor-icons/react';
 
 interface InquiryFormProps {
@@ -80,6 +81,7 @@ export const InquiryForm: React.FC<InquiryFormProps> = ({ initialProduct, initia
   const [fileError, setFileError] = useState('');
   const [drag, setDrag] = useState(false);
   const [progress, setProgress] = useState('');
+  const [pct, setPct] = useState<number | null>(null);
   const uploaded = useRef<Map<File, { name: string; url: string; size: number }>>(new Map());
   const fileInput = useRef<HTMLInputElement>(null);
 
@@ -162,19 +164,27 @@ export const InquiryForm: React.FC<InquiryFormProps> = ({ initialProduct, initia
     let fehlgeschlagen = 0;
     if (files.length) {
       const { upload } = await import('@vercel/blob/client');
+      const gesamt = files.reduce((n, f) => n + f.size, 0) || 1;
+      let fertigBytes = 0;
+      setPct(0);
       for (let i = 0; i < files.length; i++) {
         const f = files[i];
         const fertig = uploaded.current.get(f);
-        if (fertig) { dateien.push(fertig); continue; }
+        if (fertig) { dateien.push(fertig); fertigBytes += f.size; setPct((fertigBytes / gesamt) * 0.9); continue; }
         setProgress(`Datei ${i + 1} von ${files.length} wird hochgeladen …`);
         try {
           const safe = f.name.replace(/[^\w.\-]+/g, '_').slice(-120);
-          const blob = await upload(`anfragen/${Date.now()}-${safe}`, f, { access: 'public', handleUploadUrl: '/api/upload' });
+          const blob = await upload(`anfragen/${Date.now()}-${safe}`, f, {
+            access: 'public', handleUploadUrl: '/api/upload',
+            onUploadProgress: ({ loaded }) => setPct(((fertigBytes + loaded) / gesamt) * 0.9),
+          });
+          fertigBytes += f.size;
           const d = { name: f.name, url: blob.url, size: f.size };
           uploaded.current.set(f, d); dateien.push(d);
-        } catch { fehlgeschlagen++; }
+        } catch { fehlgeschlagen++; fertigBytes += f.size; }
       }
       setProgress('');
+      setPct(0.92);
     }
     setChecking(true);
     let turnstileToken: string;
@@ -190,6 +200,7 @@ export const InquiryForm: React.FC<InquiryFormProps> = ({ initialProduct, initia
     });
     const payload = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(typeof payload.error === 'string' ? payload.error : 'Übertragung fehlgeschlagen.');
+    setPct(1);
     setFilesMissing(fehlgeschlagen);
   };
   const [filesMissing, setFilesMissing] = useState(0);
@@ -264,25 +275,15 @@ export const InquiryForm: React.FC<InquiryFormProps> = ({ initialProduct, initia
                   {/* Kundentyp */}
                   <div>
                     <span className="mb-2 block text-sm font-semibold">Ich frage an als</span>
-                    <div className="grid grid-cols-2 gap-2" role="radiogroup">
-                      {([
-                        ['privat', 'Privatkunde', User],
-                        ['unternehmen', 'Unternehmen', Buildings],
-                      ] as const).map(([key, label, Icon]) => (
-                        <button
-                          key={key}
-                          type="button"
-                          role="radio"
-                          aria-checked={type === key}
-                          onClick={() => setType(key)}
-                          className={`flex items-center justify-center gap-2 rounded-xl border px-2 py-3 text-sm font-semibold min-[400px]:px-4 min-[400px]:text-base transition ${
-                            type === key ? 'border-cyan bg-cyan text-ink' : 'border-white/10 text-fg-muted hover:border-white/30 hover:text-fg'
-                          }`}
-                        >
-                          <Icon size={18} className="hidden shrink-0 min-[400px]:block" aria-hidden="true" /> {label}
-                        </button>
-                      ))}
-                    </div>
+                    <SquashSegment
+                      label="Ich frage an als"
+                      value={type}
+                      onChange={setType}
+                      options={[
+                        { value: 'privat', label: 'Privatkunde', icon: <User size={18} className="hidden shrink-0 min-[400px]:block" aria-hidden="true" /> },
+                        { value: 'unternehmen', label: 'Unternehmen', icon: <Buildings size={18} className="hidden shrink-0 min-[400px]:block" aria-hidden="true" /> },
+                      ]}
+                    />
                   </div>
 
                   <Field label="Ihre Nachricht" error={errors.message}>
@@ -336,9 +337,9 @@ export const InquiryForm: React.FC<InquiryFormProps> = ({ initialProduct, initia
                             <Paperclip size={16} className="shrink-0 text-cyan" aria-hidden="true" />
                             <span className="min-w-0 flex-1 truncate">{f.name}</span>
                             <span className="shrink-0 text-sm text-fg-muted">{groesse(f.size)}</span>
-                            <button type="button" onClick={() => setFiles((cur) => cur.filter((c) => c !== f))} aria-label={`${f.name} entfernen`} className="shrink-0 rounded-full p-1 text-fg-muted hover:bg-white/10 hover:text-fg">
+                            <HoldToConfirm onConfirm={() => setFiles((cur) => cur.filter((c) => c !== f))} label={`${f.name} entfernen`} className="h-8 w-8 shrink-0 rounded-full text-fg-muted hover:bg-white/10 hover:text-fg">
                               <X size={16} aria-hidden="true" />
-                            </button>
+                            </HoldToConfirm>
                           </li>
                         ))}
                       </ul>
@@ -492,9 +493,13 @@ export const InquiryForm: React.FC<InquiryFormProps> = ({ initialProduct, initia
                     )}
                     {spam.challenge}
                     <p role="status" className="sr-only">{checking ? 'Sicherheitsprüfung läuft.' : progress || (sending ? 'Ihre Anfrage wird übertragen.' : '')}</p>
-                    <button type="submit" disabled={sending} className="btn-primary w-full disabled:opacity-60">
-                      {checking ? 'Wird geprüft …' : progress ? progress : sending ? 'Wird gesendet …' : 'Anfrage absenden'}
-                    </button>
+                    <ProgressButton
+                      busy={sending || checking}
+                      disabled={sending}
+                      progress={files.length ? pct : null}
+                      label="Anfrage absenden"
+                      busyLabel={checking ? 'Wird geprüft …' : progress ? progress : 'Wird gesendet …'}
+                    />
                     <p className="mt-3 text-sm text-fg-muted">
                       Ihre Anfrage wird direkt an uns übermittelt. Bitte geben Sie Ihre E-Mail-Adresse für unsere Rückmeldung an.
                     </p>

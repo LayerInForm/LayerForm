@@ -1,5 +1,6 @@
 import React from 'react';
 import { motion, useReducedMotion } from 'motion/react';
+import { Magnetic } from './interactions';
 import { Star } from '@phosphor-icons/react';
 import { EASE_OUT } from './effects';
 import { formatRating, REVIEW_COUNT } from './Reviews';
@@ -36,7 +37,7 @@ export const Hero: React.FC<HeroProps> = ({ onInquiryClick, onCalculatorClick })
               Ersatzteile, Prototypen und Kleinserien aus Bargteheide. Von der Skizze bis zum fertigen Bauteil – für Unternehmen und Privatkunden, mit Versand in ganz Deutschland.
             </p>
             <div className="mt-7 flex flex-wrap gap-3">
-              <button onClick={onInquiryClick} className="btn-primary">Projekt starten <span aria-hidden="true">↗</span></button>
+              <Magnetic><button onClick={onInquiryClick} className="btn-primary">Projekt starten <span aria-hidden="true">↗</span></button></Magnetic>
               {onCalculatorClick && <button onClick={onCalculatorClick} className="btn-ghost">Preis berechnen</button>}
             </div>
             <p className="mt-6 flex items-center gap-2 text-sm text-fg-muted">

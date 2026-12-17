@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { Magnetic, SkeletonImage, VelocityTilt } from './interactions';
 import { ArrowUpRight, Buildings, User } from '@phosphor-icons/react';
 import { EASE_OUT, Reveal } from './effects';
 import { ETSY_URL } from './links';
@@ -63,14 +64,15 @@ const GROUPS: Record<
 };
 
 const ProjectCard: React.FC<{ p: Project; big?: boolean; onInquiry: (topic?: string) => void }> = ({ p, big, onInquiry }) => (
-  <figure className={big ? 'col-span-2' : ''}>
+  <VelocityTilt className={big ? 'col-span-2' : ''}>
+  <figure>
     <button
       onClick={() => onInquiry(`Anfrage bezüglich Referenzprojekt: ${p.title}`)}
       aria-label={`Ähnliches wie „${p.title}“ anfragen`}
       className="group block w-full text-left"
     >
       <span className={`relative block overflow-hidden rounded-panel bg-surface ${big ? 'aspect-[16/10]' : 'aspect-[4/5] sm:aspect-[4/3]'}`}>
-        <img
+        <SkeletonImage
           src={p.image}
           alt={p.title}
           width={1200}
@@ -94,6 +96,7 @@ const ProjectCard: React.FC<{ p: Project; big?: boolean; onInquiry: (topic?: str
       </figcaption>
     </button>
   </figure>
+  </VelocityTilt>
 );
 
 export const Projects: React.FC<ProjectsProps> = ({ onInquiry }) => {
@@ -169,7 +172,7 @@ export const Projects: React.FC<ProjectsProps> = ({ onInquiry }) => {
               </ul>
 
               <div className="mt-9 flex flex-wrap items-center gap-x-6 gap-y-4">
-                <button onClick={() => onInquiry(g.topic)} className="btn-primary">Projekt anfragen</button>
+                <Magnetic><button onClick={() => onInquiry(g.topic)} className="btn-primary">Projekt anfragen</button></Magnetic>
                 {g.extra && (
                   <button onClick={() => onInquiry(g.extra!.topic)} className="btn-ghost">{g.extra.label}</button>
                 )}

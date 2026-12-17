@@ -1,4 +1,5 @@
 import React from 'react';
+import { SkeletonImage } from './interactions';
 import { ArrowUpRight } from '@phosphor-icons/react';
 import { Reveal } from './effects';
 
@@ -33,7 +34,7 @@ export const CorporateServices: React.FC<CorporateServicesProps> = ({ onInquiryC
                 <button onClick={onInquiryClick} className="mt-7 inline-flex items-center gap-2 border-b border-cyan pb-1 text-sm font-semibold text-cyan transition-colors hover:text-white">Projekt besprechen <ArrowUpRight size={17} aria-hidden="true" /></button>
               </div>
               <div className="relative aspect-[16/10] overflow-hidden rounded-xl bg-surface">
-                <img src={s.image} alt={s.alt} width={1200} height={750} loading="lazy" className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-[1.04]" />
+                <SkeletonImage src={s.image} alt={s.alt} width={1200} height={750} loading="lazy" className="relative h-full w-full object-cover transition-transform duration-700 group-hover:scale-[1.04]" />
               </div>
             </article>
           </Reveal>
