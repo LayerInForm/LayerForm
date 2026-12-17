@@ -1211,7 +1211,7 @@ function renderKatalog() {
     box.innerHTML = head + `<div class="toolbar"><input class="search" id="katSearch" type="search" placeholder="Produkt, Artikelnummer, Material …" value="${esc(KAT.q)}" aria-label="Produkte durchsuchen"></div>
       <section class="panel" style="padding:4px 12px"><div class="rows">${list.length ? list.map((p) => `<button class="row" data-prod="${esc(p.id)}">
         <span class="dot" style="background:${p.aktiv === false ? 'var(--subtle)' : 'var(--cyan)'}"></span>
-        <span class="main"><b><span>${esc(p.name)}</span>${p.artikelnr ? `<span class="note">${esc(p.artikelnr)}</span>` : ''}</b><small>${esc([p.beschreibung, p.material, p.aktiv === false ? 'inaktiv' : ''].filter(Boolean).join(' · ') || '–')}</small></span>
+        <span class="main"><b><span>${esc(p.name)}</span>${p.artikelnr ? `<span class="note">${esc(p.artikelnr)}</span>` : ''}${(p.dateien || []).length ? `<span class="chip">${ICON.clip}${p.dateien.length}</span>` : ''}</b><small>${esc([p.beschreibung, p.material, p.aktiv === false ? 'inaktiv' : ''].filter(Boolean).join(' · ') || '–')}</small></span>
         <span class="side"><b>${esc(euro(p.preis))}</b><small>je ${esc(p.einheit || 'Stück')}</small></span></button>`).join('') : `<p class="empty" style="padding:14px 4px">${S.produkte.length ? 'Kein Produkt gefunden.' : 'Noch keine Produkte. Lege Artikel an, die du öfter verkaufst, oder speichere eine Kalkulation als Produkt.'}</p>`}</div></section>`;
   } else {
     box.innerHTML = head + `<section class="panel" style="padding:4px 12px"><div class="rows">${vorlagen().map((v) => `<button class="row" data-vorl="${esc(v.id)}">
@@ -1241,7 +1241,7 @@ let edit = null; // { art: 'produkt'|'vorlage', id, neu }
 function openProdukt(id, preset) {
   const p = id ? S.produkte.find((x) => x.id === id) : { einheit: 'Stück', aktiv: true, ...(preset || {}) };
   if (!p) return;
-  edit = { art: 'produkt', id: id || uid('p'), neu: !id };
+  edit = { art: 'produkt', id: id || uid('p'), neu: !id, dateien: JSON.parse(JSON.stringify(p.dateien || [])), laeuft: 0 };
   $('editBox').innerHTML = `<div class="dlg-head"><div class="ttl"><h2>${id ? esc(p.name) : 'Neues Produkt'}</h2><p>Erscheint als Position in Aufträgen und in der Lexware-Rechnung</p></div><button class="icon-btn" data-a="close" aria-label="Schließen">${ICON.x}</button></div>
   <div class="dlg-body"><form class="form" id="eForm">
     <label class="fld full">Bezeichnung (wie auf der Rechnung)<input name="name" value="${esc(p.name)}" required autocomplete="off" placeholder="z. B. Box komplett (Box + Deckel)"></label>
@@ -1251,10 +1251,42 @@ function openProdukt(id, preset) {
     <label class="fld">Material / Farbe<input name="material" value="${esc(p.material)}" autocomplete="off" placeholder="z. B. PETG schwarz"></label>
     <label class="fld full">Beschreibung (zweite Zeile auf der Rechnung)<input name="beschreibung" value="${esc(p.beschreibung)}" autocomplete="off"></label>
     <label class="fld full">Interne Notiz<textarea name="notiz" rows="3" placeholder="Druckzeit, Gewicht, Druckprofil …">${esc(p.notiz)}</textarea></label>
+    <div class="fld full"><span>3D-Dateien und Bilder</span><div id="pFiles" class="pfiles"></div>
+      <label class="btn ghost sm pupl"><input type="file" id="pFileIn" multiple hidden accept=".stl,.3mf,.step,.stp,.obj,.f3d,.f3z,.iges,.igs,.blend,.scad,.gcode,.jpg,.jpeg,.png,.webp,.heic,.pdf,.dxf,.svg,.zip">${ICON.clip} Datei anhängen</label>
+      <small class="note">STL, 3MF, STEP, OBJ, F3D, Bilder, PDF … bis 200 MB je Datei</small></div>
     <label class="toggle"><input type="checkbox" name="aktiv" ${p.aktiv !== false ? 'checked' : ''}> aktiv (in Auswahllisten anzeigen)</label>
     <div class="full actions" style="justify-content:space-between">${id ? '<button type="button" class="btn danger" data-a="eDel">Löschen</button>' : '<span></span>'}<button class="btn" type="submit">${id ? 'Speichern' : 'Produkt anlegen'}</button></div>
   </form></div>`;
   openDialog($('editDlg'));
+  zeigeProduktDateien();
+}
+const groesse = (b) => (b > 1048576 ? `${(b / 1048576).toFixed(1).replace('.', ',')} MB` : `${Math.max(1, Math.round((b || 0) / 1024))} KB`);
+function zeigeProduktDateien() {
+  const box = $('pFiles'); if (!box || !edit) return;
+  box.innerHTML = edit.dateien.length ? edit.dateien.map((d, i) => `<div class="pf"><a href="${esc(d.url)}" target="_blank" rel="noopener noreferrer" download>${ICON.clip}<span>${esc(d.name)}</span></a><small>${esc(groesse(d.size))}</small><button type="button" class="icon-btn" data-a="pfDel" data-i="${i}" aria-label="${esc(d.name)} entfernen">${ICON.x}</button></div>`).join('')
+    : '<p class="empty" style="margin:0">Noch keine Dateien.</p>';
+  if (edit.laeuft) box.insertAdjacentHTML('beforeend', `<p class="note">${edit.laeuft === 1 ? 'Datei wird' : `${edit.laeuft} Dateien werden`} hochgeladen …</p>`);
+}
+let blobLib = null;
+function ladeBlob() {
+  if (blobLib) return blobLib;
+  blobLib = new Promise((ok, err) => { const sc = document.createElement('script'); sc.src = '/blob-client.js'; sc.onload = () => ok(window.LFBlob); sc.onerror = () => { blobLib = null; err(new Error('Upload-Modul nicht geladen')); }; document.head.appendChild(sc); });
+  return blobLib;
+}
+async function produktDateienHochladen(files) {
+  const e = edit; if (!e || e.art !== 'produkt') return;
+  const lib = await ladeBlob();
+  for (const f of files) {
+    if (f.size > 200 * 1024 * 1024) { toast(`${f.name} ist größer als 200 MB`, true); continue; }
+    e.laeuft++; zeigeProduktDateien();
+    try {
+      const safe = f.name.replace(/[^\w.\-]+/g, '_').slice(-120);
+      const blob = await lib.upload(`produkte/${e.id}/${safe}`, f, { access: 'public', handleUploadUrl: '/api/upload', headers: { 'X-LF-Intern': '1' } });
+      e.dateien.push({ name: f.name, url: blob.url, size: f.size, hochgeladen: new Date().toISOString() });
+      if (!e.neu) { const alt = S.produkte.find((x) => x.id === e.id); if (alt) await patch('produkte', e.id, { dateien: e.dateien }); }
+    } catch (err) { toast(`${f.name}: ${errMsg(err)}`, true); }
+    e.laeuft--; if (edit === e) zeigeProduktDateien();
+  }
 }
 function openVorlage(id) {
   const v = id ? vorlagen().find((x) => x.id === id) : { label: '', betreff: 'Ihre Anfrage bei LayerForm', text: '{anrede}\n\n\n\n{signatur}' };
@@ -1271,7 +1303,10 @@ function openVorlage(id) {
   openDialog($('editDlg'));
 }
 const eBox = $('editBox');
+eBox.addEventListener('change', (e) => { if (e.target.id === 'pFileIn') { const fl = [...e.target.files]; e.target.value = ''; produktDateienHochladen(fl).catch((err) => toast(errMsg(err), true)); } });
 eBox.addEventListener('click', async (e) => {
+  const pfd = e.target.closest('[data-a="pfDel"]');
+  if (pfd) { const d = edit.dateien[+pfd.dataset.i]; if (d && confirm(`${d.name} vom Produkt entfernen?`)) { edit.dateien.splice(+pfd.dataset.i, 1); if (!edit.neu) { try { await patch('produkte', edit.id, { dateien: edit.dateien }); } catch (err) { toast(errMsg(err), true); } } zeigeProduktDateien(); } return; }
   const ins = e.target.closest('[data-ins]');
   if (ins) { const ta = eBox.querySelector('textarea[name=text]'); const s = ta.selectionStart; ta.setRangeText(ins.dataset.ins, s, ta.selectionEnd, 'end'); ta.focus(); return; }
   const a = e.target.closest('[data-a]')?.dataset.a; if (!a) return;
@@ -1289,7 +1324,8 @@ eBox.addEventListener('submit', async (e) => {
   const f = e.target;
   try {
     if (edit.art === 'produkt') {
-      const d = { name: f.name.value.trim(), preis: parseNum(f.preis.value), einheit: f.einheit.value.trim() || 'Stück', artikelnr: f.artikelnr.value.trim(), material: f.material.value.trim(), beschreibung: f.beschreibung.value.trim(), notiz: f.notiz.value.trim(), aktiv: f.aktiv.checked };
+      if (edit.laeuft) { toast('Bitte warten, bis alle Dateien hochgeladen sind.', true); return; }
+      const d = { dateien: edit.dateien, name: f.name.value.trim(), preis: parseNum(f.preis.value), einheit: f.einheit.value.trim() || 'Stück', artikelnr: f.artikelnr.value.trim(), material: f.material.value.trim(), beschreibung: f.beschreibung.value.trim(), notiz: f.notiz.value.trim(), aktiv: f.aktiv.checked };
       if (!d.name) { toast('Bitte eine Bezeichnung eintragen.', true); return; }
       const alt = S.produkte.find((x) => x.id === edit.id) || {};
       await put('produkte', edit.id, { ...alt, ...d, id: undefined, angelegt: alt.angelegt || new Date().toISOString() });

@@ -1,7 +1,7 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { handleUpload, type HandleUploadBody } from '@vercel/blob/client';
 import { createHash } from 'node:crypto';
-import { db } from './_lib/intern.js';
+import { db, requireAuth } from './_lib/intern.js';
 
 /**
  * Erzeugt Upload-Berechtigungen für den Preisrechner.
@@ -15,7 +15,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   res.setHeader('Cache-Control', 'no-store');
   if (req.method !== 'POST') return res.status(405).json({ error: 'Nur POST erlaubt' });
   const body = req.body as HandleUploadBody;
-  if (body?.type === 'blob.generate-client-token') {
+  // Interner Bereich: Dateien an Produkte (nur angemeldet, größere Dateien erlaubt)
+  const intern = body?.type === 'blob.generate-client-token' && String(body.payload?.pathname || '').startsWith('produkte/');
+  if (intern && !(await requireAuth(req, res))) return;
+  if (body?.type === 'blob.generate-client-token' && !intern) {
     const host = String(req.headers['x-forwarded-host'] || req.headers.host || '').split(',')[0].trim().toLowerCase();
     let ok = false;
     try { const u = new URL(String(req.headers.origin || '')); ok = u.protocol === 'https:' && u.host.toLowerCase() === host; } catch { ok = false; }
@@ -37,6 +40,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       body,
       request: req,
       onBeforeGenerateToken: async (pathname) => {
+        if (intern) {
+          if (!/^produkte\/[\w-]+\/[\w.\-]+\.(stl|3mf|step|stp|obj|f3d|f3z|iges|igs|blend|scad|gcode|jpe?g|png|webp|heic|pdf|dxf|svg|zip)$/i.test(pathname)) throw new Error('Dateityp nicht erlaubt');
+          return { maximumSizeInBytes: 200 * 1024 * 1024, addRandomSuffix: true };
+        }
         if (!/^anfragen\/[\w.\-]+\.(stl|3mf|step|stp|obj|jpe?g|png|webp|heic|pdf|dxf|svg|zip)$/i.test(pathname)) throw new Error('Dateityp nicht erlaubt');
         return { maximumSizeInBytes: 50 * 1024 * 1024, addRandomSuffix: true };
       },
