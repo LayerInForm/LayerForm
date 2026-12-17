@@ -569,7 +569,7 @@ function cardHtml(c) {
     ${sub || kn || c.rechnungsnr || c.zahlungNachLieferung || c.wiedervorlage ? `<div class="meta">${sub}<span class="chip">${esc(c.kanal || 'E-Mail')}</span>${kn ? `<span>${esc(kn)}</span>` : ''}${c.rechnungsnr ? `<span class="chip">${esc(c.rechnungsnr)}</span>` : ''}${c.zahlungNachLieferung && !DONE.has(c.status) ? '<span class="chip">auf Rechnung</span>' : ''}${c.wiedervorlage && !DONE.has(c.status) ? `<span class="chip ${c.wiedervorlage <= todayStr() ? 'warn' : ''}">WV ${esc(dmy(c.wiedervorlage).slice(0, 6))}</span>` : ''}</div>` : ''}
     </button>
     <div class="card-foot"><span class="act ${alt ? 'alt' : ''}" title="Letzte Aktivität">${letzteArt(c) === 'mail' ? ICON.mail : ICON.note}<span>${esc(ago(akt))}</span></span>
-    ${nxt ? `<button class="next" data-move="${esc(c.id)}" data-to="${nxt.id}" title="Weiter zu ${esc(nxt.label)}">${esc(nxt.label)} ${ICON.arrow}</button>` : ''}</div></div>`;
+    ${nxt ? `<button class="next" data-move="${esc(c.id)}" data-to="${nxt.id}" title="Weiter zu ${esc(nxt.label)}" aria-label="Weiter zu ${esc(nxt.label)}"><span>${esc(nxt.label)}</span>${ICON.arrow}</button>` : ''}</div></div>`;
 }
 function phaseFuss(ph, items) {
   const summe = sumOf(items);

@@ -207,16 +207,21 @@ button.row:hover{background:rgba(17,28,46,0.03)}
 .card.hs .ln.amt span:last-child{font-weight:600}
 .card.hs .ln.who span:last-child{color:var(--cyan)}
 .card.hs .meta{margin-top:7px}
-.card-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;border-top:1px solid var(--line);padding:6px 8px 6px 12px}
+.card-foot{display:flex;align-items:center;justify-content:space-between;gap:6px;min-width:0;border-top:1px solid var(--line);padding:6px 8px 6px 12px}
 .card-foot .act{display:inline-flex;align-items:center;gap:5px;font-size:.76rem;color:var(--muted);border:1px solid var(--line-2);border-radius:8px;padding:3px 8px;white-space:nowrap}
 .card-foot .act.alt{border-color:#F2C46B;background:#FFF8E6;color:#8A5A00}
 .card-foot .act .i{width:13px;height:13px}
-.card.hs .next{width:auto;min-height:30px;border-top:0;padding:4px 6px;font-size:.78rem}
+.card.hs .next{width:auto;min-width:0;flex:0 1 auto;min-height:30px;border-top:0;padding:4px 4px;font-size:.78rem;overflow:hidden}
+.card.hs .next span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.card.hs .next .i{flex-shrink:0}
+.card-foot .act{flex-shrink:0}
+@container (max-width:230px){.card.hs .next span{display:none}}
+.card.hs{container-type:inline-size}
 .hs-bar{flex-wrap:wrap;gap:10px}
 .flts{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .flt{flex:0 0 auto;width:auto;display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 4px 0 12px;border-radius:999px;border:1px solid var(--line-2);background:var(--surface);font-size:.82rem;font-weight:600;color:var(--fg)}
 .flt.on{border-color:var(--cyan);background:rgba(10,143,176,.07)}
-.flt select{border:0;background:none;font-size:.82rem;color:var(--muted);height:32px;padding:0 6px;max-width:150px;cursor:pointer;outline:none}
+.flt select{border:0;background:none;font-size:.82rem;color:var(--muted);height:32px;padding:0 4px;max-width:118px;cursor:pointer;outline:none}
 .stage-list .col-foot{border-top:0;padding:10px 4px 0}
 @media(max-width:820px){.flts{overflow-x:auto;flex-wrap:nowrap;width:100%;padding-bottom:2px}.flt{flex-shrink:0}}
 .pfiles{display:flex;flex-direction:column;gap:6px;margin:6px 0 8px}
