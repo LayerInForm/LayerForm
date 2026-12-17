@@ -824,7 +824,6 @@ function ueberblickHtml(a) {
       ${a.bezahltAm ? `<div class="field"><span>Bezahlt am</span><b>${esc(dmy(a.bezahltAm))}</b></div>` : ''}
     </div>
     <div><span class="lbl">Anfrage</span>${anfrageDetails(a) || '<p class="empty">Keine strukturierten Anfragedaten (älterer Auftrag).</p>'}</div>
-    ${a.notiz ? `<div><span class="lbl">Notiz</span><div class="msgbox">${esc(a.notiz)}</div></div>` : ''}
     ${verlauf.length ? `<div><span class="lbl">Verlauf</span><div class="log">${verlauf.map(esc).join('\n')}</div></div>` : ''}`;
 }
 function threadHtml(a) {
