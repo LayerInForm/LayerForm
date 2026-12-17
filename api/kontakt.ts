@@ -135,7 +135,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 <p style="white-space:pre-wrap;background:#f4f6fa;padding:12px 14px;border-radius:8px">${esc(message)}</p>
 <table style="border-collapse:collapse;margin:12px 0">${zeilen.map(([k, v]) => `<tr><td style="padding:4px 14px 4px 0;color:#555">${esc(k)}</td><td style="padding:4px 0"><b>${esc(v)}</b></td></tr>`).join('')}</table>
 ${dateien.length ? `<h3 style="margin:16px 0 6px">Dateien (${dateien.length})</h3><ul>${dateien.map((d) => `<li><a href="${esc(d.url)}">${esc(d.name)}</a></li>`).join('')}</ul>` : ''}
-${links.length ? `<h3 style="margin:16px 0 6px">Links</h3><ul>${links.map((l) => `<li><a href="${esc(l)}">${esc(l)}</a></li>`).join('')}</ul>` : ''}
+${links.length ? `<h3 style="margin:16px 0 6px">Links</h3><ul>${links.map((l) => { let h = 'Link'; try { h = new URL(l).hostname.replace(/^www\./, ''); } catch { /* bleibt Link */ } return `<li><a href="${esc(l)}">${esc(h)} öffnen</a></li>`; }).join('')}</ul>` : ''}
 ${dateienFehlgeschlagen ? `<p style="color:#b45309">${dateienFehlgeschlagen} Datei(en) konnten beim Kunden nicht hochgeladen werden.</p>` : ''}
 <p style="margin-top:18px;line-height:2.6"><a href="${origin}/intern#auftrag=${esc(auftragId)}" style="background:#00a5c4;color:#fff;padding:10px 16px;border-radius:8px;text-decoration:none;font-weight:bold">Im CRM öffnen</a>
  <a href="${origin}/intern#auftrag=${esc(auftragId)}&vorlage=eingang" style="border:1px solid #00a5c4;color:#007a91;padding:9px 14px;border-radius:8px;text-decoration:none;font-weight:bold">Eingang bestätigen</a>

@@ -450,7 +450,7 @@ function anfrageFelder(a) {
   return out;
 }
 function kurzLink(l) {
-  try { const u = new URL(l); const pfad = u.pathname.replace(/\/$/, ''); const t = u.hostname.replace(/^www\./, '') + (pfad.length > 40 ? pfad.slice(0, 38) + '…' : pfad); return t; } catch { return l.slice(0, 60); }
+  try { return new URL(l).hostname.replace(/^(www|eu|de|store)\./g, '').replace(/^(www|eu|de|store)\./g, ''); } catch { return 'Link'; }
 }
 function anfrageDetails(a) {
   const felder = anfrageFelder(a);
@@ -461,7 +461,7 @@ function anfrageDetails(a) {
   return `${felder.length ? `<div class="fields">${felder.map(([l, v]) => `<div class="field"><span>${esc(l)}</span><b>${esc(v)}</b></div>`).join('')}</div>` : ''}
     ${platten.length ? `<div><span class="lbl">Teile aus dem Preisrechner</span><table class="pos"><thead><tr><th>Platte</th><th>Teile</th></tr></thead><tbody>${platten.map((p) => `<tr><td>${esc(p.plate)}</td><td style="text-align:left">${(p.items || []).map((i) => `${esc(i.qty)} × ${esc(i.name)}`).join('<br>')}</td></tr>`).join('')}</tbody></table></div>` : ''}
     ${nachricht ? `<div><span class="lbl">Nachricht des Kunden</span><div class="msgbox">${esc(nachricht)}</div></div>` : ''}
-    ${links.length ? `<div><span class="lbl">Links</span><div class="files">${links.map((l) => `<a href="${esc(l)}" target="_blank" rel="noopener noreferrer" title="${esc(l)}">${ICON.link}<span>${esc(kurzLink(l))}</span></a>`).join('')}</div></div>` : ''}
+    ${links.length ? `<div><span class="lbl">Links</span><div class="files">${links.map((l) => `<a href="${esc(l)}" target="_blank" rel="noopener noreferrer" title="${esc(l)}">${ICON.link}<span>${esc(kurzLink(l))}</span><small>öffnen ↗</small></a>`).join('')}</div></div>` : ''}
     ${dateien.length ? `<div><span class="lbl">Dateien</span><div class="files">${dateien.map((d) => `<a href="${esc(d.url)}" target="_blank" rel="noopener noreferrer">${ICON.clip}<span>${esc(d.name || 'Datei')}</span></a>`).join('')}</div></div>` : ''}`;
 }
 function renderAnfragen() {
