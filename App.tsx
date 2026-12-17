@@ -4,7 +4,7 @@ import { ContactPage } from './components/ContactPage';
 import { SERVICE_PAGES, PAGE_META, SITE_URL, structuredData } from './src/seo';
 import { Analytics } from '@vercel/analytics/react';
 import { inquirySuccessPath } from './src/analytics';
-import { PREISRECHNER_AKTIV } from './src/features';
+import { INTRO_AKTIV, PREISRECHNER_AKTIV } from './src/features';
 import { motion, useScroll, useSpring } from 'motion/react';
 import { Navbar } from './components/Navbar';
 import { Hero } from './components/Hero';
@@ -49,7 +49,8 @@ export const viewForPath = (path: string): View => (Object.entries(VIEW_PATH).fi
 const App: React.FC<{ initialPath?: string }> = ({ initialPath = '/' }) => {
   const [entryPath] = useState(() => typeof window === 'undefined' ? initialPath : window.location.pathname);
   // Drucker-Intro nur beim Einstieg über die Startseite
-  const [intro] = useState(() => (typeof window === 'undefined' ? initialPath === '/' : window.location.pathname === '/' && !window.location.hash));
+  // Ausgeschaltet: wird durch ein echtes Video des eigenen Druckers ersetzt (INTRO_AKTIV in src/features.ts)
+  const [intro] = useState(() => INTRO_AKTIV && (typeof window === 'undefined' ? initialPath === '/' : window.location.pathname === '/' && !window.location.hash));
   const [inquiryCompleted, setInquiryCompleted] = useState(false);
   const [currentView, updateView] = useState<View>(() => typeof window === 'undefined' ? viewForPath(initialPath) : HASH_VIEW[window.location.hash] ?? viewForPath(window.location.pathname));
   const setCurrentView = (view: View) => {
