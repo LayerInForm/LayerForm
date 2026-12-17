@@ -47,13 +47,13 @@ export const CadShowcase: React.FC<CadShowcaseProps> = ({ onInquiry }) => {
   const step = STEPS[active];
 
   return (
-    <section className="relative border-y border-white/[.07] bg-navy">
+    <section className="relative border-y border-black/[.07] bg-surface-2">
       <div className="layer-lines pointer-events-none absolute inset-0 opacity-60" aria-hidden="true" />
       <div className="relative mx-auto grid max-w-7xl items-center gap-14 px-5 py-24 md:px-8 md:py-32 lg:grid-cols-12 lg:gap-10">
         <Reveal className="lg:col-span-5">
           <h2 className="text-4xl font-semibold leading-[1.05] md:text-5xl">Vom CAD-Modell zum fertigen Teil</h2>
           <p className="mt-5 max-w-[44ch] text-lg leading-relaxed text-fg-muted">
-            Keine Datei? Kein Problem. Wir konstruieren Ihr Teil selbst und drucken es direkt im Anschluss.
+            Sie haben keine Datei? Dann konstruiere ich das Teil und drucke es im Anschluss. Hier ein Beispiel: eine Halterung mit Herz-Aussparung.
           </p>
 
           <div className="mt-10" role="tablist" aria-label="Ansichten">
@@ -68,7 +68,7 @@ export const CadShowcase: React.FC<CadShowcaseProps> = ({ onInquiry }) => {
                   className="group relative block w-full py-4 pl-6 text-left"
                 >
                   {/* Leiste links, füllt sich beim automatischen Wechsel */}
-                  <span className="absolute inset-y-0 left-0 w-[2px] rounded-full bg-white/10" aria-hidden="true" />
+                  <span className="absolute inset-y-0 left-0 w-[2px] rounded-full bg-black/10" aria-hidden="true" />
                   {on && (
                     <motion.span
                       key={`bar-${active}-${auto}`}

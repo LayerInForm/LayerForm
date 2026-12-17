@@ -1,8 +1,6 @@
 import React from 'react';
-import { motion, useReducedMotion } from 'motion/react';
 import { Magnetic } from './interactions';
-import { Star } from '@phosphor-icons/react';
-import { EASE_OUT } from './effects';
+import { ArrowRight, Star, WhatsappLogo } from '@phosphor-icons/react';
 import { formatRating, REVIEW_COUNT } from './Reviews';
 
 interface HeroProps {
@@ -10,102 +8,86 @@ interface HeroProps {
   onCalculatorClick?: () => void; // fehlt, wenn der Preisrechner ausgeschaltet ist
 }
 
-const item = {
-  hidden: { opacity: 0, y: 16 },
-  show: (i: number) => ({ opacity: 1, y: 0, transition: { delay: 0.08 + i * 0.08, duration: 0.5, ease: EASE_OUT } }),
-};
+/** Porträt von Benjamin. Sobald die Datei existiert (z. B. public/benjamin.webp), hier den Pfad eintragen. */
+const PORTRAIT_SRC: string | null = null;
+const WHATSAPP_URL = 'https://wa.me/4917685922649';
 
-export const Hero: React.FC<HeroProps> = ({ onInquiryClick, onCalculatorClick }) => {
-  const reduce = useReducedMotion();
-  const from = false;
-
-  return (
-    <section className="relative overflow-hidden border-b border-white/[.07]">
-      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_85%_15%,rgba(0,229,255,.09),transparent_55%)]" aria-hidden="true" />
-      <div className="relative mx-auto max-w-7xl px-5 pb-14 pt-28 md:px-8 md:pb-20 md:pt-36">
-        <motion.div variants={item} initial={from} animate="show" custom={0} className="mb-7 flex flex-wrap items-center gap-3 text-xs font-semibold uppercase tracking-[.18em] text-cyan">
-          <span className="h-2 w-2 rounded-full bg-cyan shadow-[0_0_14px_rgba(0,229,255,.65)]" aria-hidden="true" />
-          3D-Druckstudio &amp; digitale Lösungen
-          <span className="text-fg-subtle">/ Bargteheide</span>
-        </motion.div>
-        <div className="grid items-end gap-9 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,0.6fr)] lg:gap-16">
-          <motion.h1 variants={item} initial={from} animate="show" custom={1} className="max-w-[13ch] text-[clamp(3.25rem,8.4vw,7.5rem)] font-semibold leading-[.98] tracking-[-.055em]">
-            3D-Druck &amp; <span className="text-cyan">CAD.</span>
-          </motion.h1>
-          <motion.div variants={item} initial={from} animate="show" custom={2} className="pb-2">
-            <p className="max-w-[38ch] text-lg leading-relaxed text-fg-muted md:text-xl">
-              Ersatzteile, Prototypen und Kleinserien aus Bargteheide. Von der Skizze bis zum fertigen Bauteil – für Unternehmen und Privatkunden, mit Versand in ganz Deutschland.
-            </p>
-            <div className="mt-7 flex flex-wrap gap-3">
-              <Magnetic><button onClick={onInquiryClick} className="btn-primary">Projekt starten <span aria-hidden="true">↗</span></button></Magnetic>
-              {onCalculatorClick && <button onClick={onCalculatorClick} className="btn-ghost">Preis berechnen</button>}
-            </div>
-            <p className="mt-6 flex items-center gap-2 text-sm text-fg-muted">
-              <span className="flex text-cyan" aria-hidden="true">{Array.from({ length: 5 }).map((_, i) => <Star key={i} size={14} weight="fill" />)}</span>
-              <span>{formatRating()} bei Google · {REVIEW_COUNT} Bewertungen</span>
-            </p>
-          </motion.div>
-        </div>
-
-        <div className="mt-14 grid gap-4 md:mt-16 md:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)] md:gap-5">
-          <motion.div initial={false} animate={{ opacity: 1, y: 0 }} transition={{ duration: .65, ease: EASE_OUT }} className="group relative min-h-[300px] overflow-hidden rounded-[1.75rem] bg-surface sm:min-h-[400px] md:min-h-[480px]">
-            <img src="/projects/designlampe.webp" alt="3D-gedruckte Designleuchte mit Wellenstruktur" width={1200} height={900} fetchPriority="high" className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 group-hover:scale-[1.035]" />
-            <div className="absolute inset-0 bg-gradient-to-t from-[#040B1D]/90 via-transparent to-transparent" aria-hidden="true" />
-            <div className="absolute bottom-0 left-0 right-0 flex items-end justify-between gap-4 p-6 sm:p-9">
-              <div><p className="text-xs font-semibold uppercase tracking-[.16em] text-cyan">01 / Design &amp; Fertigung</p><h2 className="mt-2 text-2xl font-semibold sm:text-4xl">Schicht für Schicht.<br />Einzigartig.</h2></div>
-              <button onClick={onInquiryClick} aria-label="Ähnliches Projekt anfragen" className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-white/30 bg-bg/50 text-2xl text-fg backdrop-blur-md transition-colors hover:bg-cyan hover:text-ink">↗</button>
-            </div>
-          </motion.div>
-          <div className="grid grid-rows-[minmax(0,1fr)_auto] gap-4 md:gap-5">
-            <div className="group relative min-h-[260px] overflow-hidden rounded-[1.75rem] bg-surface sm:min-h-[330px]">
-              <img src="/projects/stativ-adapter.webp" alt="3D-gedruckter Stativadapter für Messtechnik" width={1200} height={900} loading="lazy" className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 group-hover:scale-[1.035]" />
-              <div className="absolute inset-0 bg-gradient-to-t from-[#040B1D]/90 via-transparent to-transparent" aria-hidden="true" />
-              <div className="absolute bottom-0 p-6 sm:p-8"><p className="text-xs font-semibold uppercase tracking-[.16em] text-cyan">02 / Technische Bauteile</p><h2 className="mt-2 text-2xl font-semibold">Präzise. Passgenau.</h2></div>
-            </div>
-            <div className="grid grid-cols-3 gap-3 rounded-[1.75rem] border border-white/10 bg-white/[.035] px-4 py-6 sm:px-6">
-              {[
-                ['CAD', 'Konstruktion'],
-                ['3D', 'Druck & Serie'],
-                ['DE', 'Versand'],
-              ].map(([head, sub]) => (
-                <div key={head} className="min-w-0 border-r border-white/10 last:border-r-0 last:pr-0">
-                  <span className="block text-2xl font-semibold tracking-tight text-cyan sm:text-3xl">{head}</span>
-                  <span className="mt-1 block text-xs text-fg-muted sm:text-sm">{sub}</span>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-        <div className="mt-8 flex flex-wrap items-center justify-between gap-4 border-t border-white/10 pt-5 text-xs font-semibold uppercase tracking-[.13em] text-fg-muted">
-          <span>Einzelstücke · Prototypen · Kleinserien</span>
-          <a href="#projekte" className="transition-colors hover:text-cyan">Arbeiten entdecken ↓</a>
-        </div>
-      </div>
-      <Marquee />
-    </section>
-  );
-};
-
-/* ---------- Laufband: was alles gedruckt werden kann ---------- */
-
-const ITEMS = [
-  'Funktionsteile', 'Ersatzteile', 'Prototypen', 'Gehäuse', 'Halterungen', 'Firmenlogos',
-  'Giveaways mit Logo', 'Werbeartikel', 'Messe-Giveaways', 'Event-Deko', 'Wohndeko', 'Geschenke', 'Einzelanfertigungen', 'Serienproduktion',
+const FAKTEN = [
+  ['Material', 'PLA, PETG, ASA, ABS, TPU'],
+  ['Stückzahl', 'vom Einzelteil bis zur Kleinserie'],
+  ['Dateien', 'STL, STEP, 3MF oder einfach ein Foto'],
+  ['Übergabe', 'Abholung in Bargteheide oder Versand'],
 ];
 
-const Marquee: React.FC = () => (
-  <div className="marquee relative border-y border-white/[.07] py-5" aria-label="Was wir drucken">
-    <div className="marquee-track flex w-max items-center">
-      {[0, 1].map((copy) => (
-        <ul key={copy} className="flex shrink-0 items-center" aria-hidden={copy === 1}>
-          {ITEMS.map((t) => (
-            <li key={t} className="flex items-center whitespace-nowrap text-lg font-medium text-fg-muted md:text-xl">
-              <span className="mx-7 inline-block h-2 w-2 rotate-45 bg-cyan/80" aria-hidden="true" />
-              {t}
-            </li>
-          ))}
-        </ul>
-      ))}
+export const Hero: React.FC<HeroProps> = ({ onInquiryClick, onCalculatorClick }) => (
+  <section className="border-b border-black/[.08]">
+    <div className="mx-auto max-w-7xl px-5 pb-14 pt-28 md:px-8 md:pb-20 md:pt-36">
+      <div className="grid gap-10 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,0.65fr)] lg:gap-16">
+        <div>
+          <p className="text-[15px] text-fg-muted">LayerForm · Werkstatt in Bargteheide</p>
+          <h1 className="mt-4 max-w-[18ch] text-[clamp(2.4rem,5.2vw,4.25rem)] font-semibold leading-[1.06] tracking-[-.025em]">
+            3D-Druck und Konstruktion für Ersatzteile, Prototypen und Kleinserien
+          </h1>
+          <p className="mt-6 max-w-[56ch] text-lg leading-relaxed text-fg-muted">
+            Ich bin Benjamin Ridel. In meiner Werkstatt in Bargteheide konstruiere und drucke ich Teile für Privatkunden und Firmen.
+            Wenn es noch kein 3D-Modell gibt, zeichne ich es. Schicken Sie mir ein Foto, eine Skizze oder eine Datei, und Sie bekommen
+            von mir persönlich einen Preis und eine Lieferzeit.
+          </p>
+          <div className="mt-8 flex flex-wrap items-center gap-3">
+            <Magnetic>
+              <button onClick={onInquiryClick} className="btn-primary">
+                Anfrage stellen <ArrowRight size={16} weight="bold" aria-hidden="true" />
+              </button>
+            </Magnetic>
+            <a href={WHATSAPP_URL} target="_blank" rel="noopener noreferrer" className="btn-ghost">
+              <WhatsappLogo size={18} aria-hidden="true" /> Per WhatsApp schreiben
+            </a>
+            {onCalculatorClick && <button onClick={onCalculatorClick} className="link-arrow ml-1 text-[15px]">Preis selbst berechnen</button>}
+          </div>
+          <p className="mt-6 flex items-center gap-2 text-sm text-fg-muted">
+            <span className="flex text-[#E3A008]" aria-hidden="true">{Array.from({ length: 5 }).map((_, i) => <Star key={i} size={14} weight="fill" />)}</span>
+            <span>{formatRating()} bei Google aus {REVIEW_COUNT} Bewertungen</span>
+          </p>
+        </div>
+
+        <figure className="lg:pt-2">
+          <div className="relative aspect-[4/5] overflow-hidden rounded-media bg-surface-2">
+            {PORTRAIT_SRC ? (
+              <img src={PORTRAIT_SRC} alt="Benjamin Ridel in seiner Werkstatt" width={800} height={1000} fetchPriority="high" className="h-full w-full object-cover" />
+            ) : (
+              <div className="flex h-full flex-col items-center justify-center gap-3 text-fg-subtle">
+                <span className="grid h-24 w-24 place-items-center rounded-full bg-bg text-3xl font-semibold text-fg-muted">BR</span>
+                <span className="text-sm">Foto folgt</span>
+              </div>
+            )}
+          </div>
+          <figcaption className="mt-3 text-sm text-fg-muted">Benjamin Ridel, Inhaber von LayerForm</figcaption>
+        </figure>
+      </div>
+
+      <div className="mt-14 grid gap-4 sm:grid-cols-3 md:mt-16">
+        {[
+          ['/projects/designlampe.webp', 'Leuchte mit Wellenstruktur'],
+          ['/projects/stativ-adapter.webp', 'Stativ-Adapter für ein Messgerät'],
+          ['/projects/kraemer-gehaeuse.webp', 'Gehäuse-Serie mit eingeprägtem Firmenlogo'],
+        ].map(([src, text], i) => (
+          <figure key={src}>
+            <div className="aspect-[4/3] overflow-hidden rounded-media bg-surface-2">
+              <img src={src} alt={text} width={1200} height={900} loading={i === 0 ? 'eager' : 'lazy'} className="h-full w-full object-cover" />
+            </div>
+            <figcaption className="mt-2 text-sm text-fg-muted">{text}</figcaption>
+          </figure>
+        ))}
+      </div>
+
+      <dl className="mt-12 grid gap-x-8 gap-y-5 border-t border-black/[.08] pt-8 sm:grid-cols-2 lg:grid-cols-4">
+        {FAKTEN.map(([k, v]) => (
+          <div key={k}>
+            <dt className="text-sm text-fg-subtle">{k}</dt>
+            <dd className="mt-1 text-[15px] font-medium">{v}</dd>
+          </div>
+        ))}
+      </dl>
     </div>
-  </div>
+  </section>
 );

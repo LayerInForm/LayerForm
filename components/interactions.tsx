@@ -115,7 +115,7 @@ export function SquashSegment<T extends string>({ value, options, onChange, labe
   const [pressed, setPressed] = useState<T | null>(null);
   const idx = Math.max(0, options.findIndex((o) => o.value === value));
   return (
-    <div role="radiogroup" aria-label={label} className="relative grid rounded-xl border border-white/12 bg-bg/60 p-1" style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0,1fr))` }}
+    <div role="radiogroup" aria-label={label} className="relative grid rounded-xl border border-black/12 bg-bg/60 p-1" style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0,1fr))` }}
       onKeyDown={(e) => {
         if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
         e.preventDefault();
@@ -125,7 +125,7 @@ export function SquashSegment<T extends string>({ value, options, onChange, labe
       }}>
       <motion.span
         aria-hidden="true"
-        className="absolute inset-y-1 rounded-[0.6rem] bg-cyan shadow-[0_4px_16px_rgba(0,229,255,.25)]"
+        className="absolute inset-y-1 rounded-[0.6rem] bg-cyan shadow-[0_4px_16px_rgba(10,124,149,.25)]"
         style={{ width: `calc((100% - 0.5rem) / ${options.length})`, left: '0.25rem', originX: 0.5 }}
         animate={{ x: `${idx * 100}%`, scaleX: pressed && !reduce ? 1.08 : 1, scaleY: pressed && !reduce ? 0.86 : 1 }}
         transition={reduce ? { duration: 0 } : { x: { type: 'spring', stiffness: 520, damping: 30, mass: 0.8 }, scaleX: { type: 'spring', stiffness: 700, damping: 18 }, scaleY: { type: 'spring', stiffness: 700, damping: 18 } }}
@@ -218,7 +218,7 @@ export const IconSwap: React.FC<{ swapKey: string; children: React.ReactNode }> 
 };
 
 /* ---------- Pulse to Confirm: kurzer Ring-Puls als Bestätigung ---------- */
-export const PulseConfirm: React.FC<{ pulseKey: string | number; children: React.ReactNode; className?: string; color?: string }> = ({ pulseKey, children, className, color = 'rgba(0,229,255,.55)' }) => {
+export const PulseConfirm: React.FC<{ pulseKey: string | number; children: React.ReactNode; className?: string; color?: string }> = ({ pulseKey, children, className, color = 'rgba(10,124,149,.55)' }) => {
   const reduce = useReducedMotion();
   return (
     <span className={`relative ${className ?? 'inline-grid'}`}>

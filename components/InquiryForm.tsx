@@ -33,7 +33,7 @@ const MAX_MB = 50;
 const groesse = (b: number) => (b > 1024 * 1024 ? `${(b / 1024 / 1024).toFixed(1).replace('.', ',')} MB` : `${Math.max(1, Math.round(b / 1024))} KB`);
 
 const inputCls =
-  'w-full rounded-xl border border-white/[.12] bg-bg/70 px-4 py-3 text-[16px] text-fg placeholder:text-fg-subtle outline-none transition-[border-color,box-shadow] duration-200 focus:border-cyan focus:ring-4 focus:ring-cyan/15';
+  'w-full rounded-xl border border-black/[.12] bg-bg/70 px-4 py-3 text-[16px] text-fg placeholder:text-fg-subtle outline-none transition-[border-color,box-shadow] duration-200 focus:border-cyan focus:ring-4 focus:ring-cyan/15';
 
 const Field: React.FC<{ label: string; optional?: boolean; error?: string; children: React.ReactNode; className?: string }> = ({
   label, optional, error, children, className = '',
@@ -147,7 +147,7 @@ export const InquiryForm: React.FC<InquiryFormProps> = ({ initialProduct, initia
     if (!form.vorname.trim()) e.vorname = 'Bitte geben Sie Ihren Vornamen an.';
     if (!form.nachname.trim()) e.nachname = 'Bitte geben Sie Ihren Nachnamen an.';
     if (form.message.trim().length < 10) e.message = 'Beschreiben Sie Ihr Projekt bitte in ein paar Worten.';
-    if (!form.email.trim()) e.email = 'Bitte geben Sie Ihre E-Mail-Adresse an, damit wir Ihnen antworten können.';
+    if (!form.email.trim()) e.email = 'Bitte geben Sie Ihre E-Mail-Adresse an, damit ich Ihnen antworten kann.';
     else if (form.email && !/^\S+@\S+\.\S+$/.test(form.email)) e.email = 'Diese E-Mail-Adresse sieht nicht vollständig aus.';
     setErrors(e);
     return Object.keys(e).length === 0;
@@ -234,13 +234,13 @@ export const InquiryForm: React.FC<InquiryFormProps> = ({ initialProduct, initia
             <h1 className="text-4xl font-semibold leading-[1.05] md:text-5xl">{isIT ? 'Erstgespräch anfragen' : 'Projekt anfragen'}</h1>
             <p className="mt-4 max-w-3xl text-lg leading-relaxed text-fg-muted">
               {isIT
-                ? 'Beschreiben Sie kurz, welche Abläufe Sie Zeit kosten. Wir melden uns für ein kostenloses, unverbindliches Erstgespräch.'
+                ? 'Beschreiben Sie kurz, welche Abläufe Sie Zeit kosten. Ich melde mich für ein kostenloses, unverbindliches Erstgespräch.'
                 : 'Beschreiben Sie kurz, was Sie brauchen, und hängen Sie Fotos, Skizzen oder 3D-Dateien direkt an. Sie bekommen eine persönliche Rückmeldung mit Preis und Lieferzeit.'}
             </p>
           </div>
 
           {/* Formular */}
-          <div className="rounded-panel border border-white/[.07] bg-surface p-6 md:p-12">
+          <div className="rounded-panel border border-black/[.07] bg-surface p-6 md:p-12">
             <AnimatePresence mode="wait" initial={false}>
               {sent ? (
                 <motion.div
@@ -253,7 +253,7 @@ export const InquiryForm: React.FC<InquiryFormProps> = ({ initialProduct, initia
                   <PulseConfirm pulseKey="ok" className="mx-auto grid w-fit rounded-full"><CheckCircle size={52} className="text-cyan" aria-hidden="true" /></PulseConfirm>
                   <h2 className="mt-6 text-3xl font-semibold">Anfrage eingegangen</h2>
                   <p className="mx-auto mt-3 max-w-md text-lg leading-relaxed text-fg-muted">
-                    Vielen Dank! Ihre Anfrage ist bei uns eingegangen. Wir prüfen Ihre Angaben und melden uns persönlich bei Ihnen.
+                    Vielen Dank! Ihre Anfrage ist bei mir angekommen. Ich schaue sie mir an und melde mich persönlich bei Ihnen.
                   </p>
                   {filesMissing > 0 && (
                     <p className="mx-auto mt-4 max-w-md rounded-xl border border-amber-300/40 bg-amber-300/10 p-4 text-[15px] text-amber-100">
@@ -314,7 +314,7 @@ export const InquiryForm: React.FC<InquiryFormProps> = ({ initialProduct, initia
                       onDragLeave={() => setDrag(false)}
                       onDrop={(e) => { e.preventDefault(); setDrag(false); addFiles(e.dataTransfer.files); }}
                       className={`flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed px-5 py-8 text-center transition ${
-                        drag ? 'border-cyan bg-cyan/10' : 'border-white/15 bg-bg/40 hover:border-cyan/60 hover:bg-cyan/[.04]'
+                        drag ? 'border-cyan bg-cyan/10' : 'border-black/15 bg-bg/40 hover:border-cyan/60 hover:bg-cyan/[.04]'
                       }`}
                     >
                       <UploadSimple size={30} className="text-cyan" aria-hidden="true" />
@@ -333,11 +333,11 @@ export const InquiryForm: React.FC<InquiryFormProps> = ({ initialProduct, initia
                     {files.length > 0 && (
                       <ul className="mt-3 space-y-2">
                         {files.map((f) => (
-                          <motion.li key={f.name + f.size} initial={{ boxShadow: '0 0 0 3px rgba(0,229,255,.55)' }} animate={{ boxShadow: '0 0 0 0px rgba(0,229,255,0)' }} transition={{ duration: 0.8, ease: 'easeOut' }} className="flex items-center gap-3 rounded-xl border border-white/10 bg-bg/60 px-4 py-2.5 text-[15px]">
+                          <motion.li key={f.name + f.size} initial={{ boxShadow: '0 0 0 3px rgba(10,124,149,.55)' }} animate={{ boxShadow: '0 0 0 0px rgba(10,124,149,0)' }} transition={{ duration: 0.8, ease: 'easeOut' }} className="flex items-center gap-3 rounded-xl border border-black/10 bg-bg/60 px-4 py-2.5 text-[15px]">
                             <Paperclip size={16} className="shrink-0 text-cyan" aria-hidden="true" />
                             <span className="min-w-0 flex-1 truncate">{f.name}</span>
                             <span className="shrink-0 text-sm text-fg-muted">{groesse(f.size)}</span>
-                            <HoldToConfirm onConfirm={() => setFiles((cur) => cur.filter((c) => c !== f))} label={`${f.name} entfernen`} className="h-8 w-8 shrink-0 rounded-full text-fg-muted hover:bg-white/10 hover:text-fg">
+                            <HoldToConfirm onConfirm={() => setFiles((cur) => cur.filter((c) => c !== f))} label={`${f.name} entfernen`} className="h-8 w-8 shrink-0 rounded-full text-fg-muted hover:bg-black/10 hover:text-fg">
                               <X size={16} aria-hidden="true" />
                             </HoldToConfirm>
                           </motion.li>
@@ -385,7 +385,7 @@ export const InquiryForm: React.FC<InquiryFormProps> = ({ initialProduct, initia
                             aria-checked={on}
                             onClick={() => setForm((x) => ({ ...x, filament: f }))}
                             className={`rounded-full border px-4 py-2 text-sm font-medium transition ${
-                              on ? 'border-cyan bg-cyan/15 text-fg' : 'border-white/10 text-fg-muted hover:border-white/30 hover:text-fg'
+                              on ? 'border-cyan bg-cyan/15 text-fg' : 'border-black/10 text-fg-muted hover:border-black/30 hover:text-fg'
                             }`}
                           >
                             {f}
@@ -465,7 +465,7 @@ export const InquiryForm: React.FC<InquiryFormProps> = ({ initialProduct, initia
                   </fieldset>
 
                   <p className="text-sm leading-relaxed text-fg-muted">
-                    Wir verwenden Ihre Angaben zur Bearbeitung Ihrer Anfrage. Weitere Informationen finden Sie in unserer{' '}
+                    Ich verwende Ihre Angaben nur zur Bearbeitung Ihrer Anfrage. Weitere Informationen finden Sie in der{' '}
                     <a href="/datenschutz" onClick={onPrivacy ? (event) => { if (!event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) { event.preventDefault(); onPrivacy(); } } : undefined} className="font-semibold text-cyan underline">Datenschutzerklärung</a>.
                   </p>
 
@@ -480,7 +480,7 @@ export const InquiryForm: React.FC<InquiryFormProps> = ({ initialProduct, initia
                     className="absolute -left-[9999px] h-0 w-0 opacity-0"
                   />
 
-                  <div className="border-t border-white/10 pt-6">
+                  <div className="border-t border-black/10 pt-6">
                     {Object.keys(errors).length > 0 && (
                       <div role="alert" className="mb-4 rounded-xl border border-red-400/40 bg-red-400/10 p-4 text-sm text-red-200">
                         Bitte prüfen Sie die markierten Pflichtfelder.
@@ -501,7 +501,7 @@ export const InquiryForm: React.FC<InquiryFormProps> = ({ initialProduct, initia
                       busyLabel={checking ? 'Wird geprüft …' : progress ? progress : 'Wird gesendet …'}
                     />
                     <p className="mt-3 text-sm text-fg-muted">
-                      Ihre Anfrage wird direkt an uns übermittelt. Bitte geben Sie Ihre E-Mail-Adresse für unsere Rückmeldung an.
+                      Ihre Anfrage geht direkt an mich. Bitte geben Sie Ihre E-Mail-Adresse für meine Rückmeldung an.
                     </p>
                   </div>
                 </motion.form>

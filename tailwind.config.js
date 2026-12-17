@@ -4,21 +4,21 @@ export default {
   theme: {
     extend: {
       colors: {
-        // Seite ist durchgehend dunkel, abgeleitet vom Logo
-        bg: '#040B1D',          // Seitengrund
-        surface: '#0A1731',     // Flächen, Karten
-        'surface-2': '#0F2044', // gehobene Flächen, Hover
-        fg: '#E8F1F7',          // Fließtext hell
-        'fg-muted': '#AABAD0',  // Nebentext
-        'fg-subtle': '#91A2BA', // Hinweise, Labels
-        cyan: '#00E5FF',        // einziger Akzent ("Layer" im Logo)
-        'cyan-soft': '#8CF1FF',
-        ink: '#001C47',         // Text auf Cyan
-        navy: '#04112B',
-        deep: '#102C50',
+        // Hell und ruhig: Papierton, dunkle Schrift, Petrol aus dem Logo nur als Akzent
+        bg: '#F6F4EF',          // Seitengrund (warmes Off-White)
+        surface: '#FFFFFF',     // Karten
+        'surface-2': '#EDEAE3', // abgesetzte Flächen
+        fg: '#1C1E20',          // Text
+        'fg-muted': '#4F555B',  // Nebentext
+        'fg-subtle': '#7A8188', // Hinweise, Labels
+        cyan: '#0A7C95',        // Akzent (Petrol, lesbar auf Hell)
+        'cyan-soft': '#DDF0F4',
+        ink: '#FFFFFF',         // Text auf Akzent
+        navy: '#EFECE5',
+        deep: '#E6E2D8',
       },
       fontFamily: {
-        sans: ['"Outfit Variable"', 'system-ui', '-apple-system', 'Segoe UI', 'Roboto', 'Arial', 'sans-serif'],
+        sans: ['"IBM Plex Sans"', 'system-ui', '-apple-system', 'Segoe UI', 'Roboto', 'Arial', 'sans-serif'],
         mono: ['"Geist Mono Variable"', 'ui-monospace', 'SFMono-Regular', 'Menlo', 'monospace'],
       },
       // Radius-System: Flächen 24px, Medien 16px, Bedienelemente 12px

@@ -157,7 +157,7 @@ const ProjectOverlay: React.FC<{ p: Project; onClose: () => void; onInquiry: (to
               </button>
             </Magnetic>
           </motion.div>
-          <span aria-hidden="true" className="absolute left-1/2 top-2 h-1 w-10 -translate-x-1/2 rounded-full bg-white/40 sm:hidden" />
+          <span aria-hidden="true" className="absolute left-1/2 top-2 h-1 w-10 -translate-x-1/2 rounded-full bg-black/40 sm:hidden" />
         </motion.div>
       </div>
     </>
@@ -174,16 +174,16 @@ export const Projects: React.FC<ProjectsProps> = ({ onInquiry }) => {
     <section id="projekte" className="relative">
       <div className="mx-auto max-w-7xl px-5 py-24 md:px-8 md:py-32">
         <Reveal>
-          <h2 className="max-w-4xl text-[clamp(2.6rem,5.5vw,4.8rem)] font-semibold leading-[1.04] tracking-[-.045em]">
-            Nicht nur gedruckt. Gelöst.
+          <h2 className="text-[clamp(2rem,3.6vw,3rem)] font-semibold leading-tight tracking-[-.02em]">
+            Arbeiten aus der Werkstatt
           </h2>
           <p className="mt-5 max-w-[60ch] text-lg leading-relaxed text-fg-muted">
-            Ausgewählte Arbeiten aus Konstruktion und Fertigung. Jedes Projekt beginnt mit einer konkreten Aufgabe.
+            Eine Auswahl von Teilen, die ich für Kunden konstruiert und gedruckt habe. Klicken Sie auf ein Bild für die Großansicht.
           </p>
 
           {/* Umschalter mit gleitendem Hintergrund */}
           <div
-            className="mt-10 inline-flex w-full border-b border-white/20 pb-2 sm:w-auto"
+            className="mt-10 inline-flex w-full border-b border-black/20 pb-2 sm:w-auto"
             role="tablist"
             aria-label="Kundengruppe"
           >
@@ -231,7 +231,7 @@ export const Projects: React.FC<ProjectsProps> = ({ onInquiry }) => {
 
               <ul className="mt-6 flex flex-wrap gap-2">
                 {g.chips.map((c) => (
-                  <li key={c} className="rounded-full border border-white/10 px-3.5 py-1.5 text-sm text-fg/85">
+                  <li key={c} className="rounded-full border border-black/10 px-3.5 py-1.5 text-sm text-fg/85">
                     {c}
                   </li>
                 ))}

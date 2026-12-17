@@ -18,17 +18,17 @@ const MAPS_URL = 'https://www.google.com/maps/search/?api=1&query=LayerForm+Barg
 
 export const ConsultationHub: React.FC<ConsultationHubProps> = ({ onInquiryClick }) => (
   <section id="kontakt" className="px-3 py-16 md:px-6 md:py-24">
-    <Reveal className="relative mx-auto max-w-7xl overflow-hidden rounded-panel bg-gradient-to-br from-deep via-navy to-surface shadow-[inset_0_1px_0_rgba(255,255,255,.08)]">
+    <Reveal className="relative mx-auto max-w-7xl overflow-hidden rounded-panel bg-surface shadow-[0_0_0_1px_rgba(28,30,32,.08)]">
       <div className="layer-lines pointer-events-none absolute inset-0" aria-hidden="true" />
       <div className="relative grid gap-14 px-6 py-14 md:px-12 md:py-20 lg:grid-cols-12 lg:gap-10">
         <div className="lg:col-span-7">
-          <h2 className="max-w-[16ch] text-4xl font-semibold leading-[1.04] md:text-6xl">
-            Erzählen Sie uns, was Sie brauchen.
+          <h2 className="max-w-[18ch] text-4xl font-semibold leading-[1.08] tracking-[-.02em] md:text-5xl">
+            Erzählen Sie mir, was Sie brauchen.
           </h2>
           <p className="mt-6 max-w-[44ch] text-lg leading-relaxed text-fg/75">
-            Eine kurze Beschreibung, ein Foto, eine Skizze oder eine Datei reicht für eine erste Einschätzung.
+            Eine kurze Beschreibung, ein Foto, eine Skizze oder eine Datei reicht mir für eine erste Einschätzung. Ich melde mich persönlich bei Ihnen.
           </p>
-          <button onClick={onInquiryClick} className="btn-primary mt-10">Projekt anfragen</button>
+          <button onClick={onInquiryClick} className="btn-primary mt-10">Anfrage stellen</button>
           <p className="mt-5 text-sm text-fg-muted"><a href="/kontakt" className="underline underline-offset-4 hover:text-cyan">Kontakt, Abholung und Projektvorbereitung</a></p>
 
           <a
@@ -43,7 +43,7 @@ export const ConsultationHub: React.FC<ConsultationHubProps> = ({ onInquiryClick
         </div>
 
         <div className="lg:col-span-5 lg:self-center">
-          <ul className="divide-y divide-white/10 border-y border-white/10">
+          <ul className="divide-y divide-black/10 border-y border-black/10">
             {CHANNELS.map(({ icon: Icon, label, value, href }) => (
               <li key={label}>
                 <a
@@ -76,7 +76,7 @@ export const ConsultationHub: React.FC<ConsultationHubProps> = ({ onInquiryClick
                 target="_blank"
                 rel="noopener noreferrer"
                 aria-label={`LayerForm auf ${name}`}
-                className="flex items-center gap-2 rounded-full border border-white/15 py-2 pl-3 pr-4 text-[15px] font-medium transition-colors hover:border-white/40 active:scale-[.97]"
+                className="flex items-center gap-2 rounded-full border border-black/15 py-2 pl-3 pr-4 text-[15px] font-medium transition-colors hover:border-black/40 active:scale-[.97]"
               >
                 <Icon size={19} className="text-cyan" aria-hidden="true" />
                 {handle}

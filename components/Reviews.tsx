@@ -79,7 +79,7 @@ const ReviewCard: React.FC<{ review: GoogleReview; delay: number }> = ({ review,
         </button>
       )}
       <footer className="mt-5 flex items-center gap-3">
-        <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-white/[.06] text-sm font-semibold text-fg-muted">
+        <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-black/[.06] text-sm font-semibold text-fg-muted">
           {initials}
         </span>
         <span>

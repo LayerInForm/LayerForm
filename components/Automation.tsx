@@ -43,10 +43,10 @@ const USE_CASES = [
 ];
 
 const STEPS = [
-  { title: 'Kostenloses Erstgespräch', text: '30 Minuten per Telefon oder Video. Sie erzählen, wo es hakt, wir zeigen, was möglich ist.' },
-  { title: 'Prozess-Check', text: 'Wir nehmen Ihre Abläufe auf und zeigen, wo sich Automatisierung wirklich lohnt. Danach bekommen Sie ein klares Angebot.' },
-  { title: 'Umsetzung', text: 'Wir bauen die Abläufe in Ihren Programmen, testen mit echten Fällen und passen an, bis alles sitzt.' },
-  { title: 'Übergabe & Betreuung', text: 'Kurze Einweisung und Dokumentation. Auf Wunsch kümmern wir uns weiter um Pflege und Erweiterungen.' },
+  { title: 'Kostenloses Erstgespräch', text: '30 Minuten per Telefon oder Video. Sie erzählen, wo es hakt, ich zeige, was möglich ist.' },
+  { title: 'Prozess-Check', text: 'Ich nehme Ihre Abläufe auf und zeige, wo sich Automatisierung wirklich lohnt. Danach bekommen Sie ein klares Angebot.' },
+  { title: 'Umsetzung', text: 'Ich baue die Abläufe in Ihren Programmen, testen mit echten Fällen und passen an, bis alles sitzt.' },
+  { title: 'Übergabe & Betreuung', text: 'Kurze Einweisung und Dokumentation. Auf Wunsch kümmere ich mich weiter um Pflege und Erweiterungen.' },
 ];
 
 const IT_SERVICES = [
@@ -68,21 +68,18 @@ export const Automation: React.FC<AutomationProps> = ({ onInquiry }) => (
     <div className="pointer-events-none absolute inset-0" aria-hidden="true" />
     <div className="relative mx-auto max-w-7xl px-5 py-24 md:px-8 md:py-32">
       <Reveal>
-        <span className="inline-flex items-center gap-2 border-b border-cyan pb-2 text-xs font-semibold uppercase tracking-[.18em] text-cyan">
-          Automatisierung &amp; IT-Service
-        </span>
-        <h2 className="mt-7 max-w-[16ch] text-[clamp(3rem,6vw,6rem)] font-semibold leading-[.98] tracking-[-.06em]">
-          Abläufe, die von selbst laufen.
+        <h2 className="max-w-[24ch] text-[clamp(2rem,3.6vw,3rem)] font-semibold leading-tight tracking-[-.02em]">
+          Automatisierung und IT-Service für kleine Betriebe
         </h2>
         <p className="mt-5 max-w-[60ch] text-lg leading-relaxed text-fg-muted">
-          Für Start-ups und kleine Unternehmen: Wir automatisieren wiederkehrende Aufgaben, verbinden Ihre Programme und bringen
-          KI sinnvoll in den Alltag. Damit Sie Zeit für Kunden und Wachstum haben, statt für Copy-Paste und Zettelwirtschaft.
+          Neben dem 3D-Druck richte ich für Selbstständige und kleine Unternehmen Abläufe ein, die sonst Zeit fressen: Anfragen erfassen,
+          Angebote vorbereiten, Programme verbinden. Mein eigenes Anfrage- und Auftragssystem läuft genau so.
         </p>
       </Reveal>
 
       {/* Beispiel-Ablauf */}
       <Reveal delay={0.05}>
-        <div className="mt-12 rounded-panel bg-gradient-to-br from-deep to-surface p-6 shadow-[inset_0_1px_0_rgba(255,255,255,.08)] md:p-8">
+        <div className="mt-12 rounded-panel bg-surface p-6 shadow-[0_0_0_1px_rgba(28,30,32,.08)] md:p-8">
           <p className="text-sm font-semibold text-fg-muted">Beispiel für einen strukturierten Anfrageprozess:</p>
           <ol className="mt-5 flex flex-col gap-2 md:flex-row md:items-center md:gap-0">
             {FLOW.map((step, i) => (
@@ -98,13 +95,13 @@ export const Automation: React.FC<AutomationProps> = ({ onInquiry }) => (
             ))}
           </ol>
           <p className="mt-5 text-[15px] leading-relaxed text-fg/75">
-            Ein möglicher Ablauf – die einzelnen Schritte stimmen wir auf Ihre Programme und Anforderungen ab.
+            So läuft es bei LayerForm selbst. Bei Ihnen passe ich die Schritte an Ihre Programme an.
           </p>
         </div>
       </Reveal>
 
       {/* Einsatzbereiche */}
-      <div className="mt-10 grid gap-px overflow-hidden rounded-xl border border-white/10 bg-white/10 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="mt-10 grid gap-px overflow-hidden rounded-xl border border-black/10 bg-black/10 sm:grid-cols-2 lg:grid-cols-3">
         {USE_CASES.map(({ icon: Icon, title, text }, i) => (
           <Reveal key={title} delay={0.04 * i}>
             <article className="flex h-full flex-col bg-bg p-7 md:p-9">
@@ -119,8 +116,8 @@ export const Automation: React.FC<AutomationProps> = ({ onInquiry }) => (
       {/* Ablauf und IT-Service */}
       <div className="mt-6 grid gap-4 lg:grid-cols-12 md:gap-5">
         <Reveal className="lg:col-span-7">
-          <article className="h-full rounded-panel border border-white/[.07] bg-surface p-7 md:p-9">
-            <h3 className="text-2xl font-semibold">So arbeiten wir</h3>
+          <article className="h-full rounded-panel border border-black/[.07] bg-surface p-7 md:p-9">
+            <h3 className="text-2xl font-semibold">So arbeite ich</h3>
             <ol className="mt-6 space-y-5">
               {STEPS.map((s, i) => (
                 <li key={s.title} className="flex gap-4">
@@ -136,11 +133,11 @@ export const Automation: React.FC<AutomationProps> = ({ onInquiry }) => (
         </Reveal>
 
         <Reveal delay={0.06} className="lg:col-span-5">
-          <article className="flex h-full flex-col rounded-panel bg-gradient-to-br from-deep to-surface p-7 md:p-9">
+          <article className="flex h-full flex-col rounded-panel bg-surface-2 p-7 md:p-9">
             <Desktop size={28} className="text-cyan" aria-hidden="true" />
             <h3 className="mt-5 text-2xl font-semibold">IT-Service</h3>
             <p className="mt-2 leading-relaxed text-fg/75">
-              Keine eigene IT-Abteilung? Wir sind Ihr Ansprechpartner für die Technik im Hintergrund.
+              Keine eigene IT-Abteilung? Ich bin Ihr Ansprechpartner für die Technik im Hintergrund.
             </p>
             <ul className="mt-5 space-y-2.5">
               {IT_SERVICES.map((s) => (
@@ -156,12 +153,12 @@ export const Automation: React.FC<AutomationProps> = ({ onInquiry }) => (
 
       {/* Werkzeuge und Abschluss */}
       <Reveal delay={0.04}>
-        <div className="mt-6 flex flex-col gap-6 rounded-panel border border-white/[.07] bg-surface p-7 md:flex-row md:items-center md:justify-between md:p-9">
+        <div className="mt-6 flex flex-col gap-6 rounded-panel border border-black/[.07] bg-surface p-7 md:flex-row md:items-center md:justify-between md:p-9">
           <div className="min-w-0">
-            <p className="text-sm font-semibold text-fg-muted">Wir arbeiten mit den Programmen, die Sie schon nutzen:</p>
+            <p className="text-sm font-semibold text-fg-muted">Ich arbeite mit Programmen, die Sie wahrscheinlich schon nutzen:</p>
             <ul className="mt-3 flex flex-wrap gap-2">
               {TOOLS.map((t) => (
-                <li key={t} className="rounded-full border border-white/10 px-3 py-1.5 text-sm text-fg/85">{t}</li>
+                <li key={t} className="rounded-full border border-black/10 px-3 py-1.5 text-sm text-fg/85">{t}</li>
               ))}
             </ul>
           </div>

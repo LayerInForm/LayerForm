@@ -139,7 +139,7 @@ export const Navbar: React.FC<NavbarProps> = ({ currentView, setView }) => {
             type="button"
             onMouseEnter={() => setSel(i)}
             onClick={() => go(t)}
-            className={`flex w-full items-center justify-between gap-3 rounded-xl px-3.5 py-2.5 text-left transition-colors ${i === sel ? 'bg-white/[.08]' : ''}`}
+            className={`flex w-full items-center justify-between gap-3 rounded-xl px-3.5 py-2.5 text-left transition-colors ${i === sel ? 'bg-black/[.08]' : ''}`}
           >
             <span className="min-w-0">
               <span className="block truncate text-[15px] font-medium text-fg">{t.label}</span>
@@ -183,7 +183,7 @@ export const Navbar: React.FC<NavbarProps> = ({ currentView, setView }) => {
               const inner = (
                 <>
                   {pillZiel === item.label && (
-                    <motion.span layoutId="nav-pill" className="absolute inset-0 rounded-full bg-white/[.09] shadow-[inset_0_1px_0_rgba(255,255,255,.08)]" transition={reduce ? { duration: 0 } : SPRING} />
+                    <motion.span layoutId="nav-pill" className="absolute inset-0 rounded-full bg-black/[.09] shadow-[inset_0_1px_0_rgba(255,255,255,.08)]" transition={reduce ? { duration: 0 } : SPRING} />
                   )}
                   <span className="relative flex items-center gap-1">{item.label}{item.href && <ArrowUpRight size={14} weight="bold" aria-hidden="true" />}</span>
                 </>
@@ -210,7 +210,7 @@ export const Navbar: React.FC<NavbarProps> = ({ currentView, setView }) => {
                 initial={false}
                 animate={{ width: suche ? 250 : 44 }}
                 transition={reduce ? { duration: 0 } : { type: 'spring', stiffness: 420, damping: 34 }}
-                className={`flex h-11 items-center overflow-hidden rounded-full border transition-colors ${suche ? 'border-cyan/50 bg-bg/70' : 'border-transparent hover:bg-white/[.07]'}`}
+                className={`flex h-11 items-center overflow-hidden rounded-full border transition-colors ${suche ? 'border-cyan/50 bg-bg/70' : 'border-transparent hover:bg-black/[.07]'}`}
               >
                 <button type="button" onClick={() => setSuche((s) => !s)} aria-label={suche ? 'Suche schließen' : 'Website durchsuchen'} aria-expanded={suche} className="grid h-11 w-11 shrink-0 place-items-center text-fg-muted hover:text-fg">
                   <IconSwap swapKey={suche ? 'x' : 'lupe'}>{suche ? <X size={18} weight="bold" aria-hidden="true" /> : <MagnifyingGlass size={19} weight="bold" aria-hidden="true" />}</IconSwap>
@@ -252,7 +252,7 @@ export const Navbar: React.FC<NavbarProps> = ({ currentView, setView }) => {
 
           <button
             ref={menuBtn}
-            className="relative -mr-1 grid h-11 w-11 place-items-center rounded-full text-fg transition-colors hover:bg-white/10 md:hidden"
+            className="relative -mr-1 grid h-11 w-11 place-items-center rounded-full text-fg transition-colors hover:bg-black/10 md:hidden"
             onClick={() => setOpen((o) => !o)}
             aria-expanded={open}
             aria-controls="mobile-menu"
@@ -283,7 +283,7 @@ export const Navbar: React.FC<NavbarProps> = ({ currentView, setView }) => {
             style={{ transformOrigin: origin }}
             className="liquid-glass pointer-events-auto absolute inset-x-2.5 top-[4.9rem] rounded-[1.6rem] p-3 md:hidden"
           >
-            <label className="flex h-12 items-center gap-2.5 rounded-2xl border border-white/10 bg-bg/60 px-4">
+            <label className="flex h-12 items-center gap-2.5 rounded-2xl border border-black/10 bg-bg/60 px-4">
               <MagnifyingGlass size={18} className="text-fg-subtle" aria-hidden="true" />
               <input value={q} onChange={(e) => { setQ(e.target.value); setSel(0); }} onKeyDown={suchTasten} placeholder="Website durchsuchen …" aria-label="Website durchsuchen" className="h-full min-w-0 flex-1 bg-transparent text-base text-fg outline-none placeholder:text-fg-subtle" />
             </label>
@@ -296,7 +296,7 @@ export const Navbar: React.FC<NavbarProps> = ({ currentView, setView }) => {
                       target={item.href ? '_blank' : undefined}
                       rel={item.href ? 'noopener noreferrer' : undefined}
                       onClick={(event) => { if (item.href) { setOpen(false); return; } if (!event.ctrlKey && !event.metaKey) { event.preventDefault(); go(item); } }}
-                      className="flex w-full items-center gap-1.5 rounded-2xl px-4 py-3.5 text-lg font-medium text-fg active:bg-white/10"
+                      className="flex w-full items-center gap-1.5 rounded-2xl px-4 py-3.5 text-lg font-medium text-fg active:bg-black/10"
                     >
                       {item.label} {item.href && <ArrowUpRight size={16} weight="bold" aria-hidden="true" />}
                     </a>
@@ -314,11 +314,11 @@ export const Navbar: React.FC<NavbarProps> = ({ currentView, setView }) => {
       <AnimatePresence>
         {tief && !open && currentView === 'home' && (
           <motion.div
-            className="pointer-events-auto fixed inset-x-3 bottom-[calc(58px+env(safe-area-inset-bottom))] md:hidden"
+            className="pointer-events-auto fixed inset-x-3 bottom-[calc(12px+env(safe-area-inset-bottom))] md:hidden"
             initial={reduce ? { opacity: 0 } : { opacity: 0, y: 40 }} animate={{ opacity: 1, y: 0 }} exit={reduce ? { opacity: 0 } : { opacity: 0, y: 40 }}
             transition={{ type: 'spring', stiffness: 420, damping: 34 }}
           >
-            <button onClick={() => setView('inquiry')} className="btn-primary h-14 w-full rounded-2xl text-base shadow-[0_12px_32px_-8px_rgba(0,229,255,.45)]">
+            <button onClick={() => setView('inquiry')} className="btn-primary h-14 w-full rounded-2xl text-base shadow-[0_12px_32px_-8px_rgba(10,124,149,.45)]">
               Projekt anfragen <ArrowUpRight size={16} weight="bold" aria-hidden="true" />
             </button>
           </motion.div>
