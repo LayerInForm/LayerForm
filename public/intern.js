@@ -32,14 +32,14 @@ const intlPhone = (t) => { let d = String(t || '').replace(/[^\d+]/g, ''); if (d
 const uid = (p) => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 
 const STATUS = [
-  { id: 'anfrage', label: 'Anfrage', color: '#00E5FF' },
-  { id: 'angebot', label: 'Angebot', color: '#5AB8FF' },
-  { id: 'rechnung', label: 'Rechnung', color: '#FF9EDB' },
-  { id: 'bezahlt', label: 'Bezahlt', color: '#7CF0B4' },
-  { id: 'druck', label: 'Im Druck', color: '#B9A8FF' },
-  { id: 'versandbereit', label: 'Versandbereit', color: '#FFD27A' },
-  { id: 'abgeschlossen', label: 'Abgeschlossen', color: '#72839C' },
-  { id: 'abgesagt', label: 'Abgesagt', color: '#FFB4A9' },
+  { id: 'anfrage', label: 'Anfrage', color: '#0A8FB0' },
+  { id: 'angebot', label: 'Angebot', color: '#3B82F6' },
+  { id: 'rechnung', label: 'Rechnung', color: '#DB2777' },
+  { id: 'bezahlt', label: 'Bezahlt', color: '#10B981' },
+  { id: 'druck', label: 'Im Druck', color: '#7C3AED' },
+  { id: 'versandbereit', label: 'Versandbereit', color: '#F59E0B' },
+  { id: 'abgeschlossen', label: 'Abgeschlossen', color: '#94A3B8' },
+  { id: 'abgesagt', label: 'Abgesagt', color: '#EF4444' },
 ];
 const ORDER = Object.fromEntries(STATUS.map((s, i) => [s.id, i]));
 const SL = (id) => STATUS[ORDER[id]] || STATUS[0];
@@ -62,6 +62,7 @@ const ICON = {
   x: '<svg class="i" viewBox="0 0 256 256"><path d="M205.66 194.34a8 8 0 0 1-11.32 11.32L128 139.31l-66.34 66.35a8 8 0 0 1-11.32-11.32L116.69 128 50.34 61.66a8 8 0 0 1 11.32-11.32L128 116.69l66.34-66.35a8 8 0 0 1 11.32 11.32L139.31 128Z"/></svg>',
   chev: '<svg class="i chev" viewBox="0 0 256 256"><path d="m213.66 101.66-80 80a8 8 0 0 1-11.32 0l-80-80a8 8 0 0 1 11.32-11.32L128 164.69l74.34-74.35a8 8 0 0 1 11.32 11.32Z"/></svg>',
   arrow: '<svg class="i" viewBox="0 0 256 256"><path d="m221.66 133.66-72 72a8 8 0 0 1-11.32-11.32L196.69 136H40a8 8 0 0 1 0-16h156.69l-58.35-58.34a8 8 0 0 1 11.32-11.32l72 72a8 8 0 0 1 0 11.32Z"/></svg>',
+  link: '<svg viewBox="0 0 256 256" class="i"><path d="M137.54 186.36a8 8 0 0 1 0 11.31l-9.94 10a56 56 0 0 1-79.22-79.27l24.12-24.12a56 56 0 0 1 76.81-2.28 8 8 0 1 1-10.64 12 40 40 0 0 0-54.85 1.63L59.7 139.72a40 40 0 0 0 56.58 56.58l9.94-9.94a8 8 0 0 1 11.32 0Zm70.08-138a56.08 56.08 0 0 0-79.22 0l-9.94 9.95a8 8 0 0 0 11.32 11.31l9.94-9.94a40 40 0 0 1 56.58 56.58l-24.12 24.14a40 40 0 0 1-54.85 1.6 8 8 0 1 0-10.64 12 56 56 0 0 0 76.81-2.26l24.12-24.12a56.08 56.08 0 0 0 0-79.24Z"/></svg>',
   box: '<svg viewBox="0 0 256 256" class="i"><path d="m223.68 66.15-88-48.15a15.88 15.88 0 0 0-15.36 0l-88 48.17a16 16 0 0 0-8.32 14v95.64a16 16 0 0 0 8.32 14l88 48.17a15.88 15.88 0 0 0 15.36 0l88-48.17a16 16 0 0 0 8.32-14V80.18a16 16 0 0 0-8.32-14.03ZM128 32l80.34 44L128 120 47.66 76ZM40 90l80 43.78v85.79l-80-43.75Zm96 129.57v-85.75L216 90v85.78Z"/></svg>',
   clip: '<svg class="i" viewBox="0 0 256 256"><path d="M209.66 122.34a8 8 0 0 1 0 11.32l-82.05 82a56 56 0 0 1-79.2-79.21l99.26-100.72a40 40 0 1 1 56.61 56.55L105 193a24 24 0 1 1-34-34l83.3-84.62a8 8 0 1 1 11.4 11.22l-83.31 84.71a8 8 0 1 0 11.27 11.36L192.93 81A24 24 0 1 0 159 47L59.76 147.68a40 40 0 1 0 56.53 56.62l82.06-82a8 8 0 0 1 11.31.04Z"/></svg>',
 };
@@ -443,9 +444,11 @@ function anfrageDetails(a) {
   const nachricht = a.anfrage?.nachricht || (!a.anfrage ? a.notiz : '');
   const platten = Array.isArray(a.anfrage?.platten) ? a.anfrage.platten : [];
   const dateien = [...(a.dateien || []), ...(a.anhaenge || [])].filter((d) => d && /^https:\/\//i.test(String(d.url || '')));
+  const links = (Array.isArray(a.anfrage?.links) ? a.anfrage.links : []).map(String).filter((l) => /^https?:\/\/[^\s"'<>]+$/i.test(l));
   return `${felder.length ? `<div class="fields">${felder.map(([l, v]) => `<div class="field"><span>${esc(l)}</span><b>${esc(v)}</b></div>`).join('')}</div>` : ''}
     ${platten.length ? `<div><span class="lbl">Teile aus dem Preisrechner</span><table class="pos"><thead><tr><th>Platte</th><th>Teile</th></tr></thead><tbody>${platten.map((p) => `<tr><td>${esc(p.plate)}</td><td style="text-align:left">${(p.items || []).map((i) => `${esc(i.qty)} × ${esc(i.name)}`).join('<br>')}</td></tr>`).join('')}</tbody></table></div>` : ''}
     ${nachricht ? `<div><span class="lbl">Nachricht des Kunden</span><div class="msgbox">${esc(nachricht)}</div></div>` : ''}
+    ${links.length ? `<div><span class="lbl">Links</span><div class="files">${links.map((l) => `<a href="${esc(l)}" target="_blank" rel="noopener noreferrer">${ICON.link || ''}<span>${esc(l.replace(/^https?:\/\//, ''))}</span></a>`).join('')}</div></div>` : ''}
     ${dateien.length ? `<div><span class="lbl">Dateien</span><div class="files">${dateien.map((d) => `<a href="${esc(d.url)}" target="_blank" rel="noopener noreferrer">${ICON.clip}<span>${esc(d.name || 'Datei')}</span></a>`).join('')}</div></div>` : ''}`;
 }
 function renderAnfragen() {
@@ -469,7 +472,7 @@ function renderAnfragen() {
       const open = AF.open.has(a.id);
       const preview = a.anfrage?.nachricht || a.anliegen || '';
       return `<div class="inq${open ? ' open' : ''}" data-id="${esc(a.id)}">
-        <button class="inq-head" data-toggle aria-expanded="${open}">${a.neu ? '<span class="new-dot" title="neu"></span>' : `<span class="dot" style="background:${AF.status === 'alle' ? SL(a.status).color : 'rgba(232,241,247,.18)'}"></span>`}
+        <button class="inq-head" data-toggle aria-expanded="${open}">${a.neu ? '<span class="new-dot" title="neu"></span>' : `<span class="dot" style="background:${AF.status === 'alle' ? SL(a.status).color : 'rgba(17,28,46,.18)'}"></span>`}
           <span class="who"><b>${esc(a.name || a.email || 'Unbekannt')}${a.firma ? ` <span class="note">· ${esc(a.firma)}</span>` : ''}</b><small>${esc(String(preview).replace(/\s+/g, ' ').slice(0, 140))}</small></span>
           <span class="meta">${AF.status === 'alle' ? `<span class="chip">${esc(SL(a.status).label)}</span>` : ''}<span class="chip">${esc(a.kanal || '–')}</span>${a.betrag ? `<span class="chip cy">${esc(euro(a.betrag))}</span>` : ''}${(a.dateien || []).length ? `<span class="chip">${ICON.clip}${(a.dateien || []).length}</span>` : ''}</span>
           <span class="when">${esc(ago(eingang(a)))}<br>${ICON.chev}</span></button>

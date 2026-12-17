@@ -70,7 +70,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       const dateien = (Array.isArray(b.dateien) ? b.dateien : []).slice(0, 20)
         .map((d) => ({ name: clip((d as { name?: unknown })?.name, 160), url: clip((d as { url?: unknown })?.url, 600) }))
         .filter((d) => d.name && /^https:\/\/[\w.-]+\.public\.blob\.vercel-storage\.com\//.test(d.url));
-      const links = clip(b.links, 2000).split(/\s+/).filter((l) => /^https?:\/\/\S+$/i.test(l)).slice(0, 10);
+      const links = [...new Set(clip(b.links, 2000).split(/[\s,;]+/).map((l) => l.replace(/[).,]+$/, ''))
+        .filter((l) => /^(https?:\/\/)?([a-z0-9-]+\.)+[a-z]{2,}(\/[^\s"'<>]*)?$/i.test(l))
+        .map((l) => (/^https?:\/\//i.test(l) ? l : 'https://' + l)))].slice(0, 10);
       const dateienFehlgeschlagen = Math.max(0, Math.min(20, Number(b.dateienFehlgeschlagen) || 0));
       const jetzt = new Date().toISOString();
       const store = inquiryStore();
