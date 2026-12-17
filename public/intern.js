@@ -63,6 +63,10 @@ const ICON = {
   chev: '<svg class="i chev" viewBox="0 0 256 256"><path d="m213.66 101.66-80 80a8 8 0 0 1-11.32 0l-80-80a8 8 0 0 1 11.32-11.32L128 164.69l74.34-74.35a8 8 0 0 1 11.32 11.32Z"/></svg>',
   arrow: '<svg class="i" viewBox="0 0 256 256"><path d="m221.66 133.66-72 72a8 8 0 0 1-11.32-11.32L196.69 136H40a8 8 0 0 1 0-16h156.69l-58.35-58.34a8 8 0 0 1 11.32-11.32l72 72a8 8 0 0 1 0 11.32Z"/></svg>',
   link: '<svg viewBox="0 0 256 256" class="i"><path d="M137.54 186.36a8 8 0 0 1 0 11.31l-9.94 10a56 56 0 0 1-79.22-79.27l24.12-24.12a56 56 0 0 1 76.81-2.28 8 8 0 1 1-10.64 12 40 40 0 0 0-54.85 1.63L59.7 139.72a40 40 0 0 0 56.58 56.58l9.94-9.94a8 8 0 0 1 11.32 0Zm70.08-138a56.08 56.08 0 0 0-79.22 0l-9.94 9.95a8 8 0 0 0 11.32 11.31l9.94-9.94a40 40 0 0 1 56.58 56.58l-24.12 24.14a40 40 0 0 1-54.85 1.6 8 8 0 1 0-10.64 12 56 56 0 0 0 76.81-2.26l24.12-24.12a56.08 56.08 0 0 0 0-79.24Z"/></svg>',
+  cal: '<svg viewBox="0 0 256 256" class="i"><path d="M208 32h-24v-8a8 8 0 0 0-16 0v8H88v-8a8 8 0 0 0-16 0v8H48a16 16 0 0 0-16 16v160a16 16 0 0 0 16 16h160a16 16 0 0 0 16-16V48a16 16 0 0 0-16-16ZM72 48v8a8 8 0 0 0 16 0v-8h80v8a8 8 0 0 0 16 0v-8h24v32H48V48Zm136 160H48V96h160v112Z"/></svg>',
+  user: '<svg viewBox="0 0 256 256" class="i"><path d="M230.92 212c-15.23-26.33-38.7-45.21-66.09-54.16a72 72 0 1 0-73.66 0c-27.39 8.94-50.86 27.82-66.09 54.16a8 8 0 1 0 13.85 8c18.84-32.56 52.14-52 89.07-52s70.23 19.44 89.07 52a8 8 0 1 0 13.85-8ZM72 96a56 56 0 1 1 56 56 56.06 56.06 0 0 1-56-56Z"/></svg>',
+  mail: '<svg viewBox="0 0 256 256" class="i"><path d="M224 48H32a8 8 0 0 0-8 8v136a16 16 0 0 0 16 16h176a16 16 0 0 0 16-16V56a8 8 0 0 0-8-8Zm-20.57 16L128 133.15 52.57 64ZM216 192H40V74.19l82.59 75.71a8 8 0 0 0 10.82 0L216 74.19V192Z"/></svg>',
+  note: '<svg viewBox="0 0 256 256" class="i"><path d="m227.31 73.37-44.68-44.69a16 16 0 0 0-22.63 0L36.69 152A15.86 15.86 0 0 0 32 163.31V208a16 16 0 0 0 16 16h44.69a15.86 15.86 0 0 0 11.31-4.69L227.31 96a16 16 0 0 0 0-22.63ZM92.69 208H48v-44.69l88-88L180.69 120ZM192 108.68 147.31 64l24-24L216 84.68Z"/></svg>',
   box: '<svg viewBox="0 0 256 256" class="i"><path d="m223.68 66.15-88-48.15a15.88 15.88 0 0 0-15.36 0l-88 48.17a16 16 0 0 0-8.32 14v95.64a16 16 0 0 0 8.32 14l88 48.17a15.88 15.88 0 0 0 15.36 0l88-48.17a16 16 0 0 0 8.32-14V80.18a16 16 0 0 0-8.32-14.03ZM128 32l80.34 44L128 120 47.66 76ZM40 90l80 43.78v85.79l-80-43.75Zm96 129.57v-85.75L216 90v85.78Z"/></svg>',
   clip: '<svg class="i" viewBox="0 0 256 256"><path d="M209.66 122.34a8 8 0 0 1 0 11.32l-82.05 82a56 56 0 0 1-79.2-79.21l99.26-100.72a40 40 0 1 1 56.61 56.55L105 193a24 24 0 1 1-34-34l83.3-84.62a8 8 0 1 1 11.4 11.22l-83.31 84.71a8 8 0 1 0 11.27 11.36L192.93 81A24 24 0 1 0 159 47L59.76 147.68a40 40 0 1 0 56.53 56.62l82.06-82a8 8 0 0 1 11.31.04Z"/></svg>',
 };
@@ -519,51 +523,103 @@ $('v-anfragen').addEventListener('click', async (e) => {
   else if (act === 'absage') { if (confirm(`Anfrage von ${a.name || a.email} als abgesagt markieren?`)) { try { await setStatus(a, 'abgesagt'); toast('Als abgesagt markiert'); } catch (err) { toast(errMsg(err), true); } } }
 });
 
-/* ===================== Aufträge ===================== */
-let stageFilter = 'angebot', showDoneCols = false, dragId = null;
-const doneAlle = new Set(); // abgeschlossene Spalten, die komplett angezeigt werden
-const DONE_LIMIT = 4;
-const neuesteZuerst = (a, b) => String(b.statusSeit || b.letzteAktivitaet || '').localeCompare(String(a.statusSeit || a.letzteAktivitaet || ''));
-function spaltenKarten(id, items) {
-  if (!DONE.has(id) || AQ.q || doneAlle.has(id) || items.length <= DONE_LIMIT) return items.map(cardHtml).join('') + (DONE.has(id) && doneAlle.has(id) && items.length > DONE_LIMIT && !AQ.q ? `<button class="link-btn more-btn" data-more="${id}">Weniger anzeigen</button>` : '');
-  return items.slice(0, DONE_LIMIT).map(cardHtml).join('') + `<button class="link-btn more-btn" data-more="${id}">Alle ${items.length} anzeigen</button>`;
+/* ===================== Aufträge (Board wie HubSpot) ===================== */
+const PHASEN = [
+  { id: 'anfrage', label: 'Neue Anfrage', st: ['anfrage'], p: 10, color: '#0A8FB0' },
+  { id: 'angebot', label: 'Angebot gesendet', st: ['angebot'], p: 40, color: '#3B82F6' },
+  { id: 'rechnung', label: 'Zusage – Rechnung gestellt', st: ['rechnung'], p: 80, color: '#DB2777' },
+  { id: 'produktion', label: 'Bezahlt – in Produktion', st: ['bezahlt', 'druck', 'versandbereit'], p: 95, color: '#7C3AED', drop: 'bezahlt' },
+  { id: 'gewonnen', label: 'Versendet / abgeholt (gewonnen)', st: ['abgeschlossen'], p: 100, color: '#10B981', drop: 'abgeschlossen' },
+  { id: 'verloren', label: 'Verloren', st: ['abgesagt'], p: 0, color: '#EF4444', drop: 'abgesagt' },
+];
+const phaseVon = (status) => PHASEN.find((p) => p.st.includes(status)) || PHASEN[0];
+let stageFilter = 'angebot', dragId = null;
+const AQ = { q: '', erstellt: 'alle', aktiv: 'alle', abschluss: 'alle', kanal: 'alle', sort: 'aktivitaet', zu: new Set() };
+const ZEITRAUM = [['alle', 'Alle'], ['7', 'Letzte 7 Tage'], ['30', 'Letzte 30 Tage'], ['90', 'Letzte 90 Tage'], ['jahr', 'Dieses Jahr']];
+const SORT = [['aktivitaet', 'Letzte Aktivität'], ['erstellt', 'Erstellungsdatum'], ['betrag', 'Betrag'], ['name', 'Name']];
+const letzteAkt = (c) => c.letzteAktivitaet || c.statusSeit || eingang(c) || '';
+const abschlussVon = (c) => (DONE.has(c.status) ? (c.bezahltAm && c.status === 'abgeschlossen' ? c.bezahltAm : c.statusSeit) : '') || '';
+function imZeitraum(iso, z) {
+  if (z === 'alle') return true;
+  if (!iso) return false;
+  const d = new Date(iso);
+  if (z === 'jahr') return d.getFullYear() === new Date().getFullYear();
+  return Date.now() - d.getTime() <= Number(z) * 86400000;
 }
-const AQ = { q: '' };
+function letzteArt(c) {
+  const n = (c.nachrichten || []).reduce((m, x) => (!m || String(x.datum || '') > String(m.datum || '') ? x : m), null);
+  return n && String(n.datum || '') >= String(letzteAkt(c)).slice(0, 10) ? 'mail' : 'note';
+}
 function cardHtml(c) {
   const idx = ORDER[c.status];
   const nxt = !DONE.has(c.status) ? STATUS[idx + 1] && !DONE.has(STATUS[idx + 1].id) ? STATUS[idx + 1] : (c.status === 'versandbereit' ? SL('abgeschlossen') : null) : null;
   const kn = c.kundennr || kontaktVon(c)?.kundennr;
-  return `<div class="card" draggable="true" data-id="${esc(c.id)}"><button class="card-main" data-open="${esc(c.id)}">
-    <div class="r1"><span class="nm">${c.neu ? '<span class="new-dot" style="display:inline-block;margin-right:6px"></span>' : ''}${esc(c.name || c.email || 'Unbekannt')}</span><span class="amt">${esc(euro(c.betrag))}</span></div>
-    ${c.anliegen ? `<div class="what">${esc(c.anliegen)}</div>` : ''}
-    <div class="meta"><span class="chip">${esc(c.kanal || 'E-Mail')}</span>${kn ? `<span>${esc(kn)}</span>` : ''}${c.rechnungsnr ? `<span class="chip">${esc(c.rechnungsnr)}</span>` : ''}${c.wiedervorlage ? `<span class="chip ${c.wiedervorlage <= todayStr() ? 'warn' : ''}">${esc(dmy(c.wiedervorlage).slice(0, 6))}</span>` : ''}<span>${esc(ago(c.statusSeit || c.letzteAktivitaet))}</span></div></button>
-    ${nxt ? `<button class="next" data-move="${esc(c.id)}" data-to="${nxt.id}">${esc(nxt.label)} ${ICON.arrow}</button>` : ''}</div>`;
+  const titel = [c.anliegen || (c.status === 'anfrage' ? 'Anfrage' : 'Auftrag'), c.name && !String(c.anliegen || '').includes(c.name) ? c.name.split(/\s+/).slice(-1)[0] : ''].filter(Boolean).join(' – ');
+  const akt = letzteAkt(c);
+  const alt = !DONE.has(c.status) && akt && Date.now() - new Date(akt).getTime() > 7 * 86400000;
+  const ph = phaseVon(c.status);
+  const sub = ph.st.length > 1 ? `<span class="chip" style="color:${SL(c.status).color}">${esc(SL(c.status).label)}</span>` : '';
+  const fertig = abschlussVon(c);
+  return `<div class="card hs" draggable="true" data-id="${esc(c.id)}"><button class="card-main" data-open="${esc(c.id)}">
+    <div class="ttl">${c.neu ? '<span class="new-dot"></span>' : ''}<span>${esc(titel)}</span></div>
+    <div class="ln" title="Erstellt">${ICON.cal}<span>${esc(dmy(eingang(c)))}</span></div>
+    ${fertig ? `<div class="ln" title="Abschlussdatum">${ICON.check}<span>${esc(dmy(fertig))}</span></div>` : ''}
+    ${c.betrag ? `<div class="ln amt" title="Betrag"><span class="eur">€</span><span>${esc(euro(c.betrag))}</span></div>` : ''}
+    <div class="ln who" title="Kontakt">${ICON.user}<span>${esc(c.name || c.email || 'Unbekannt')}${c.firma ? ` · ${esc(c.firma)}` : ''}</span></div>
+    ${sub || kn || c.rechnungsnr || c.zahlungNachLieferung || c.wiedervorlage ? `<div class="meta">${sub}<span class="chip">${esc(c.kanal || 'E-Mail')}</span>${kn ? `<span>${esc(kn)}</span>` : ''}${c.rechnungsnr ? `<span class="chip">${esc(c.rechnungsnr)}</span>` : ''}${c.zahlungNachLieferung && !DONE.has(c.status) ? '<span class="chip">auf Rechnung</span>' : ''}${c.wiedervorlage && !DONE.has(c.status) ? `<span class="chip ${c.wiedervorlage <= todayStr() ? 'warn' : ''}">WV ${esc(dmy(c.wiedervorlage).slice(0, 6))}</span>` : ''}</div>` : ''}
+    </button>
+    <div class="card-foot"><span class="act ${alt ? 'alt' : ''}" title="Letzte Aktivität">${letzteArt(c) === 'mail' ? ICON.mail : ICON.note}<span>${esc(ago(akt))}</span></span>
+    ${nxt ? `<button class="next" data-move="${esc(c.id)}" data-to="${nxt.id}" title="Weiter zu ${esc(nxt.label)}">${esc(nxt.label)} ${ICON.arrow}</button>` : ''}</div></div>`;
+}
+function phaseFuss(ph, items) {
+  const summe = sumOf(items);
+  const gew = Math.round(summe * ph.p) / 100;
+  const zweite = ph.id === 'gewonnen' ? `Gewonnen (100 %)` : ph.id === 'verloren' ? 'Verloren (0 %)' : `${esc(euro0(gew))} (${ph.p} %) | Gewichteter Betrag`;
+  return `<div class="col-foot"><span><b>${esc(euro0(summe))}</b> | Gesamtbetrag</span><span>${zweite}</span></div>`;
 }
 function renderAuftraege() {
   const box = $('v-auftraege');
   const q = norm(AQ.q);
-  const list = S.kunden.filter((c) => c.status !== 'anfrage' && (!q || [c.name, c.email, c.telefon, c.anliegen, c.rechnungsnr, c.kundennr, c.firma].some((f) => norm(f).includes(q))));
-  const cols = STATUS.filter((s) => s.id !== 'anfrage' && (showDoneCols || !DONE.has(s.id)));
-  const sortFn = (a, b) => String(b.letzteAktivitaet || '').localeCompare(String(a.letzteAktivitaet || ''));
-  if (!cols.some((s) => s.id === stageFilter)) stageFilter = 'angebot';
-  const stageItems = list.filter((c) => c.status === stageFilter).sort(sortFn);
-  box.innerHTML = `<div class="view-head"><div><h1>Aufträge</h1><p>Vom Angebot bis zum Versand · Karten per Ziehen oder Pfeil weiterschieben</p></div>
-    <div class="actions"><label class="toggle"><input type="checkbox" id="aqDone" ${showDoneCols ? 'checked' : ''}> Abgeschlossene</label><button class="btn sm" data-a="new">+ Auftrag</button></div></div>
-    <div class="toolbar"><input class="search" id="aqSearch" type="search" placeholder="Auftrag, Kunde, Rechnungsnummer …" value="${esc(AQ.q)}" aria-label="Aufträge durchsuchen"></div>
-    <div class="filters stage-pick" style="margin-bottom:12px">${cols.map((s) => `<button data-stage="${s.id}" aria-pressed="${s.id === stageFilter}"><span class="dot" style="background:${s.color}"></span>${esc(s.label)} <span class="note">${list.filter((c) => c.status === s.id).length}</span></button>`).join('')}</div>
-    <div class="stage-list"><div class="cards">${stageItems.length ? spaltenKarten(stageFilter, DONE.has(stageFilter) ? [...stageItems].sort(neuesteZuerst) : stageItems) : '<p class="empty">Keine Aufträge in diesem Schritt.</p>'}</div></div>
-    <div class="board">${cols.map((s) => {
-      const items = list.filter((c) => c.status === s.id).sort(DONE.has(s.id) ? neuesteZuerst : sortFn);
-      return `<section class="col" data-col="${s.id}"><div class="col-head"><span><span class="dot" style="background:${s.color};margin-right:8px"></span>${esc(s.label)}</span><small>${items.length}${sumOf(items) ? ' · ' + esc(euro0(sumOf(items))) : ''}</small></div><div class="cards">${items.length ? spaltenKarten(s.id, items) : '<p class="empty">–</p>'}</div></section>`;
+  const kanaele = [...new Set(S.kunden.map((c) => c.kanal || 'E-Mail'))].sort();
+  const list = S.kunden.filter((c) => (!q || [c.name, c.email, c.telefon, c.anliegen, c.rechnungsnr, c.kundennr, c.firma].some((f) => norm(f).includes(q)))
+    && imZeitraum(eingang(c), AQ.erstellt) && imZeitraum(letzteAkt(c), AQ.aktiv) && (AQ.abschluss === 'alle' || imZeitraum(abschlussVon(c), AQ.abschluss))
+    && (AQ.kanal === 'alle' || (c.kanal || 'E-Mail') === AQ.kanal));
+  const sortFn = {
+    aktivitaet: (a, b) => String(letzteAkt(b)).localeCompare(String(letzteAkt(a))),
+    erstellt: (a, b) => String(eingang(b)).localeCompare(String(eingang(a))),
+    betrag: (a, b) => (Number(b.betrag) || 0) - (Number(a.betrag) || 0),
+    name: (a, b) => String(a.anliegen || a.name || '').localeCompare(String(b.anliegen || b.name || ''), 'de'),
+  }[AQ.sort];
+  const proPhase = (ph) => list.filter((c) => ph.st.includes(c.status)).sort(sortFn);
+  if (!PHASEN.some((p) => p.id === stageFilter)) stageFilter = 'angebot';
+  const sp = PHASEN.find((p) => p.id === stageFilter);
+  const stageItems = proPhase(sp);
+  const sel = (id, opts, val, label) => `<label class="flt ${val !== 'alle' && id !== 'aqSort' ? 'on' : ''}"><span>${label}</span><select id="${id}">${opts.map(([v, l]) => `<option value="${esc(v)}" ${v === val ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></label>`;
+  const aktiveFilter = ['erstellt', 'aktiv', 'abschluss', 'kanal'].some((k) => AQ[k] !== 'alle');
+  box.innerHTML = `<div class="view-head"><div><h1>Aufträge</h1><p>${plural(list.length, 'Auftrag', 'Aufträge')} · ${esc(euro0(sumOf(list.filter((c) => c.status !== 'abgesagt'))))} Gesamtbetrag · Karten ziehen oder mit dem Pfeil weiterschieben</p></div>
+    <div class="actions"><button class="btn sm" data-a="new">+ Auftrag</button></div></div>
+    <div class="toolbar hs-bar"><input class="search" id="aqSearch" type="search" placeholder="Suchen: Auftrag, Kunde, Rechnungsnummer …" value="${esc(AQ.q)}" aria-label="Aufträge durchsuchen">
+      <div class="flts">${sel('aqErstellt', ZEITRAUM, AQ.erstellt, 'Erstellungsdatum')}${sel('aqAktiv', ZEITRAUM, AQ.aktiv, 'Letzte Aktivität')}${sel('aqAbschluss', ZEITRAUM, AQ.abschluss, 'Abschlussdatum')}${sel('aqKanal', [['alle', 'Alle'], ...kanaele.map((k) => [k, k])], AQ.kanal, 'Kanal')}${sel('aqSort', SORT, AQ.sort, 'Sortieren nach')}
+      ${aktiveFilter ? '<button class="link-btn" data-a="reset">Filter zurücksetzen</button>' : ''}</div></div>
+    <div class="filters stage-pick" style="margin-bottom:8px">${PHASEN.map((p) => `<button data-stage="${p.id}" aria-pressed="${p.id === stageFilter}"><span class="dot" style="background:${p.color}"></span>${esc(p.label)} <span class="note">${proPhase(p).length}</span></button>`).join('')}</div>
+    <div class="stage-list"><div class="cards">${stageItems.length ? stageItems.map(cardHtml).join('') : '<p class="empty">Keine Aufträge in dieser Phase.</p>'}</div>${phaseFuss(sp, stageItems)}</div>
+    <div class="board hs-board">${PHASEN.map((p) => {
+      const items = proPhase(p);
+      if (AQ.zu.has(p.id)) return `<section class="col zu" data-col="${p.id}"><button class="col-toggle" data-zu="${p.id}" title="Spalte aufklappen" aria-label="${esc(p.label)} aufklappen"><span class="cnt">${items.length}</span><span class="vlabel">${esc(p.label)}</span></button></section>`;
+      return `<section class="col" data-col="${p.id}"><div class="col-head"><span class="ch-l"><span class="dot" style="background:${p.color}"></span><span class="ch-t" title="${esc(p.label)}">${esc(p.label)}</span><span class="cnt">${items.length}</span></span><button class="icon-btn col-toggle" data-zu="${p.id}" title="Spalte einklappen" aria-label="${esc(p.label)} einklappen">${ICON.chev}</button></div>
+        <div class="cards">${items.length ? items.map(cardHtml).join('') : '<p class="empty">–</p>'}</div>${phaseFuss(p, items)}</section>`;
     }).join('')}</div>`;
 }
 const vA = $('v-auftraege');
 vA.addEventListener('input', (e) => { if (e.target.id === 'aqSearch') { AQ.q = e.target.value; const pos = e.target.selectionStart; renderAuftraege(); const s = $('aqSearch'); s.focus(); s.setSelectionRange(pos, pos); } });
-vA.addEventListener('change', (e) => { if (e.target.id === 'aqDone') { showDoneCols = e.target.checked; renderAuftraege(); } });
+vA.addEventListener('change', (e) => {
+  const map = { aqErstellt: 'erstellt', aqAktiv: 'aktiv', aqAbschluss: 'abschluss', aqKanal: 'kanal', aqSort: 'sort' };
+  if (map[e.target.id]) { AQ[map[e.target.id]] = e.target.value; renderAuftraege(); }
+});
 vA.addEventListener('click', async (e) => {
-  const more = e.target.closest('[data-more]');
-  if (more) { const id = more.dataset.more; if (doneAlle.has(id)) doneAlle.delete(id); else doneAlle.add(id); renderAuftraege(); return; }
+  const zu = e.target.closest('[data-zu]'); if (zu) { const id = zu.dataset.zu; if (AQ.zu.has(id)) AQ.zu.delete(id); else AQ.zu.add(id); renderAuftraege(); return; }
   if (e.target.closest('[data-a="new"]')) { openAuftrag(null); return; }
+  if (e.target.closest('[data-a="reset"]')) { Object.assign(AQ, { erstellt: 'alle', aktiv: 'alle', abschluss: 'alle', kanal: 'alle' }); renderAuftraege(); return; }
   const st = e.target.closest('[data-stage]'); if (st) { stageFilter = st.dataset.stage; renderAuftraege(); return; }
   const mv = e.target.closest('[data-move]'); if (mv) { const c = kunde(mv.dataset.move); if (c) { try { await setStatus(c, mv.dataset.to); } catch (err) { toast(errMsg(err), true); } } return; }
   const o = e.target.closest('[data-open]'); if (o) openAuftrag(o.dataset.open);
@@ -571,7 +627,12 @@ vA.addEventListener('click', async (e) => {
 vA.addEventListener('dragstart', (e) => { const c = e.target.closest('.card'); if (!c) return; dragId = c.dataset.id; c.classList.add('dragging'); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', dragId); });
 vA.addEventListener('dragend', () => { dragId = null; vA.querySelectorAll('.dragging,.drop').forEach((x) => x.classList.remove('dragging', 'drop')); });
 vA.addEventListener('dragover', (e) => { const col = e.target.closest('.col'); if (col && dragId) { e.preventDefault(); vA.querySelectorAll('.col.drop').forEach((x) => x !== col && x.classList.remove('drop')); col.classList.add('drop'); } });
-vA.addEventListener('drop', async (e) => { const col = e.target.closest('.col'); if (!col || !dragId) return; e.preventDefault(); const c = kunde(dragId); dragId = null; col.classList.remove('drop'); if (c && c.status !== col.dataset.col) { try { await setStatus(c, col.dataset.col); } catch (err) { toast(errMsg(err), true); } } });
+vA.addEventListener('drop', async (e) => {
+  const col = e.target.closest('.col'); if (!col || !dragId) return; e.preventDefault();
+  const c = kunde(dragId); dragId = null; col.classList.remove('drop');
+  const ph = PHASEN.find((p) => p.id === col.dataset.col);
+  if (c && ph && !ph.st.includes(c.status)) { try { await setStatus(c, ph.drop || ph.st[0]); } catch (err) { toast(errMsg(err), true); } }
+});
 
 /* Statuswechsel mit automatischen Folgeschritten */
 const FOLGE = {
