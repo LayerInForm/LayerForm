@@ -15,6 +15,7 @@ import { CorporateServices } from './components/CorporateServices';
 import { Automation } from './components/Automation';
 import { CadShowcase } from './components/CadShowcase';
 import { Projects } from './components/Projects';
+import { PrinterIntro } from './components/PrinterIntro';
 import { ConsultationHub } from './components/ConsultationHub';
 import { Impressum, AGB, Datenschutz, Widerruf } from './components/LegalPages';
 
@@ -47,6 +48,8 @@ interface OrderSummary {
 export const viewForPath = (path: string): View => (Object.entries(VIEW_PATH).find(([, value]) => value === path.replace(/\/$/, '') || (path === '/' && value === '/'))?.[0] as View) ?? 'home';
 const App: React.FC<{ initialPath?: string }> = ({ initialPath = '/' }) => {
   const [entryPath] = useState(() => typeof window === 'undefined' ? initialPath : window.location.pathname);
+  // Drucker-Intro nur beim Einstieg über die Startseite
+  const [intro] = useState(() => (typeof window === 'undefined' ? initialPath === '/' : window.location.pathname === '/' && !window.location.hash));
   const [inquiryCompleted, setInquiryCompleted] = useState(false);
   const [currentView, updateView] = useState<View>(() => typeof window === 'undefined' ? viewForPath(initialPath) : HASH_VIEW[window.location.hash] ?? viewForPath(window.location.pathname));
   const setCurrentView = (view: View) => {
@@ -146,6 +149,7 @@ const App: React.FC<{ initialPath?: string }> = ({ initialPath = '/' }) => {
         className="fixed inset-x-0 top-0 z-progress h-[2px] origin-left bg-cyan"
         aria-hidden="true"
       />
+      {intro && <PrinterIntro />}
       <Navbar currentView={currentView} setView={setCurrentView} />
 
       <main id="main" className="flex-grow">
