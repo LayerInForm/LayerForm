@@ -1,0 +1,488 @@
+[
+{
+"ort": "Drucker 1.0",
+"material": "PETG Basic",
+"farbe": "",
+"hersteller": "Bambu Lab",
+"gramm": 400,
+"zustand": "angebrochen",
+"notiz": "Farbe nicht genannt"
+},
+{
+"ort": "Drucker 1.0",
+"material": "PLA+ 2.0",
+"farbe": "Knochenweiß",
+"hersteller": "Sunlu",
+"gramm": 400,
+"zustand": "angebrochen",
+"notiz": ""
+},
+{
+"ort": "Drucker 1.0",
+"material": "PLA",
+"farbe": "Grau",
+"hersteller": "Bambu Lab",
+"gramm": 400,
+"zustand": "angebrochen",
+"notiz": "Hersteller prüfen (Sunlu oder Bambu Lab?)"
+},
+{
+"ort": "Drucker 1.1",
+"material": "PLA Basic",
+"farbe": "Schwarz",
+"hersteller": "Bambu Lab",
+"gramm": 300,
+"zustand": "angebrochen",
+"notiz": "Farbe prüfen"
+},
+{
+"ort": "Drucker 1.1",
+"material": "PETG Basic",
+"farbe": "Schwarz",
+"hersteller": "Bambu Lab",
+"gramm": 400,
+"zustand": "angebrochen",
+"notiz": ""
+},
+{
+"ort": "Drucker 1.1",
+"material": "PLA Matte",
+"farbe": "Orange",
+"hersteller": "Bambu Lab",
+"gramm": 300,
+"zustand": "angebrochen",
+"notiz": ""
+},
+{
+"ort": "Drucker 1.1",
+"material": "PETG Basic",
+"farbe": "Schwarz",
+"hersteller": "Bambu Lab",
+"gramm": 300,
+"zustand": "angebrochen",
+"notiz": ""
+},
+{
+"ort": "Drucker 1.2",
+"material": "PLA Basic",
+"farbe": "Blau",
+"hersteller": "Bambu Lab",
+"gramm": 700,
+"zustand": "angebrochen",
+"notiz": ""
+},
+{
+"ort": "Drucker 1.2",
+"material": "PLA+ 2.0 Dual Color",
+"farbe": "Schwarz/Lila",
+"hersteller": "Sunlu",
+"gramm": 700,
+"zustand": "angebrochen",
+"notiz": ""
+},
+{
+"ort": "Drucker 1.2",
+"material": "PLA Basic",
+"farbe": "Schwarz",
+"hersteller": "Bambu Lab",
+"gramm": 600,
+"zustand": "angebrochen",
+"notiz": ""
+},
+{
+"ort": "Drucker 1.2",
+"material": "PETG Basic",
+"farbe": "Schwarz",
+"hersteller": "Bambu Lab",
+"gramm": 600,
+"zustand": "angebrochen",
+"notiz": ""
+},
+{
+"ort": "Lager",
+"material": "PLA Basic",
+"farbe": "Rot",
+"hersteller": "Bambu Lab",
+"gramm": null,
+"zustand": "",
+"notiz": "Menge fehlt"
+},
+{
+"ort": "Lager",
+"material": "PETG Translucent",
+"farbe": "Orange",
+"hersteller": "Bambu Lab",
+"gramm": null,
+"zustand": "",
+"notiz": "Menge fehlt"
+},
+{
+"ort": "Lager",
+"material": "PLA Matte",
+"farbe": "Grün (Giftgrün)",
+"hersteller": "Bambu Lab",
+"gramm": null,
+"zustand": "",
+"notiz": "Menge fehlt"
+},
+{
+"ort": "Lager",
+"material": "PLA Basic",
+"farbe": "Rot",
+"hersteller": "Bambu Lab",
+"gramm": 150,
+"zustand": "angebrochen",
+"notiz": ""
+},
+{
+"ort": "Lager",
+"material": "PLA+",
+"farbe": "Klein Blue",
+"hersteller": "Sunlu",
+"gramm": 1000,
+"zustand": "voll",
+"notiz": ""
+},
+{
+"ort": "Lager",
+"material": "PETG",
+"farbe": "Weiß",
+"hersteller": "",
+"gramm": 600,
+"zustand": "angebrochen",
+"notiz": "Hersteller nicht genannt"
+},
+{
+"ort": "Lager",
+"material": "PLA Basic",
+"farbe": "Lila",
+"hersteller": "Bambu Lab",
+"gramm": 400,
+"zustand": "angebrochen",
+"notiz": ""
+},
+{
+"ort": "Lager",
+"material": "PLA Basic",
+"farbe": "Weiß",
+"hersteller": "Bambu Lab",
+"gramm": 700,
+"zustand": "angebrochen",
+"notiz": ""
+},
+{
+"ort": "Lager",
+"material": "Silk PLA+ Dual Color",
+"farbe": "Schwarz/Gold",
+"hersteller": "Sunlu",
+"gramm": 1000,
+"zustand": "voll",
+"notiz": ""
+},
+{
+"ort": "Lager",
+"material": "PLA",
+"farbe": "Rot",
+"hersteller": "Sunlu",
+"gramm": null,
+"zustand": "",
+"notiz": "Menge fehlt"
+},
+{
+"ort": "Lager",
+"material": "PETG Translucent",
+"farbe": "Braun",
+"hersteller": "Bambu Lab",
+"gramm": null,
+"zustand": "",
+"notiz": "Menge fehlt"
+},
+{
+"ort": "Lager",
+"material": "Silk PLA+ Dual Color",
+"farbe": "Schwarz/Blau",
+"hersteller": "Sunlu",
+"gramm": 1000,
+"zustand": "voll",
+"notiz": ""
+},
+{
+"ort": "Lager",
+"material": "TPU 95A",
+"farbe": "Schwarz",
+"hersteller": "Sunlu",
+"gramm": null,
+"zustand": "",
+"notiz": "Menge fehlt"
+},
+{
+"ort": "Lager",
+"material": "TPU 95A",
+"farbe": "Schwarz",
+"hersteller": "Sunlu",
+"gramm": null,
+"zustand": "",
+"notiz": "Menge fehlt (2. Spule)"
+},
+{
+"ort": "Lager",
+"material": "Silk PLA+ Dual Color",
+"farbe": "Rot/Gold",
+"hersteller": "Sunlu",
+"gramm": null,
+"zustand": "",
+"notiz": "Menge fehlt"
+},
+{
+"ort": "Lager",
+"material": "PLA",
+"farbe": "Silber",
+"hersteller": "Sunlu",
+"gramm": 1000,
+"zustand": "voll",
+"notiz": ""
+},
+{
+"ort": "Lager",
+"material": "ABS",
+"farbe": "Schwarz",
+"hersteller": "Bambu Lab",
+"gramm": 1000,
+"zustand": "voll",
+"notiz": ""
+},
+{
+"ort": "Lager",
+"material": "PETG Basic",
+"farbe": "Weiß",
+"hersteller": "Bambu Lab",
+"gramm": 1000,
+"zustand": "voll",
+"notiz": ""
+},
+{
+"ort": "Lager",
+"material": "PETG Basic",
+"farbe": "Grau",
+"hersteller": "Bambu Lab",
+"gramm": 1000,
+"zustand": "voll",
+"notiz": ""
+},
+{
+"ort": "Lager",
+"material": "Support for PLA",
+"farbe": "Weiß",
+"hersteller": "Bambu Lab",
+"gramm": 200,
+"zustand": "Probe",
+"notiz": ""
+},
+{
+"ort": "Lager",
+"material": "PLA Basic",
+"farbe": "Grün",
+"hersteller": "Bambu Lab",
+"gramm": 200,
+"zustand": "Probe",
+"notiz": ""
+},
+{
+"ort": "Lager",
+"material": "PLA-CF",
+"farbe": "Schwarz",
+"hersteller": "Bambu Lab",
+"gramm": 200,
+"zustand": "Probe",
+"notiz": ""
+},
+{
+"ort": "Lager",
+"material": "ABS",
+"farbe": "Weiß",
+"hersteller": "Bambu Lab",
+"gramm": 1000,
+"zustand": "originalverpackt",
+"notiz": ""
+},
+{
+"ort": "Lager",
+"material": "PETG Basic",
+"farbe": "Schwarz",
+"hersteller": "Bambu Lab",
+"gramm": null,
+"zustand": "",
+"notiz": "Menge fehlt (evtl. voll)"
+},
+{
+"ort": "Lager",
+"material": "PETG Translucent",
+"farbe": "Rosa",
+"hersteller": "Bambu Lab",
+"gramm": 300,
+"zustand": "angebrochen",
+"notiz": ""
+},
+{
+"ort": "Lager",
+"material": "Silk PLA+ Dual Color",
+"farbe": "Rot/Gold",
+"hersteller": "Sunlu",
+"gramm": 650,
+"zustand": "angebrochen",
+"notiz": ""
+},
+{
+"ort": "Lager",
+"material": "Silk PLA+ Dual Color",
+"farbe": "Schwarz/Weiß",
+"hersteller": "Sunlu",
+"gramm": 900,
+"zustand": "angebrochen",
+"notiz": ""
+},
+{
+"ort": "Lager",
+"material": "PLA+ 2.0",
+"farbe": "Fuchsia",
+"hersteller": "Sunlu",
+"gramm": 600,
+"zustand": "angebrochen",
+"notiz": ""
+},
+{
+"ort": "Lager",
+"material": "PLA Basic",
+"farbe": "Schwarz",
+"hersteller": "Bambu Lab",
+"gramm": 1000,
+"zustand": "voll",
+"notiz": ""
+},
+{
+"ort": "Lager",
+"material": "Silk PLA+ Dual Color",
+"farbe": "Schwarz/Gold",
+"hersteller": "Sunlu",
+"gramm": 400,
+"zustand": "angebrochen",
+"notiz": ""
+},
+{
+"ort": "Lager",
+"material": "Silk PLA+",
+"farbe": "Babyblau",
+"hersteller": "Sunlu",
+"gramm": 300,
+"zustand": "angebrochen",
+"notiz": ""
+},
+{
+"ort": "Lager",
+"material": "PETG Translucent",
+"farbe": "Braun",
+"hersteller": "Bambu Lab",
+"gramm": 800,
+"zustand": "angebrochen",
+"notiz": ""
+},
+{
+"ort": "Lager",
+"material": "ABS",
+"farbe": "Schwarz",
+"hersteller": "Bambu Lab",
+"gramm": 500,
+"zustand": "angebrochen",
+"notiz": ""
+},
+{
+"ort": "Lager",
+"material": "TPU 90A",
+"farbe": "Weiß",
+"hersteller": "Sunlu",
+"gramm": 800,
+"zustand": "angebrochen",
+"notiz": ""
+},
+{
+"ort": "Lager",
+"material": "TPU 95A",
+"farbe": "Schwarz",
+"hersteller": "Sunlu",
+"gramm": 900,
+"zustand": "angebrochen",
+"notiz": ""
+},
+{
+"ort": "Lager",
+"material": "TPU for AMS",
+"farbe": "Schwarz",
+"hersteller": "Bambu Lab",
+"gramm": 800,
+"zustand": "angebrochen",
+"notiz": ""
+},
+{
+"ort": "Lager",
+"material": "PETG Translucent",
+"farbe": "Transparent",
+"hersteller": "Bambu Lab",
+"gramm": 900,
+"zustand": "angebrochen",
+"notiz": "fast voll"
+},
+{
+"ort": "Lager",
+"material": "PLA Silk",
+"farbe": "Lila",
+"hersteller": "",
+"gramm": 600,
+"zustand": "angebrochen",
+"notiz": "Hersteller nicht genannt"
+},
+{
+"ort": "Lager",
+"material": "PLA Matte",
+"farbe": "Dunkelblau",
+"hersteller": "Bambu Lab",
+"gramm": 600,
+"zustand": "angebrochen",
+"notiz": ""
+},
+{
+"ort": "Lager",
+"material": "Fiberon",
+"farbe": "Dunkelgrau",
+"hersteller": "Polymaker",
+"gramm": null,
+"zustand": "angebrochen",
+"notiz": "Nur noch Rest (wenige Gramm) einer 500-g-Spule, evtl. feucht: vor Gebrauch trocknen"
+},
+{
+"ort": "Lager",
+"material": "PETG",
+"farbe": "Vivid Yellow",
+"hersteller": "Sunlu",
+"gramm": 1000,
+"zustand": "voll",
+"notiz": ""
+},
+{
+"ort": "Lager",
+"material": "TPU 85A",
+"farbe": "",
+"hersteller": "Bambu Lab",
+"gramm": 1000,
+"zustand": "voll",
+"notiz": "Farbe nicht genannt"
+},
+{
+"ort": "Lager",
+"material": "PLA",
+"farbe": "Grau",
+"hersteller": "Bambu Lab",
+"gramm": 250,
+"zustand": "angebrochen",
+"notiz": "ca. 250 g"
+}
+]

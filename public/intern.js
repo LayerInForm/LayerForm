@@ -67,6 +67,7 @@ const ICON = {
   user: '<svg viewBox="0 0 256 256" class="i"><path d="M230.92 212c-15.23-26.33-38.7-45.21-66.09-54.16a72 72 0 1 0-73.66 0c-27.39 8.94-50.86 27.82-66.09 54.16a8 8 0 1 0 13.85 8c18.84-32.56 52.14-52 89.07-52s70.23 19.44 89.07 52a8 8 0 1 0 13.85-8ZM72 96a56 56 0 1 1 56 56 56.06 56.06 0 0 1-56-56Z"/></svg>',
   mail: '<svg viewBox="0 0 256 256" class="i"><path d="M224 48H32a8 8 0 0 0-8 8v136a16 16 0 0 0 16 16h176a16 16 0 0 0 16-16V56a8 8 0 0 0-8-8Zm-20.57 16L128 133.15 52.57 64ZM216 192H40V74.19l82.59 75.71a8 8 0 0 0 10.82 0L216 74.19V192Z"/></svg>',
   note: '<svg viewBox="0 0 256 256" class="i"><path d="m227.31 73.37-44.68-44.69a16 16 0 0 0-22.63 0L36.69 152A15.86 15.86 0 0 0 32 163.31V208a16 16 0 0 0 16 16h44.69a15.86 15.86 0 0 0 11.31-4.69L227.31 96a16 16 0 0 0 0-22.63ZM92.69 208H48v-44.69l88-88L180.69 120ZM192 108.68 147.31 64l24-24L216 84.68Z"/></svg>',
+  spool: '<svg viewBox="0 0 256 256" class="i"><path d="M128 24C70.6 24 24 70.6 24 128s46.6 104 104 104 104-46.6 104-104S185.4 24 128 24Zm0 192a88 88 0 1 1 88-88 88.1 88.1 0 0 1-88 88Zm0-136a48 48 0 1 0 48 48 48.05 48.05 0 0 0-48-48Zm0 80a32 32 0 1 1 32-32 32 32 0 0 1-32 32Zm12-32a12 12 0 1 1-12-12 12 12 0 0 1 12 12Z"/></svg>',
   box: '<svg viewBox="0 0 256 256" class="i"><path d="m223.68 66.15-88-48.15a15.88 15.88 0 0 0-15.36 0l-88 48.17a16 16 0 0 0-8.32 14v95.64a16 16 0 0 0 8.32 14l88 48.17a15.88 15.88 0 0 0 15.36 0l88-48.17a16 16 0 0 0 8.32-14V80.18a16 16 0 0 0-8.32-14.03ZM128 32l80.34 44L128 120 47.66 76ZM40 90l80 43.78v85.79l-80-43.75Zm96 129.57v-85.75L216 90v85.78Z"/></svg>',
   clip: '<svg class="i" viewBox="0 0 256 256"><path d="M209.66 122.34a8 8 0 0 1 0 11.32l-82.05 82a56 56 0 0 1-79.2-79.21l99.26-100.72a40 40 0 1 1 56.61 56.55L105 193a24 24 0 1 1-34-34l83.3-84.62a8 8 0 1 1 11.4 11.22l-83.31 84.71a8 8 0 1 0 11.27 11.36L192.93 81A24 24 0 1 0 159 47L59.76 147.68a40 40 0 1 0 56.53 56.62l82.06-82a8 8 0 0 1 11.31.04Z"/></svg>',
 };
@@ -86,7 +87,7 @@ async function api(path, body) {
 }
 function setOnline(ok) { const d = $('syncDot'); if (!d) return; d.classList.toggle('off', !ok); d.title = ok ? 'Verbunden' : 'Keine Verbindung'; }
 const DB = '/api/intern/db';
-const S = { kunden: [], kontakte: [], aufgaben: [], produkte: [], meta: {}, kalkverlauf: [], rev: null, loaded: false };
+const S = { kunden: [], kontakte: [], aufgaben: [], produkte: [], lager: [], meta: {}, kalkverlauf: [], rev: null, loaded: false };
 async function loadCol(col) { const r = await api(DB, { op: 'list', path: col }); return (r.docs || []).map((d) => ({ ...d.data, id: d.id })); }
 function migrate(list) {
   for (const c of list) if (LEGACY[c.status]) c.status = LEGACY[c.status];
@@ -97,7 +98,7 @@ async function sync(force = false) {
   if (syncing) return syncing;
   syncing = (async () => {
     const { rev } = await api(DB, { op: 'rev' });
-    const cols = ['kunden', 'kontakte', 'aufgaben', 'produkte', 'meta'];
+    const cols = ['kunden', 'kontakte', 'aufgaben', 'produkte', 'lager', 'meta'];
     const changed = cols.filter((c) => force || !S.rev || String(rev[c] ?? '0') !== String(S.rev[c] ?? '0'));
     if (!changed.length && S.loaded) return false;
     const results = await Promise.all(changed.map(loadCol));
@@ -198,6 +199,7 @@ const VIEWS = [
   { id: 'aufgaben', label: 'Aufgaben', short: 'Aufgaben', icon: 'check' },
   { id: 'kalk', label: 'Kalkulator', short: 'Kalk', icon: 'calc' },
   { id: 'katalog', label: 'Produkte & Vorlagen', short: 'Katalog', icon: 'box' },
+  { id: 'lager', label: 'Lager', short: 'Lager', icon: 'spool' },
 ];
 let view = 'start';
 function renderNav() {
@@ -224,6 +226,7 @@ function renderView() {
   else if (view === 'aufgaben') renderAufgaben();
   else if (view === 'kalk') renderKalk();
   else if (view === 'katalog') renderKatalog();
+  else if (view === 'lager') renderLager();
 }
 function renderAll() {
   if (!S.loaded) return;
@@ -261,7 +264,7 @@ $('menu').onclick = async (e) => {
 };
 async function exportData() {
   const sammlungen = {};
-  for (const c of ['kunden', 'kontakte', 'aufgaben', 'produkte', 'kalkverlauf', 'meta']) sammlungen[c] = (await loadCol(c)).map(({ id, ...data }) => ({ id, data }));
+  for (const c of ['kunden', 'kontakte', 'aufgaben', 'produkte', 'lager', 'kalkverlauf', 'meta']) sammlungen[c] = (await loadCol(c)).map(({ id, ...data }) => ({ id, data }));
   const blob = new Blob([JSON.stringify({ quelle: 'LayerForm intern', erstellt: new Date().toISOString(), sammlungen }, null, 1)], { type: 'application/json' });
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
   a.download = `layerform-intern-${todayStr()}.json`; document.body.append(a); a.click(); a.remove();
@@ -270,7 +273,7 @@ async function exportData() {
 $('importFile').onchange = async (e) => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;
   let j; try { j = JSON.parse(await f.text()); } catch { toast('Die Datei ist kein gültiges JSON.', true); return; }
-  const cols = j.sammlungen || j; const allowed = ['kunden', 'kontakte', 'aufgaben', 'produkte', 'kalkverlauf', 'meta', 'posteingang'];
+  const cols = j.sammlungen || j; const allowed = ['kunden', 'kontakte', 'aufgaben', 'produkte', 'lager', 'kalkverlauf', 'meta', 'posteingang'];
   const items = allowed.flatMap((c) => (Array.isArray(cols[c]) ? cols[c] : []).map((x) => ({ c, ...x }))).filter((x) => x.id && x.data);
   if (!items.length) { toast('In der Datei wurden keine Daten gefunden.', true); return; }
   if (!confirm(`${items.length} Einträge importieren? Vorhandene Einträge mit gleicher ID werden überschrieben.`)) return;
@@ -1314,6 +1317,7 @@ eBox.addEventListener('click', async (e) => {
   if (a === 'eDel') {
     try {
       if (edit.art === 'produkt') { if (!confirm('Produkt löschen? Bestehende Aufträge behalten ihre Positionen.')) return; await remove('produkte', edit.id); }
+      else if (edit.art === 'spule') { if (!confirm('Spule aus dem Lager entfernen (leer oder weg)?')) return; await remove('lager', edit.id); }
       else { if (!confirm('Vorlage löschen?')) return; await put('meta', 'vorlagen', { items: vorlagen().filter((x) => x.id !== edit.id) }); }
       $('editDlg').close(); toast('Gelöscht'); renderView();
     } catch (err) { toast(errMsg(err), true); }
@@ -1323,7 +1327,16 @@ eBox.addEventListener('submit', async (e) => {
   if (e.target.id !== 'eForm') return; e.preventDefault();
   const f = e.target;
   try {
-    if (edit.art === 'produkt') {
+    if (edit.art === 'spule') {
+      const alt = S.lager.find((x) => x.id === edit.id) || {};
+      let gramm = f.gramm.value.trim() === '' ? null : Math.max(0, Math.round(parseNum(f.gramm.value) ?? 0));
+      const ab = f.ab ? parseNum(f.ab.value) : null;
+      if (ab && gramm != null) gramm = Math.max(0, gramm - Math.round(ab));
+      const d = { material: f.material.value.trim(), farbe: f.farbe.value.trim(), hersteller: f.hersteller.value.trim(), gramm, ort: f.ort.value.trim() || 'Lager', zustand: f.zustand.value, notiz: f.notiz.value.trim() };
+      if (!d.material) { toast('Bitte ein Material eintragen.', true); return; }
+      if (ab && d.zustand === 'voll') d.zustand = 'angebrochen';
+      await put('lager', edit.id, { ...alt, ...d, id: undefined, angelegt: alt.angelegt || new Date().toISOString(), geaendert: new Date().toISOString() });
+    } else if (edit.art === 'produkt') {
       if (edit.laeuft) { toast('Bitte warten, bis alle Dateien hochgeladen sind.', true); return; }
       const d = { dateien: edit.dateien, name: f.name.value.trim(), preis: parseNum(f.preis.value), einheit: f.einheit.value.trim() || 'Stück', artikelnr: f.artikelnr.value.trim(), material: f.material.value.trim(), beschreibung: f.beschreibung.value.trim(), notiz: f.notiz.value.trim(), aktiv: f.aktiv.checked };
       if (!d.name) { toast('Bitte eine Bezeichnung eintragen.', true); return; }
@@ -1339,6 +1352,117 @@ eBox.addEventListener('submit', async (e) => {
     }
     $('editDlg').close(); toast(edit.neu ? 'Angelegt' : 'Gespeichert'); renderView();
   } catch (err) { toast(errMsg(err), true); }
+});
+
+/* ===================== Lager: Filamentbestand ===================== */
+const LAG = { ort: 'alle', typ: 'alle', q: '' };
+const ORTE = ['Drucker 1.0', 'Drucker 1.1', 'Drucker 1.2', 'Lager'];
+const ZUSTAENDE = ['voll', 'originalverpackt', 'angebrochen', 'Probe'];
+const KNAPP = 150; // g: ab hier als knapp markieren
+const FARBEN = [
+  ['knochenweiß', '#EDE6D6'], ['babyblau', '#9FD3F0'], ['hellblau', '#9FD3F0'], ['dunkelblau', '#1E3A8A'], ['klein blue', '#002FA7'], ['dunkelgrau', '#4B5058'],
+  ['transparent', 'linear-gradient(135deg,#ffffff,#d9e4ea)'], ['vivid yellow', '#FFD400'], ['fuchsia', '#D3197F'], ['giftgrün', '#7AD63A'],
+  ['schwarz', '#1B1D20'], ['weiß', '#FFFFFF'], ['grau', '#9AA0A6'], ['silber', '#C0C4C8'], ['gold', '#D4AF37'], ['rot', '#D7263D'], ['orange', '#F28C28'],
+  ['gelb', '#FFD400'], ['grün', '#2FA84F'], ['blau', '#1F6FEB'], ['lila', '#8E44AD'], ['rosa', '#F4A6C1'], ['braun', '#8B5A2B'],
+];
+const farbHex = (name) => { const n = String(name || '').toLowerCase(); const hit = FARBEN.find(([k]) => n.includes(k)); return hit ? hit[1] : null; };
+function farbPunkt(farbe) {
+  const teile = String(farbe || '').split('/').map((t) => farbHex(t)).filter(Boolean);
+  if (!teile.length) return 'var(--line-2)';
+  if (teile.length === 1) return teile[0];
+  return `linear-gradient(135deg,${teile[0]} 50%,${teile[1]} 50%)`;
+}
+const matTyp = (m) => { const u = String(m || '').toUpperCase(); return u.includes('TPU') ? 'TPU' : u.includes('PETG') ? 'PETG' : u.includes('ABS') ? 'ABS' : u.includes('ASA') ? 'ASA' : u.includes('PLA') ? 'PLA' : 'Sonstige'; };
+const kg = (g) => `${(g / 1000).toLocaleString('de-DE', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} kg`;
+const spulen = () => [...(S.lager || [])].sort((a, b) => ORTE.indexOf(a.ort) - ORTE.indexOf(b.ort) || matTyp(a.material).localeCompare(matTyp(b.material)) || String(a.material).localeCompare(String(b.material), 'de') || String(a.farbe).localeCompare(String(b.farbe), 'de'));
+let lagerStartLaeuft = false;
+async function lagerStart() {
+  // Übernimmt einmalig den erfassten Startbestand (54 Spulen), solange das Lager leer ist.
+  if (lagerStartLaeuft || (S.lager || []).length || S.meta.lagerStart) return;
+  lagerStartLaeuft = true;
+  try {
+    const r = await fetch('/intern-lager-start.json', { cache: 'no-store' }); if (!r.ok) return;
+    const items = await r.json(); const jetzt = new Date().toISOString();
+    for (let i = 0; i < items.length; i += 8) await Promise.all(items.slice(i, i + 8).map((x, j) => api(DB, { op: 'set', path: `lager/${uid('f')}${i + j}`, data: { ...x, angelegt: jetzt } })));
+    await api(DB, { op: 'set', path: 'meta/lagerStart', data: { am: jetzt, anzahl: items.length } });
+    await sync(true);
+    toast(`${items.length} Spulen ins Lager übernommen`);
+  } catch (err) { toast(errMsg(err), true); } finally { lagerStartLaeuft = false; }
+}
+function renderLager() {
+  const box = $('v-lager');
+  if (!(S.lager || []).length && !S.meta.lagerStart) lagerStart();
+  const alle = spulen(); const q = norm(LAG.q);
+  const typen = ['PLA', 'PETG', 'TPU', 'ABS', 'ASA', 'Sonstige'].filter((t) => alle.some((s) => matTyp(s.material) === t));
+  const list = alle.filter((s) => (LAG.ort === 'alle' || s.ort === LAG.ort) && (LAG.typ === 'alle' || matTyp(s.material) === LAG.typ)
+    && (!q || [s.material, s.farbe, s.hersteller, s.ort, s.notiz].some((f) => norm(f).includes(q))));
+  const summe = alle.reduce((n, s) => n + (Number(s.gramm) || 0), 0);
+  const knapp = alle.filter((s) => s.gramm != null && s.gramm !== '' && Number(s.gramm) <= KNAPP).length;
+  const ohne = alle.filter((s) => s.gramm == null || s.gramm === '').length;
+  const aufDruckern = alle.filter((s) => String(s.ort).startsWith('Drucker')).length;
+  const btn = (k, v, l, n) => `<button data-lf="${k}" data-v="${esc(v)}" aria-pressed="${LAG[k] === v}">${esc(l)}${n != null ? ` <span class="note">${n}</span>` : ''}</button>`;
+  box.innerHTML = `<div class="view-head"><div><h1>Lager</h1><p>Filamentbestand auf den Druckern und im Regal. Tippe eine Spule an, um Verbrauch abzuziehen oder sie zu bearbeiten.</p></div>
+      <div class="actions"><button class="btn sm" data-a="sNew">+ Spule</button></div></div>
+    <div class="grid g-kpi" style="margin-bottom:14px">
+      <div class="kpi"><p>Bestand gesamt</p><b>${kg(summe)}</b><small>${plural(alle.length, 'Spule', 'Spulen')}</small></div>
+      <div class="kpi"><p>Auf den Druckern</p><b>${aufDruckern}</b><small>${plural(alle.length - aufDruckern, 'Spule', 'Spulen')} im Regal</small></div>
+      <button class="kpi" data-lq="knapp"><p>Fast leer</p><b>${knapp}</b><small>höchstens ${KNAPP} g übrig</small></button>
+      <button class="kpi" data-lq="ohne"><p>Ohne Gewicht</p><b>${ohne}</b><small>bitte wiegen</small></button>
+    </div>
+    <div class="filters" style="margin-bottom:8px;overflow-x:auto">${btn('ort', 'alle', 'Alle Orte')}${ORTE.map((o) => btn('ort', o, o, alle.filter((s) => s.ort === o).length)).join('')}</div>
+    <div class="filters" style="margin-bottom:12px;overflow-x:auto">${btn('typ', 'alle', 'Alle Materialien')}${typen.map((t) => btn('typ', t, t, alle.filter((s) => matTyp(s.material) === t).length)).join('')}</div>
+    <div class="toolbar"><input class="search" id="lagSearch" type="search" placeholder="Farbe, Material, Hersteller …" value="${esc(LAG.q)}" aria-label="Lager durchsuchen"></div>
+    <section class="panel" style="padding:4px 12px"><div class="rows">${list.length ? list.map((s) => {
+      const g = s.gramm == null || s.gramm === '' ? null : Number(s.gramm);
+      const leer = g != null && g <= KNAPP;
+      return `<button class="row spule" data-sp="${esc(s.id)}">
+        <span class="swatch" style="background:${farbPunkt(s.farbe)}"></span>
+        <span class="main"><b><span>${esc(s.material || 'Filament')}${s.farbe ? ` · ${esc(s.farbe)}` : ''}</span>${s.zustand === 'originalverpackt' ? '<span class="chip cy">neu</span>' : s.zustand === 'Probe' ? '<span class="chip">Probe</span>' : ''}</b>
+          <small>${esc([s.hersteller, s.ort, s.notiz].filter(Boolean).join(' · ') || '–')}</small></span>
+        <span class="side"><b${leer ? ' style="color:var(--warn)"' : ''}>${g == null ? '–' : `${g.toLocaleString('de-DE')} g`}</b><span class="fill" aria-hidden="true"><i style="width:${g == null ? 0 : Math.min(100, g / 10)}%;${leer ? 'background:var(--warn)' : ''}"></i></span></span></button>`;
+    }).join('') : `<p class="empty" style="padding:14px 4px">${alle.length ? 'Keine Spule gefunden.' : 'Lager wird eingerichtet …'}</p>`}</div></section>`;
+}
+const vLag = $('v-lager');
+vLag.addEventListener('input', (e) => { if (e.target.id === 'lagSearch') { LAG.q = e.target.value; const pos = e.target.selectionStart; renderLager(); const s = $('lagSearch'); s.focus(); s.setSelectionRange(pos, pos); } });
+vLag.addEventListener('click', (e) => {
+  const f = e.target.closest('[data-lf]'); if (f) { LAG[f.dataset.lf] = f.dataset.v; renderLager(); return; }
+  const k = e.target.closest('[data-lq]');
+  if (k) { LAG.ort = 'alle'; LAG.typ = 'alle'; LAG.q = ''; renderLager(); const ids = spulen().filter((s) => (k.dataset.lq === 'ohne' ? s.gramm == null || s.gramm === '' : s.gramm != null && s.gramm !== '' && Number(s.gramm) <= KNAPP)).map((s) => s.id);
+    vLag.querySelectorAll('[data-sp]').forEach((r) => { r.hidden = !ids.includes(r.dataset.sp); }); toast(ids.length ? `${plural(ids.length, 'Spule', 'Spulen')} angezeigt` : 'Keine'); return; }
+  const r = e.target.closest('[data-sp]'); if (r) { openSpule(r.dataset.sp); return; }
+  if (e.target.closest('[data-a="sNew"]')) openSpule(null);
+});
+const dl = (id, werte) => `<datalist id="${id}">${[...new Set(werte.filter(Boolean))].sort((a, b) => a.localeCompare(b, 'de')).map((v) => `<option value="${esc(v)}">`).join('')}</datalist>`;
+function openSpule(id) {
+  const s = id ? S.lager.find((x) => x.id === id) : { ort: 'Lager', zustand: 'voll', gramm: 1000 };
+  if (!s) return;
+  edit = { art: 'spule', id: id || uid('f'), neu: !id };
+  const L = S.lager || [];
+  $('editBox').innerHTML = `<div class="dlg-head"><div class="ttl"><h2>${id ? esc([s.material, s.farbe].filter(Boolean).join(' · ')) : 'Neue Spule'}</h2><p>${id ? esc([s.hersteller, s.ort].filter(Boolean).join(' · ')) : 'Filament ins Lager aufnehmen'}</p></div><button class="icon-btn" data-a="close" aria-label="Schließen">${ICON.x}</button></div>
+  <div class="dlg-body"><form class="form" id="eForm">
+    ${id && s.gramm != null && s.gramm !== '' ? `<div class="fld full"><span>Verbrauch abziehen</span><div class="verbrauch">${[10, 25, 50, 100, 250].map((g) => `<button type="button" class="btn ghost sm" data-ab="${g}">−${g} g</button>`).join('')}<input name="ab" inputmode="numeric" placeholder="eigene g" aria-label="Eigenen Verbrauch in Gramm abziehen" autocomplete="off"></div></div>` : ''}
+    <label class="fld">Material<input name="material" list="dlMat" value="${esc(s.material)}" required autocomplete="off" placeholder="z. B. PLA Basic"></label>
+    <label class="fld">Farbe<input name="farbe" list="dlFarbe" value="${esc(s.farbe)}" autocomplete="off" placeholder="z. B. Schwarz oder Schwarz/Gold"></label>
+    <label class="fld">Hersteller<input name="hersteller" list="dlHerst" value="${esc(s.hersteller)}" autocomplete="off" placeholder="z. B. Bambu Lab"></label>
+    <label class="fld">Restmenge in g<input name="gramm" inputmode="numeric" value="${esc(s.gramm ?? '')}" autocomplete="off" placeholder="wiegen, minus Spulengewicht"></label>
+    <label class="fld">Ort<input name="ort" list="dlOrt" value="${esc(s.ort)}" autocomplete="off"></label>
+    <label class="fld">Zustand<select name="zustand"><option value="">–</option>${ZUSTAENDE.map((z) => `<option ${s.zustand === z ? 'selected' : ''}>${z}</option>`).join('')}</select></label>
+    <label class="fld full">Notiz<textarea name="notiz" rows="2" placeholder="z. B. feucht, vor Gebrauch trocknen">${esc(s.notiz)}</textarea></label>
+    ${dl('dlMat', L.map((x) => x.material))}${dl('dlFarbe', L.map((x) => x.farbe))}${dl('dlHerst', ['Bambu Lab', 'Sunlu', 'Polymaker', ...L.map((x) => x.hersteller)])}${dl('dlOrt', [...ORTE, ...L.map((x) => x.ort)])}
+    <div class="full actions" style="justify-content:space-between">${id ? '<button type="button" class="btn danger" data-a="eDel">Leer / entfernen</button>' : '<span></span>'}<span class="actions">${id ? '<button type="button" class="btn ghost" data-a="sDup">Duplizieren</button>' : ''}<button class="btn" type="submit">${id ? 'Speichern' : 'Spule anlegen'}</button></span></div>
+  </form></div>`;
+  openDialog($('editDlg'));
+}
+$('editBox').addEventListener('click', async (e) => {
+  if (!edit || edit.art !== 'spule') return;
+  const ab = e.target.closest('[data-ab]');
+  if (ab) {
+    const s = S.lager.find((x) => x.id === edit.id); if (!s) return;
+    const neu = Math.max(0, (Number(s.gramm) || 0) - Number(ab.dataset.ab));
+    try { await patch('lager', s.id, { gramm: neu, zustand: neu >= 1000 ? s.zustand : 'angebrochen', geaendert: new Date().toISOString() }); $('editDlg').close(); toast(`${s.material} ${s.farbe || ''}: noch ${neu.toLocaleString('de-DE')} g`); } catch (err) { toast(errMsg(err), true); }
+    return;
+  }
+  if (e.target.closest('[data-a="sDup"]')) { const s = S.lager.find((x) => x.id === edit.id); if (!s) return; const { id, ...rest } = s; try { await put('lager', uid('f'), { ...rest, gramm: 1000, zustand: 'voll', notiz: '', angelegt: new Date().toISOString() }); $('editDlg').close(); toast('Neue volle Spule angelegt'); } catch (err) { toast(errMsg(err), true); } }
 });
 
 /* Auftrag duplizieren: Kunde, Positionen, Betrag und Notiz übernehmen, Verlauf und Nachrichten nicht */
