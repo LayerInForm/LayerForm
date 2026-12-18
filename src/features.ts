@@ -6,4 +6,4 @@
 export const PREISRECHNER_AKTIV = false;
 
 /** Werkstatt-Intro (Blender-Video) auf der Startseite */
-export const INTRO_AKTIV = true;
+export const INTRO_AKTIV = false;
