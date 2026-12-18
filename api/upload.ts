@@ -16,7 +16,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'Nur POST erlaubt' });
   const body = req.body as HandleUploadBody;
   // Interner Bereich: Dateien an Produkte (nur angemeldet, größere Dateien erlaubt)
-  const intern = body?.type === 'blob.generate-client-token' && String(body.payload?.pathname || '').startsWith('produkte/');
+  const intern = body?.type === 'blob.generate-client-token' && /^(produkte|drucke)\//.test(String(body.payload?.pathname || ''));
   if (intern && !(await requireAuth(req, res))) return;
   if (body?.type === 'blob.generate-client-token' && !intern) {
     const host = String(req.headers['x-forwarded-host'] || req.headers.host || '').split(',')[0].trim().toLowerCase();
@@ -41,7 +41,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       request: req,
       onBeforeGenerateToken: async (pathname) => {
         if (intern) {
-          if (!/^produkte\/[\w-]+\/[\w.\-]+\.(stl|3mf|step|stp|obj|f3d|f3z|iges|igs|blend|scad|gcode|jpe?g|png|webp|heic|pdf|dxf|svg|zip)$/i.test(pathname)) throw new Error('Dateityp nicht erlaubt');
+          if (!/^(produkte|drucke)\/[\w-]+\/[\w.\-]+\.(stl|3mf|step|stp|obj|f3d|f3z|iges|igs|blend|scad|gcode|jpe?g|png|webp|heic|pdf|dxf|svg|zip)$/i.test(pathname)) throw new Error('Dateityp nicht erlaubt');
           return { maximumSizeInBytes: 200 * 1024 * 1024, addRandomSuffix: true };
         }
         if (!/^anfragen\/[\w.\-]+\.(stl|3mf|step|stp|obj|jpe?g|png|webp|heic|pdf|dxf|svg|zip)$/i.test(pathname)) throw new Error('Dateityp nicht erlaubt');
