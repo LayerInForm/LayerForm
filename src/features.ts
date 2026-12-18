@@ -5,5 +5,5 @@
  */
 export const PREISRECHNER_AKTIV = false;
 
-/** Intro-Animation auf der Startseite (aus, bis ein echtes Druckervideo vorliegt) */
-export const INTRO_AKTIV = false;
+/** Werkstatt-Intro (Blender-Video) auf der Startseite */
+export const INTRO_AKTIV = true;

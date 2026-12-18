@@ -15,7 +15,7 @@ import { CorporateServices } from './components/CorporateServices';
 import { Automation } from './components/Automation';
 import { CadShowcase } from './components/CadShowcase';
 import { Projects } from './components/Projects';
-import { PrinterIntro } from './components/PrinterIntro';
+import { VideoIntro } from './components/VideoIntro';
 import { ConsultationHub } from './components/ConsultationHub';
 import { Impressum, AGB, Datenschutz, Widerruf } from './components/LegalPages';
 
@@ -49,7 +49,7 @@ export const viewForPath = (path: string): View => (Object.entries(VIEW_PATH).fi
 const App: React.FC<{ initialPath?: string }> = ({ initialPath = '/' }) => {
   const [entryPath] = useState(() => typeof window === 'undefined' ? initialPath : window.location.pathname);
   // Drucker-Intro nur beim Einstieg über die Startseite
-  // Ausgeschaltet: wird durch ein echtes Video des eigenen Druckers ersetzt (INTRO_AKTIV in src/features.ts)
+  // Werkstatt-Intro (Video) nur beim Einstieg über die Startseite; Schalter INTRO_AKTIV in src/features.ts
   const [intro] = useState(() => INTRO_AKTIV && (typeof window === 'undefined' ? initialPath === '/' : window.location.pathname === '/' && !window.location.hash));
   const [inquiryCompleted, setInquiryCompleted] = useState(false);
   const [currentView, updateView] = useState<View>(() => typeof window === 'undefined' ? viewForPath(initialPath) : HASH_VIEW[window.location.hash] ?? viewForPath(window.location.pathname));
@@ -150,7 +150,7 @@ const App: React.FC<{ initialPath?: string }> = ({ initialPath = '/' }) => {
         className="fixed inset-x-0 top-0 z-progress h-[2px] origin-left bg-cyan"
         aria-hidden="true"
       />
-      {intro && <PrinterIntro />}
+      {intro && <VideoIntro />}
       <Navbar currentView={currentView} setView={setCurrentView} />
 
       <main id="main" className="flex-grow">
