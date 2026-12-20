@@ -102,18 +102,19 @@ function fuerCrm(roh: RohSpule[], live: Live[]) {
     imDrucker: imDrucker(s), leer: s.depleted === true || s.depleted === 1, drucker: z.get(String(s.id))?.drucker || '', slot: imDrucker(s) && s.amsId != null ? slotName(s.amsId, s.slotId) : '', rfid: Boolean(s.RFID), notiz: s.note,
   }));
 }
-type Bestand = { ok: boolean; verbunden: boolean; email?: string; ablauf?: string; spulen?: ReturnType<typeof spuleBereinigen>[]; stand?: string; fehler?: string };
+type Bestand = { ok: boolean; verbunden: boolean; email?: string; ablauf?: string; spulen?: ReturnType<typeof spuleBereinigen>[]; stand?: string; fehler?: string; versucht?: string };
 async function bestandLaden(r: NonNullable<ReturnType<typeof db>>, sofort = false): Promise<Bestand> {
   const konto = await kontoHolen(r); const alt = (await r.get<Bestand>(FILAMENT)) || { ok: false, verbunden: false };
   if (!konto) return { ok: false, verbunden: false, fehler: alt.verbunden ? 'Bambu-Anmeldung abgelaufen. Bitte neu verbinden.' : '' };
   if (!sofort && alt.verbunden && alt.stand && Date.now() - new Date(alt.stand).getTime() < 60_000) return alt;
+  if (!sofort && alt.versucht && !alt.ok && Date.now() - new Date(alt.versucht).getTime() < 15 * 60_000) return alt; // nach einer Sperre nicht dauernd nachfragen
   try {
     const roh = await spulenHolen(r, konto);
     const live = ((await r.get<{ drucker?: Live[] }>(LIVE))?.drucker) || [];
     const neu: Bestand = { ok: true, verbunden: true, email: konto.email, ablauf: konto.ablauf, spulen: fuerCrm(roh, live), stand: new Date().toISOString() };
     await r.set(FILAMENT, neu); return neu;
   } catch (e) {
-    const neu: Bestand = { ...alt, ok: false, verbunden: Boolean(await kontoHolen(r)), email: konto.email, fehler: e instanceof Error ? e.message : 'Fehler', stand: alt.stand };
+    const neu: Bestand = { ...alt, ok: false, verbunden: Boolean(await kontoHolen(r)), email: konto.email, fehler: e instanceof Error ? e.message : 'Fehler', stand: alt.stand, versucht: new Date().toISOString() };
     await r.set(FILAMENT, neu); return neu;
   }
 }

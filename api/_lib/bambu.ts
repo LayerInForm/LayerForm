@@ -23,7 +23,7 @@ export async function bambu<T = Record<string, unknown>>(methode: string, pfad: 
   const text = await r.text(); let j: Record<string, unknown> = {};
   try { j = text ? JSON.parse(text) : {}; } catch { j = { roh: text.slice(0, 160) }; }
   if (!r.ok) console.warn('Bambu', methode, pfad, r.status, r.headers.get('server') || '', r.headers.get('cf-ray') ? 'cf' : '', text.replace(/\s+/g, ' ').slice(0, 220));
-  if (r.status === 403 && versuch < 2) { await new Promise((ok) => setTimeout(ok, 800 * (versuch + 1))); return bambu<T>(methode, pfad, body, token, versuch + 1); }
+  if (r.status === 403 && versuch < 2 && !/cloudflare/i.test(text)) { await new Promise((ok) => setTimeout(ok, 800 * (versuch + 1))); return bambu<T>(methode, pfad, body, token, versuch + 1); }
   if (!r.ok) {
     const msg = String(j.message || j.error || '').slice(0, 160);
     const schritt = pfad.includes('/login') ? 'Anmeldung' : pfad.includes('/bind') ? 'Kontoprüfung' : pfad.includes('/filament') ? 'Filament abrufen' : pfad.includes('sendemail') ? 'Code senden' : pfad;
