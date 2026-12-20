@@ -95,7 +95,7 @@ async function apiGet(path) {
 }
 function setOnline(ok) { const d = $('syncDot'); if (!d) return; d.classList.toggle('off', !ok); d.title = ok ? 'Verbunden' : 'Keine Verbindung'; }
 const DB = '/api/intern/db';
-const S = { kunden: [], kontakte: [], aufgaben: [], produkte: [], lager: [], drucke: [], meta: {}, kalkverlauf: [], rev: null, loaded: false };
+const S = { kunden: [], kontakte: [], aufgaben: [], produkte: [], teile: [], drucke: [], meta: {}, kalkverlauf: [], rev: null, loaded: false };
 async function loadCol(col) { const r = await api(DB, { op: 'list', path: col }); return (r.docs || []).map((d) => ({ ...d.data, id: d.id })); }
 function migrate(list) {
   for (const c of list) if (LEGACY[c.status]) c.status = LEGACY[c.status];
@@ -106,7 +106,7 @@ async function sync(force = false) {
   if (syncing) return syncing;
   syncing = (async () => {
     const { rev } = await api(DB, { op: 'rev' });
-    const cols = ['kunden', 'kontakte', 'aufgaben', 'produkte', 'lager', 'drucke', 'meta'];
+    const cols = ['kunden', 'kontakte', 'aufgaben', 'produkte', 'teile', 'drucke', 'meta'];
     const changed = cols.filter((c) => force || !S.rev || String(rev[c] ?? '0') !== String(S.rev[c] ?? '0'));
     if (!changed.length && S.loaded) return false;
     const results = await Promise.all(changed.map(loadCol));
@@ -222,7 +222,7 @@ function go(v, opts = {}) {
   view = v;
   for (const x of VIEWS) $('v-' + x.id).hidden = x.id !== v;
   renderNav(); renderView();
-  if (typeof liveSteuern === 'function') liveSteuern();
+  window.LFWerkstatt?.sichtbar();
   if (!opts.keepScroll) window.scrollTo({ top: 0 });
   try { sessionStorage.setItem('lf-view', v); } catch {}
 }
@@ -235,10 +235,11 @@ function renderView() {
   else if (view === 'aufgaben') renderAufgaben();
   else if (view === 'kalk') renderKalk();
   else if (view === 'katalog') renderKatalog();
-  else if (view === 'werkstatt') renderWerkstatt();
+  else if (view === 'werkstatt') window.LFWerkstatt?.render();
 }
-function renderAll() {
+function renderAll(changed = []) {
   if (!S.loaded) return;
+  try { window.LFWerkstatt?.geaendert(changed); } catch (e) { console.warn(e); }
   renderNav();
   const sec = $('v-' + view), ae = document.activeElement;
   const typing = ae && sec && sec.contains(ae) && /INPUT|TEXTAREA|SELECT/.test(ae.tagName);
@@ -273,7 +274,7 @@ $('menu').onclick = async (e) => {
 };
 async function exportData() {
   const sammlungen = {};
-  for (const c of ['kunden', 'kontakte', 'aufgaben', 'produkte', 'lager', 'drucke', 'kalkverlauf', 'meta']) sammlungen[c] = (await loadCol(c)).map(({ id, ...data }) => ({ id, data }));
+  for (const c of ['kunden', 'kontakte', 'aufgaben', 'produkte', 'lager', 'teile', 'drucke', 'kalkverlauf', 'meta']) sammlungen[c] = (await loadCol(c)).map(({ id, ...data }) => ({ id, data }));
   const blob = new Blob([JSON.stringify({ quelle: 'LayerForm intern', erstellt: new Date().toISOString(), sammlungen }, null, 1)], { type: 'application/json' });
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
   a.download = `layerform-intern-${todayStr()}.json`; document.body.append(a); a.click(); a.remove();
@@ -282,7 +283,7 @@ async function exportData() {
 $('importFile').onchange = async (e) => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;
   let j; try { j = JSON.parse(await f.text()); } catch { toast('Die Datei ist kein gültiges JSON.', true); return; }
-  const cols = j.sammlungen || j; const allowed = ['kunden', 'kontakte', 'aufgaben', 'produkte', 'lager', 'drucke', 'kalkverlauf', 'meta', 'posteingang'];
+  const cols = j.sammlungen || j; const allowed = ['kunden', 'kontakte', 'aufgaben', 'produkte', 'lager', 'teile', 'drucke', 'kalkverlauf', 'meta', 'posteingang'];
   const items = allowed.flatMap((c) => (Array.isArray(cols[c]) ? cols[c] : []).map((x) => ({ c, ...x }))).filter((x) => x.id && x.data);
   if (!items.length) { toast('In der Datei wurden keine Daten gefunden.', true); return; }
   if (!confirm(`${items.length} Einträge importieren? Vorhandene Einträge mit gleicher ID werden überschrieben.`)) return;
@@ -777,7 +778,7 @@ function openDialog(d) {
   const show = () => { if (!history.state?.dlg) history.pushState({ dlg: 1 }, ''); if (!d.open) d.showModal(); };
   if (backPending) afterBack = show; else show();
 }
-['auftragDlg', 'kundeDlg', 'editDlg'].forEach((id) => $(id).addEventListener('close', () => {
+['auftragDlg', 'kundeDlg', 'editDlg', 'wkDlg'].forEach((id) => $(id).addEventListener('close', () => {
   if (id === 'auftragDlg') { openId = null; aDirty = false; }
   if (id === 'kundeDlg') openKundeId = null;
   if (id === 'editDlg') edit = null;
@@ -1326,8 +1327,6 @@ eBox.addEventListener('click', async (e) => {
   if (a === 'eDel') {
     try {
       if (edit.art === 'produkt') { if (!confirm('Produkt löschen? Bestehende Aufträge behalten ihre Positionen.')) return; await remove('produkte', edit.id); }
-      else if (edit.art === 'spule') { if (!confirm('Spule aus dem Lager entfernen (leer oder weg)?')) return; await remove('lager', edit.id); }
-      else if (edit.art === 'druckjob') { if (!confirm('Druck aus der Warteschlange löschen?')) return; await remove('drucke', edit.id); }
       else { if (!confirm('Vorlage löschen?')) return; await put('meta', 'vorlagen', { items: vorlagen().filter((x) => x.id !== edit.id) }); }
       $('editDlg').close(); toast('Gelöscht'); renderView();
     } catch (err) { toast(errMsg(err), true); }
@@ -1338,18 +1337,7 @@ eBox.addEventListener('submit', async (e) => {
   const f = e.target;
   try {
     if (edit.art === 'kalkSend') { const btn = f.querySelector('[type=submit]'); btn.disabled = true; btn.textContent = 'Wird gesendet …'; try { if (await kalkSendSpeichern(f)) $('editDlg').close(); } finally { btn.disabled = false; btn.textContent = 'Angebot jetzt senden'; } return; }
-    if (edit.art === 'druckfertig') { await fertigSpeichern(f); $('editDlg').close(); return; }
-    if (edit.art === 'druckjob') { await jobSpeichern(f); $('editDlg').close(); toast('Gespeichert'); return; }
-    if (edit.art === 'spule') {
-      const alt = S.lager.find((x) => x.id === edit.id) || {};
-      let gramm = f.gramm.value.trim() === '' ? null : Math.max(0, Math.round(parseNum(f.gramm.value) ?? 0));
-      const ab = f.ab ? parseNum(f.ab.value) : null;
-      if (ab && gramm != null) gramm = Math.max(0, gramm - Math.round(ab));
-      const d = { material: f.material.value.trim(), farbe: f.farbe.value.trim(), hersteller: f.hersteller.value.trim(), gramm, ort: f.ort.value.trim() || 'Lager', zustand: f.zustand.value, notiz: f.notiz.value.trim() };
-      if (!d.material) { toast('Bitte ein Material eintragen.', true); return; }
-      if (ab && d.zustand === 'voll') d.zustand = 'angebrochen';
-      await put('lager', edit.id, { ...alt, ...d, id: undefined, angelegt: alt.angelegt || new Date().toISOString(), geaendert: new Date().toISOString() });
-    } else if (edit.art === 'produkt') {
+    if (edit.art === 'produkt') {
       if (edit.laeuft) { toast('Bitte warten, bis alle Dateien hochgeladen sind.', true); return; }
       const d = { dateien: edit.dateien, name: f.name.value.trim(), preis: parseNum(f.preis.value), einheit: f.einheit.value.trim() || 'Stück', artikelnr: f.artikelnr.value.trim(), material: f.material.value.trim(), beschreibung: f.beschreibung.value.trim(), notiz: f.notiz.value.trim(), aktiv: f.aktiv.checked };
       if (!d.name) { toast('Bitte eine Bezeichnung eintragen.', true); return; }
@@ -1367,447 +1355,7 @@ eBox.addEventListener('submit', async (e) => {
   } catch (err) { toast(errMsg(err), true); }
 });
 
-/* ===================== Lager: Filamentbestand ===================== */
-const LAG = { ort: 'alle', typ: 'alle', q: '' };
-const ORTE = ['Drucker 1.0', 'Drucker 1.1', 'Drucker 1.2', 'Snapmaker U1', 'Lager'];
-const ZUSTAENDE = ['voll', 'originalverpackt', 'angebrochen', 'Probe'];
-const KNAPP = 150; // g: ab hier als knapp markieren
-const FARBEN = [
-  ['knochenweiß', '#EDE6D6'], ['babyblau', '#9FD3F0'], ['hellblau', '#9FD3F0'], ['dunkelblau', '#1E3A8A'], ['klein blue', '#002FA7'], ['dunkelgrau', '#4B5058'],
-  ['transparent', 'linear-gradient(135deg,#ffffff,#d9e4ea)'], ['vivid yellow', '#FFD400'], ['fuchsia', '#D3197F'], ['giftgrün', '#7AD63A'],
-  ['schwarz', '#1B1D20'], ['weiß', '#FFFFFF'], ['grau', '#9AA0A6'], ['silber', '#C0C4C8'], ['gold', '#D4AF37'], ['rot', '#D7263D'], ['orange', '#F28C28'],
-  ['gelb', '#FFD400'], ['grün', '#2FA84F'], ['blau', '#1F6FEB'], ['lila', '#8E44AD'], ['rosa', '#F4A6C1'], ['braun', '#8B5A2B'],
-];
-const farbHex = (name) => { const n = String(name || '').toLowerCase(); const hit = FARBEN.find(([k]) => n.includes(k)); return hit ? hit[1] : null; };
-function farbPunkt(farbe) {
-  const teile = String(farbe || '').split('/').map((t) => farbHex(t)).filter(Boolean);
-  if (!teile.length) return 'var(--line-2)';
-  if (teile.length === 1) return teile[0];
-  return `linear-gradient(135deg,${teile[0]} 50%,${teile[1]} 50%)`;
-}
-const matTyp = (m) => { const u = String(m || '').toUpperCase(); return u.includes('TPU') ? 'TPU' : u.includes('PETG') ? 'PETG' : u.includes('ABS') ? 'ABS' : u.includes('ASA') ? 'ASA' : u.includes('PLA') ? 'PLA' : 'Sonstige'; };
-const kg = (g) => `${(g / 1000).toLocaleString('de-DE', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} kg`;
-const spulen = () => [...(S.lager || [])].sort((a, b) => ORTE.indexOf(a.ort) - ORTE.indexOf(b.ort) || matTyp(a.material).localeCompare(matTyp(b.material)) || String(a.material).localeCompare(String(b.material), 'de') || String(a.farbe).localeCompare(String(b.farbe), 'de'));
-let lagerStartLaeuft = false;
-async function lagerStart() {
-  // Übernimmt einmalig den erfassten Startbestand (54 Spulen), solange das Lager leer ist.
-  if (lagerStartLaeuft || (S.lager || []).length || S.meta.lagerStart) return;
-  lagerStartLaeuft = true;
-  try {
-    const r = await fetch('/intern-lager-start.json', { cache: 'no-store' }); if (!r.ok) return;
-    const items = await r.json(); const jetzt = new Date().toISOString();
-    for (let i = 0; i < items.length; i += 8) await Promise.all(items.slice(i, i + 8).map((x, j) => api(DB, { op: 'set', path: `lager/${uid('f')}${i + j}`, data: { ...x, angelegt: jetzt } })));
-    await api(DB, { op: 'set', path: 'meta/lagerStart', data: { am: jetzt, anzahl: items.length } });
-    await sync(true);
-    toast(`${items.length} Spulen ins Lager übernommen`);
-  } catch (err) { toast(errMsg(err), true); } finally { lagerStartLaeuft = false; }
-}
-function renderLager() {
-  const box = $('wkBody'); if (!box) return;
-  const alle = spulen(); const q = norm(LAG.q);
-  const typen = ['PLA', 'PETG', 'TPU', 'ABS', 'ASA', 'Sonstige'].filter((t) => alle.some((s) => matTyp(s.material) === t));
-  const list = alle.filter((s) => (LAG.ort === 'alle' || s.ort === LAG.ort) && (LAG.typ === 'alle' || matTyp(s.material) === LAG.typ)
-    && (!q || [s.material, s.farbe, s.hersteller, s.ort, s.notiz].some((f) => norm(f).includes(q))));
-  const summe = alle.reduce((n, s) => n + (Number(s.gramm) || 0), 0);
-  const knapp = alle.filter((s) => s.gramm != null && s.gramm !== '' && Number(s.gramm) <= KNAPP).length;
-  const ohne = alle.filter((s) => s.gramm == null || s.gramm === '').length;
-  const aufDruckern = alle.filter((s) => String(s.ort).startsWith('Drucker')).length;
-  const btn = (k, v, l, n) => `<button data-lf="${k}" data-v="${esc(v)}" aria-pressed="${LAG[k] === v}">${esc(l)}${n != null ? ` <span class="note">${n}</span>` : ''}</button>`;
-  box.innerHTML = `
-    <div class="grid g-kpi" style="margin-bottom:14px">
-      <div class="kpi"><p>Bestand gesamt</p><b>${kg(summe)}</b><small>${plural(alle.length, 'Spule', 'Spulen')}</small></div>
-      <div class="kpi"><p>Auf den Druckern</p><b>${aufDruckern}</b><small>${plural(alle.length - aufDruckern, 'Spule', 'Spulen')} im Regal</small></div>
-      <button class="kpi" data-lq="knapp"><p>Fast leer</p><b>${knapp}</b><small>höchstens ${KNAPP} g übrig</small></button>
-      <button class="kpi" data-lq="ohne"><p>Ohne Gewicht</p><b>${ohne}</b><small>bitte wiegen</small></button>
-    </div>
-    <div class="filters" style="margin-bottom:8px;overflow-x:auto">${btn('ort', 'alle', 'Alle Orte')}${ORTE.map((o) => btn('ort', o, o, alle.filter((s) => s.ort === o).length)).join('')}</div>
-    <div class="filters" style="margin-bottom:12px;overflow-x:auto">${btn('typ', 'alle', 'Alle Materialien')}${typen.map((t) => btn('typ', t, t, alle.filter((s) => matTyp(s.material) === t).length)).join('')}</div>
-    <div class="toolbar"><input class="search" id="lagSearch" type="search" placeholder="Farbe, Material, Hersteller …" value="${esc(LAG.q)}" aria-label="Lager durchsuchen"></div>
-    <section class="panel" style="padding:4px 12px"><div class="rows">${list.length ? list.map((s) => {
-      const g = s.gramm == null || s.gramm === '' ? null : Number(s.gramm);
-      const leer = g != null && g <= KNAPP;
-      return `<button class="row spule" data-sp="${esc(s.id)}">
-        <span class="swatch" style="background:${farbPunkt(s.farbe)}"></span>
-        <span class="main"><b><span>${esc(s.material || 'Filament')}${s.farbe ? ` · ${esc(s.farbe)}` : ''}</span>${s.zustand === 'originalverpackt' ? '<span class="chip cy">neu</span>' : s.zustand === 'Probe' ? '<span class="chip">Probe</span>' : ''}</b>
-          <small>${esc([s.hersteller, s.ort, s.notiz].filter(Boolean).join(' · ') || '–')}</small></span>
-        <span class="side"><b${leer ? ' style="color:var(--warn)"' : ''}>${g == null ? '–' : `${g.toLocaleString('de-DE')} g`}</b><span class="fill" aria-hidden="true"><i style="width:${g == null ? 0 : Math.min(100, g / 10)}%;${leer ? 'background:var(--warn)' : ''}"></i></span></span></button>`;
-    }).join('') : `<p class="empty" style="padding:14px 4px">${alle.length ? 'Keine Spule gefunden.' : 'Lager wird eingerichtet …'}</p>`}</div></section>`;
-}
-const vLag = $('v-werkstatt');
-vLag.addEventListener('input', (e) => { if (e.target.id === 'lagSearch') { LAG.q = e.target.value; const pos = e.target.selectionStart; renderLager(); const s = $('lagSearch'); s.focus(); s.setSelectionRange(pos, pos); } });
-vLag.addEventListener('click', (e) => {
-  const f = e.target.closest('[data-lf]'); if (f) { LAG[f.dataset.lf] = f.dataset.v; renderLager(); return; }
-  const k = e.target.closest('[data-lq]');
-  if (k) { LAG.ort = 'alle'; LAG.typ = 'alle'; LAG.q = ''; renderLager(); const ids = spulen().filter((s) => (k.dataset.lq === 'ohne' ? s.gramm == null || s.gramm === '' : s.gramm != null && s.gramm !== '' && Number(s.gramm) <= KNAPP)).map((s) => s.id);
-    vLag.querySelectorAll('[data-sp]').forEach((r) => { r.hidden = !ids.includes(r.dataset.sp); }); toast(ids.length ? `${plural(ids.length, 'Spule', 'Spulen')} angezeigt` : 'Keine'); return; }
-  const r = e.target.closest('[data-sp]'); if (r) { openSpule(r.dataset.sp); return; }
-  if (e.target.closest('[data-a="sNew"]')) openSpule(null);
-});
-const dl = (id, werte) => `<datalist id="${id}">${[...new Set(werte.filter(Boolean))].sort((a, b) => a.localeCompare(b, 'de')).map((v) => `<option value="${esc(v)}">`).join('')}</datalist>`;
-function openSpule(id) {
-  const s = id ? S.lager.find((x) => x.id === id) : { ort: 'Lager', zustand: 'voll', gramm: 1000 };
-  if (!s) return;
-  edit = { art: 'spule', id: id || uid('f'), neu: !id };
-  const L = S.lager || [];
-  $('editBox').innerHTML = `<div class="dlg-head"><div class="ttl"><h2>${id ? esc([s.material, s.farbe].filter(Boolean).join(' · ')) : 'Neue Spule'}</h2><p>${id ? esc([s.hersteller, s.ort].filter(Boolean).join(' · ')) : 'Filament ins Lager aufnehmen'}</p></div><button class="icon-btn" data-a="close" aria-label="Schließen">${ICON.x}</button></div>
-  <div class="dlg-body"><form class="form" id="eForm">
-    ${id && s.gramm != null && s.gramm !== '' ? `<div class="fld full"><span>Verbrauch abziehen</span><div class="verbrauch">${[10, 25, 50, 100, 250].map((g) => `<button type="button" class="btn ghost sm" data-ab="${g}">−${g} g</button>`).join('')}<input name="ab" inputmode="numeric" placeholder="eigene g" aria-label="Eigenen Verbrauch in Gramm abziehen" autocomplete="off"></div></div>` : ''}
-    <label class="fld">Material<input name="material" list="dlMat" value="${esc(s.material)}" required autocomplete="off" placeholder="z. B. PLA Basic"></label>
-    <label class="fld">Farbe<input name="farbe" list="dlFarbe" value="${esc(s.farbe)}" autocomplete="off" placeholder="z. B. Schwarz oder Schwarz/Gold"></label>
-    <label class="fld">Hersteller<input name="hersteller" list="dlHerst" value="${esc(s.hersteller)}" autocomplete="off" placeholder="z. B. Bambu Lab"></label>
-    <label class="fld">Restmenge in g<input name="gramm" inputmode="numeric" value="${esc(s.gramm ?? '')}" autocomplete="off" placeholder="wiegen, minus Spulengewicht"></label>
-    <label class="fld">Ort<input name="ort" list="dlOrt" value="${esc(s.ort)}" autocomplete="off"></label>
-    <label class="fld">Zustand<select name="zustand"><option value="">–</option>${ZUSTAENDE.map((z) => `<option ${s.zustand === z ? 'selected' : ''}>${z}</option>`).join('')}</select></label>
-    <label class="fld full">Notiz<textarea name="notiz" rows="2" placeholder="z. B. feucht, vor Gebrauch trocknen">${esc(s.notiz)}</textarea></label>
-    ${dl('dlMat', L.map((x) => x.material))}${dl('dlFarbe', L.map((x) => x.farbe))}${dl('dlHerst', ['Bambu Lab', 'Sunlu', 'Polymaker', ...L.map((x) => x.hersteller)])}${dl('dlOrt', [...ORTE, ...L.map((x) => x.ort)])}
-    <div class="full actions" style="justify-content:space-between">${id ? '<button type="button" class="btn danger" data-a="eDel">Leer / entfernen</button>' : '<span></span>'}<span class="actions">${id ? '<button type="button" class="btn ghost" data-a="sDup">Duplizieren</button>' : ''}<button class="btn" type="submit">${id ? 'Speichern' : 'Spule anlegen'}</button></span></div>
-  </form></div>`;
-  openDialog($('editDlg'));
-}
-$('editBox').addEventListener('click', async (e) => {
-  if (!edit || edit.art !== 'spule') return;
-  const ab = e.target.closest('[data-ab]');
-  if (ab) {
-    const s = S.lager.find((x) => x.id === edit.id); if (!s) return;
-    const neu = Math.max(0, (Number(s.gramm) || 0) - Number(ab.dataset.ab));
-    try { await patch('lager', s.id, { gramm: neu, zustand: neu >= 1000 ? s.zustand : 'angebrochen', geaendert: new Date().toISOString() }); $('editDlg').close(); toast(`${s.material} ${s.farbe || ''}: noch ${neu.toLocaleString('de-DE')} g`); } catch (err) { toast(errMsg(err), true); }
-    return;
-  }
-  if (e.target.closest('[data-a="sDup"]')) { const s = S.lager.find((x) => x.id === edit.id); if (!s) return; const { id, ...rest } = s; try { await put('lager', uid('f'), { ...rest, gramm: 1000, zustand: 'voll', notiz: '', angelegt: new Date().toISOString() }); $('editDlg').close(); toast('Neue volle Spule angelegt'); } catch (err) { toast(errMsg(err), true); } }
-});
-
-/* ===================== Werkstatt: Drucker, Warteschlange, Lager ===================== */
-const WK = { tab: 'drucker' };
-const DRUCKER = ['Drucker 1.0', 'Drucker 1.1', 'Drucker 1.2', 'Snapmaker U1'];
-const MODELL = { 'Snapmaker U1': 'Snapmaker U1 · 4 Köpfe' };
-const PLATTE_MM2 = 256 * 256;
-const dauer = (s) => { s = Math.round(Number(s) || 0); const h = Math.floor(s / 3600), m = Math.round((s % 3600) / 60); return h ? `${h} h ${String(m).padStart(2, '0')} min` : `${m} min`; };
-const uhr = (d) => d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
-const gr = (g) => `${Math.round(Number(g) || 0).toLocaleString('de-DE')} g`;
-const druckJobs = () => [...(S.drucke || [])].sort((a, b) => String(a.angelegt).localeCompare(String(b.angelegt)));
-
-/* --- 3MF lesen (ZIP) ohne Zusatzbibliothek --- */
-async function zipEintraege(file) {
-  const len = file.size, tailLen = Math.min(len, 65557 + 22);
-  const tail = new DataView(await file.slice(len - tailLen).arrayBuffer());
-  let eocd = -1;
-  for (let i = tail.byteLength - 22; i >= 0; i--) if (tail.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
-  if (eocd < 0) throw new Error('Keine gültige 3MF-Datei');
-  let n = tail.getUint16(eocd + 10, true), cdSize = tail.getUint32(eocd + 12, true), cdOff = tail.getUint32(eocd + 16, true);
-  if (cdOff === 0xffffffff || n === 0xffff) { // ZIP64
-    const loc = eocd - 20;
-    if (loc >= 0 && tail.getUint32(loc, true) === 0x07064b50) {
-      const z64 = Number(tail.getBigUint64(loc + 8, true));
-      const r = new DataView(await file.slice(z64, z64 + 56).arrayBuffer());
-      n = Number(r.getBigUint64(32, true)); cdSize = Number(r.getBigUint64(40, true)); cdOff = Number(r.getBigUint64(48, true));
-    }
-  }
-  const cd = new DataView(await file.slice(cdOff, cdOff + cdSize).arrayBuffer());
-  const dec = new TextDecoder(); const out = {};
-  for (let p = 0, k = 0; k < n && p + 46 <= cd.byteLength; k++) {
-    if (cd.getUint32(p, true) !== 0x02014b50) break;
-    const meth = cd.getUint16(p + 10, true); let csize = cd.getUint32(p + 20, true), usize = cd.getUint32(p + 24, true);
-    const nl = cd.getUint16(p + 28, true), xl = cd.getUint16(p + 30, true), cl = cd.getUint16(p + 32, true); let off = cd.getUint32(p + 42, true);
-    const name = dec.decode(new Uint8Array(cd.buffer, cd.byteOffset + p + 46, nl));
-    let x = p + 46 + nl; const xe = x + xl;
-    while (x + 4 <= xe) { const id = cd.getUint16(x, true), sz = cd.getUint16(x + 2, true); if (id === 1) { let q = x + 4; if (usize === 0xffffffff) { usize = Number(cd.getBigUint64(q, true)); q += 8; } if (csize === 0xffffffff) { csize = Number(cd.getBigUint64(q, true)); q += 8; } if (off === 0xffffffff) off = Number(cd.getBigUint64(q, true)); } x += 4 + sz; }
-    out[name] = { meth, csize, off };
-    p = xe + cl;
-  }
-  return out;
-}
-async function zipLesen(file, e) {
-  const h = new DataView(await file.slice(e.off, e.off + 30).arrayBuffer());
-  const start = e.off + 30 + h.getUint16(26, true) + h.getUint16(28, true);
-  const blob = file.slice(start, start + e.csize);
-  if (e.meth === 0) return new Uint8Array(await blob.arrayBuffer());
-  if (e.meth !== 8) throw new Error('Unbekannte Kompression');
-  return new Uint8Array(await new Response(blob.stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());
-}
-async function vorschau(bytes) {
-  try {
-    const bmp = await createImageBitmap(new Blob([bytes], { type: 'image/png' }));
-    const c = document.createElement('canvas'); const s = 160 / Math.max(bmp.width, bmp.height); c.width = Math.round(bmp.width * s); c.height = Math.round(bmp.height * s);
-    c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
-    return c.toDataURL('image/webp', 0.8).startsWith('data:image/webp') ? c.toDataURL('image/webp', 0.8) : c.toDataURL('image/jpeg', 0.8);
-  } catch { return ''; }
-}
-async function dreiMfLesen(file) {
-  const z = await zipEintraege(file); const dec = new TextDecoder();
-  const txt = async (n) => (z[n] ? dec.decode(await zipLesen(file, z[n])) : '');
-  const slice = await txt('Metadata/slice_info.config');
-  const platten = [];
-  if (slice) {
-    const doc = new DOMParser().parseFromString(slice, 'application/xml');
-    for (const pl of doc.querySelectorAll('plate')) {
-      const md = (k) => pl.querySelector(`:scope > metadata[key="${k}"]`)?.getAttribute('value');
-      const nr = Number(md('index')) || platten.length + 1;
-      const filamente = [...pl.querySelectorAll(':scope > filament')].map((f) => ({ slot: Number(f.getAttribute('id')) || null, typ: f.getAttribute('type') || '', farbe: (f.getAttribute('color') || '').slice(0, 7), gramm: Number(f.getAttribute('used_g')) || 0, meter: Number(f.getAttribute('used_m')) || 0 })).filter((f) => f.gramm > 0 || f.meter > 0);
-      const objekte = [...pl.querySelectorAll(':scope > object')].filter((o) => o.getAttribute('skipped') !== 'true').map((o) => o.getAttribute('name')).filter(Boolean);
-      platten.push({ nr, zeit: Number(md('prediction')) || 0, gramm: Number(md('weight')) || filamente.reduce((n, f) => n + f.gramm, 0), filamente, objekte });
-    }
-  }
-  if (!platten.length) { // nicht gesliced: Platten aus den Vorschaubildern ableiten
-    const nrs = [...new Set(Object.keys(z).map((k) => (k.match(/^Metadata\/plate_(\d+)\.png$/) || [])[1]).filter(Boolean))].map(Number).sort((a, b) => a - b);
-    for (const nr of nrs.length ? nrs : [1]) platten.push({ nr, zeit: 0, gramm: 0, filamente: [], objekte: [], ungesliced: true });
-  }
-  for (const p of platten) {
-    try { const j = JSON.parse(await txt(`Metadata/plate_${p.nr}.json`) || '{}');
-      const objs = j.bbox_objects || []; p.flaeche = Math.round(objs.reduce((n, o) => n + (Number(o.area) || (o.bbox ? (o.bbox[2] - o.bbox[0]) * (o.bbox[3] - o.bbox[1]) : 0)), 0)) || null;
-      if (j.bbox_all) p.masse = [Math.round(j.bbox_all[2] - j.bbox_all[0]), Math.round(j.bbox_all[3] - j.bbox_all[1])];
-      if (!p.objekte.length) p.objekte = objs.map((o) => o.name).filter(Boolean);
-    } catch {}
-    const png = z[`Metadata/plate_${p.nr}.png`] || z[`Metadata/plate_${p.nr}_small.png`];
-    p.bild = png ? await vorschau(await zipLesen(file, png)) : '';
-  }
-  return platten;
-}
-
-/* --- Passender Drucker --- */
-const hexRgb = (h) => { const m = /^#?([0-9a-f]{6})/i.exec(String(h || '')); if (!m) return null; const v = parseInt(m[1], 16); return [v >> 16 & 255, v >> 8 & 255, v & 255]; };
-function farbAbstand(hexA, farbname) {
-  const a = hexRgb(hexA); const hb = farbHex(String(farbname || '').split('/')[0]); const b = hexRgb(hb && hb.startsWith('#') ? hb : '');
-  if (!a || !b) return null; return Math.sqrt((a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2);
-}
-function besteSpule(f, spulenListe, menge = 1) {
-  const typ = matTyp(f.typ);
-  const kand = spulenListe.filter((s) => matTyp(s.material) === typ).map((s) => { const d = farbAbstand(f.farbe, s.farbe); return { s, d: d == null ? null : d + (String(s.farbe).includes('/') ? 60 : 0) }; });
-  kand.sort((x, y) => (x.d ?? 500) - (y.d ?? 500));
-  const best = kand[0]; if (!best) return { s: null, stufe: 'fehlt' };
-  const genug = best.s.gramm == null || best.s.gramm === '' || Number(best.s.gramm) >= f.gramm * menge;
-  const farbeOk = best.d != null ? best.d < 90 : false;
-  return { s: best.s, stufe: !farbeOk ? 'farbe' : genug ? 'ok' : 'knapp' };
-}
-function eignung(job, drucker) {
-  const L = (S.lager || []).filter((s) => s.ort === drucker);
-  if (!job.filamente?.length) return { stufe: 'unbekannt', text: 'Filament unbekannt' };
-  const r = job.filamente.map((f) => besteSpule(f, L, job.anzahl || 1));
-  const vorrat = r.reduce((n, x) => n + (Number(x.s?.gramm) || 0), 0);
-  const schlecht = ['fehlt', 'farbe', 'knapp'].find((st) => r.some((x) => x.stufe === st));
-  const e = schlecht === 'fehlt' ? { stufe: 'fehlt', text: 'Material fehlt' } : schlecht === 'farbe' ? { stufe: 'farbe', text: 'andere Farbe eingelegt' } : schlecht === 'knapp' ? { stufe: 'knapp', text: 'zu wenig Filament' } : { stufe: 'ok', text: 'passt' };
-  return { ...e, vorrat };
-}
-const RANG = { ok: 0, knapp: 1, farbe: 2, unbekannt: 3, fehlt: 4 };
-function vorschlag(job) {
-  const frei = (d) => !(S.drucke || []).some((j) => j.status === 'druckt' && j.drucker === d);
-  return DRUCKER.map((d) => ({ d, ...eignung(job, d), frei: frei(d) })).sort((a, b) => RANG[a.stufe] - RANG[b.stufe] || (b.frei - a.frei) || ((b.vorrat || 0) - (a.vorrat || 0)))[0];
-}
-function kombinierbar(job, alle) {
-  if (job.filamente?.length !== 1 || !job.flaeche) return [];
-  const f = job.filamente[0];
-  return alle.filter((o) => o.id !== job.id && o.status === 'wartend' && o.filamente?.length === 1 && o.flaeche
-    && matTyp(o.filamente[0].typ) === matTyp(f.typ) && (() => { const a = hexRgb(o.filamente[0].farbe), b = hexRgb(f.farbe); return a && b && Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) < 40; })()
-    && (o.flaeche * (o.anzahl || 1) + job.flaeche * (job.anzahl || 1)) <= PLATTE_MM2 * 0.55);
-}
-
-/* --- Hochladen --- */
-let wkUpload = 0;
-async function dreiMfHinzufuegen(files) {
-  const lib = await ladeBlob();
-  for (const f of files) {
-    if (!/\.(3mf|gcode)$/i.test(f.name)) { toast(`${f.name}: bitte 3MF-Datei aus Bambu Studio`, true); continue; }
-    if (f.size > 200 * 1024 * 1024) { toast(`${f.name} ist größer als 200 MB`, true); continue; }
-    wkUpload++; renderWerkstatt();
-    try {
-      const platten = /\.3mf$/i.test(f.name) ? await dreiMfLesen(f) : [{ nr: 1, zeit: 0, gramm: 0, filamente: [], objekte: [], ungesliced: true }];
-      const grp = uid('d');
-      const safe = f.name.replace(/[^\w.\-]+/g, '_').slice(-120);
-      const blob = await lib.upload(`drucke/${grp}/${safe}`, f, { access: 'public', handleUploadUrl: '/api/upload', headers: { 'X-LF-Intern': '1' } });
-      const jetzt = new Date().toISOString();
-      for (const p of platten) {
-        const titel = p.objekte.length ? [...new Set(p.objekte.map((o) => o.replace(/\.(stl|step|stp|obj|3mf)$/i, '')))].slice(0, 3).join(', ') : f.name.replace(/(\.gcode)?\.3mf$/i, '');
-        const job = { name: titel, datei: { name: f.name, url: blob.url, size: f.size }, gruppe: grp, platte: p.nr, plattenGesamt: platten.length, zeit: p.zeit, gramm: Math.round(p.gramm * 10) / 10, filamente: p.filamente, objekte: p.objekte, flaeche: p.flaeche || null, masse: p.masse || null, bild: p.bild, ungesliced: !!p.ungesliced, anzahl: 1, status: 'wartend', drucker: '', angelegt: jetzt };
-        job.drucker = vorschlag(job)?.stufe === 'ok' ? vorschlag(job).d : '';
-        await put('drucke', uid('d'), job);
-      }
-      toast(platten.length > 1 ? `${f.name}: ${platten.length} Platten übernommen` : `${f.name} übernommen`);
-      if (platten.some((p) => p.ungesliced)) toast('Datei ist nicht gesliced: Gramm und Zeit bitte im Auftrag eintragen oder in Bambu Studio „Geslicte Platte exportieren“.', true);
-    } catch (err) { toast(`${f.name}: ${errMsg(err)}`, true); }
-    wkUpload--; renderWerkstatt();
-  }
-}
-
-/* --- Ansicht --- */
-function renderWerkstatt() {
-  const sec = $('v-werkstatt');
-  if (!(S.lager || []).length && !S.meta.lagerStart) lagerStart();
-  const wartend = (S.drucke || []).filter((j) => j.status === 'wartend').length;
-  const laeuft = (S.drucke || []).filter((j) => j.status === 'druckt').length;
-  const act = WK.tab === 'lager' ? '<button class="btn sm" data-a="sNew">+ Spule</button>' : `<label class="btn sm">${ICON.clip} 3MF hinzufügen<input type="file" id="wkFile" accept=".3mf,.gcode" multiple hidden></label>`;
-  sec.innerHTML = `<div class="view-head"><div><h1>Werkstatt</h1><p>${WK.tab === 'drucker' ? 'Alle Drucker auf einen Blick: was läuft, was eingelegt ist, was als Nächstes kommt.' : WK.tab === 'schlange' ? 'Geslicte 3MF-Dateien aus Bambu Studio hochladen. Gramm und Zeit werden ausgelesen und beim Fertigmelden vom Lager abgezogen.' : 'Filamentbestand auf den Druckern und im Regal.'}</p></div><div class="actions">${act}</div></div>
-    <div class="filters" style="margin-bottom:14px"><button data-wt="drucker" aria-pressed="${WK.tab === 'drucker'}">Drucker${laeuft ? ` <span class="note">${laeuft} aktiv</span>` : ''}</button><button data-wt="schlange" aria-pressed="${WK.tab === 'schlange'}">Warteschlange${wartend ? ` <span class="note">${wartend}</span>` : ''}</button><button data-wt="lager" aria-pressed="${WK.tab === 'lager'}">Lager <span class="note">${(S.lager || []).length}</span></button></div>
-    ${wkUpload ? `<p class="note" style="margin:-4px 0 12px">${wkUpload === 1 ? 'Datei wird' : `${wkUpload} Dateien werden`} gelesen und hochgeladen …</p>` : ''}
-    <div id="wkBody"></div>`;
-  if (WK.tab === 'lager') renderLager(); else if (WK.tab === 'schlange') renderSchlange(); else renderDrucker();
-  liveSteuern();
-}
-const filChips = (j) => (j.filamente || []).map((f) => `<span class="chip"><span class="swatch xs" style="background:${esc(f.farbe || '#ccc')}"></span>${esc(f.typ)} · ${gr(f.gramm * (j.anzahl || 1))}</span>`).join('');
-function laufInfo(j) {
-  const start = j.gestartet ? new Date(j.gestartet) : null; if (!start) return { pct: 0, text: '' };
-  const total = (Number(j.zeit) || 0) * 1000; const ende = new Date(start.getTime() + total);
-  const pct = total ? Math.min(100, Math.max(0, (Date.now() - start) / total * 100)) : 0;
-  return { pct, text: total ? (Date.now() < ende ? `fertig ca. ${uhr(ende)} Uhr (noch ${dauer((ende - Date.now()) / 1000)})` : 'müsste fertig sein') : `seit ${uhr(start)} Uhr` };
-}
-/* --- Live-Daten der Druckerbrücke --- */
-const LIVE = { zeit: null, drucker: [], fehler: false, bilder: {} };
-let liveTimer = null, liveLaeuft = false;
-const liveVon = (d) => (LIVE.drucker || []).find((x) => x.id === d);
-const liveFrisch = () => LIVE.zeit && Date.now() - new Date(LIVE.zeit).getTime() < 120000;
-async function liveHolen() {
-  if (liveLaeuft || document.hidden || locked) return; liveLaeuft = true;
-  try {
-    const r = await apiGet('/api/intern/werkstatt'); LIVE.zeit = r.zeit; LIVE.drucker = r.drucker || []; LIVE.fehler = false;
-    await Promise.all(LIVE.drucker.filter((d) => d.kamera).map(async (d) => {
-      try { const b = await apiGet('/api/intern/werkstatt?kamera=' + encodeURIComponent(d.id)); if (b?.bild) LIVE.bilder[d.id] = { src: 'data:image/jpeg;base64,' + b.bild, zeit: b.zeit }; } catch {}
-    }));
-  } catch { LIVE.fehler = true; }
-  liveLaeuft = false;
-  if (view === 'werkstatt' && WK.tab === 'drucker' && !$('editDlg').open) renderDrucker();
-}
-function liveSteuern() {
-  const an = view === 'werkstatt' && WK.tab === 'drucker' && !locked;
-  if (an && !liveTimer) { liveHolen(); liveTimer = setInterval(liveHolen, 4000); }
-  if (!an && liveTimer) { clearInterval(liveTimer); liveTimer = null; }
-}
-const ZUSTAND_TXT = { frei: ['frei', 'ok'], druckt: ['druckt', 'cy'], pause: ['pausiert', 'warn'], fertig: ['fertig', 'ok'], fehler: ['Fehler', 'warn'], offline: ['offline', ''], vorbereitung: ['bereitet vor', 'cy'] };
-function renderDrucker() {
-  const box = $('wkBody'); if (!box) return; const J = S.drucke || [];
-  const namen = [...new Set([...DRUCKER, ...(LIVE.drucker || []).map((d) => d.id)])];
-  const verbunden = liveFrisch();
-  const hinweis = verbunden ? `<p class="note" style="margin:-4px 0 12px">Live verbunden · aktualisiert ${esc(uhr(new Date(LIVE.zeit)))} Uhr</p>`
-    : `<p class="note" style="margin:-4px 0 12px">${LIVE.zeit ? `Druckerbrücke seit ${esc(uhr(new Date(LIVE.zeit)))} Uhr ohne Meldung.` : 'Druckerbrücke noch nicht verbunden.'} Ohne Brücke zeigen die Karten nur, was im CRM eingetragen ist.</p>`;
-  box.innerHTML = hinweis + `<div class="grid drk">${namen.map((d) => {
-    const L = verbunden ? liveVon(d) : null;
-    const lauf = J.find((j) => j.status === 'druckt' && j.drucker === d);
-    const naechste = J.filter((j) => j.status === 'wartend' && j.drucker === d);
-    const sp = (S.lager || []).filter((s) => s.ort === d);
-    const zs = L ? (ZUSTAND_TXT[L.zustand] || [L.zustand, '']) : [lauf ? 'druckt' : 'frei', lauf ? 'cy' : 'ok'];
-    const li = lauf ? laufInfo(lauf) : null;
-    const pct = L && L.fortschritt != null ? L.fortschritt : li ? li.pct : null;
-    const restTxt = L && L.restMin != null && ['druckt', 'pause'].includes(L.zustand) ? `noch ${dauer(L.restMin * 60)} · fertig ca. ${uhr(new Date(Date.now() + L.restMin * 60000))} Uhr` : li ? li.text : '';
-    const bild = LIVE.bilder[d];
-    const ams = L && L.ams?.length ? L.ams.map((a) => `<div class="slot${a.aktiv ? ' on' : ''}" title="${esc([a.typ, a.farbe].filter(Boolean).join(' · '))}"><span class="swatch" style="background:${esc(a.farbe || 'var(--line-2)')}"></span><small>${esc(a.typ || 'leer')}</small><b>${a.rest != null ? a.rest + ' %' : esc(a.slot)}</b></div>`).join('') : '';
-    return `<section class="panel drk-card">
-      <div class="drk-head"><div><h2>${esc(d)}</h2><small>${esc(L?.modell || MODELL[d] || 'Bambu Lab P1S · AMS')}${L && L.duese != null ? ` · Düse ${Math.round(L.duese)} °C · Bett ${Math.round(L.bett || 0)} °C` : ''}</small></div><span class="chip ${zs[1]}">${esc(zs[0])}</span></div>
-      <div class="cam">${bild ? `<img class="live" src="${bild.src}" alt="Kamera ${esc(d)}">` : lauf?.bild ? `<img src="${esc(lauf.bild)}" alt="">` : ''}<span>${bild ? `Kamera · ${esc(uhr(new Date(bild.zeit)))}` : L ? (L.kamera ? 'Kamerabild wird geladen …' : 'Keine Kamera verbunden') : 'Live-Kamera über die Druckerbrücke'}</span></div>
-      ${L?.fehler ? `<p class="warn-t">${esc(L.fehler)}</p>` : ''}
-      ${lauf || (L && ['druckt', 'pause'].includes(L.zustand)) ? `<div class="drk-job"><b>${esc(lauf?.name || L?.datei || 'Druck')}</b><small>${esc(restTxt)}${L && L.schicht != null && L.schichten ? ` · Schicht ${L.schicht}/${L.schichten}` : ''}</small><span class="fill wide"><i style="width:${(pct || 0).toFixed(0)}%"></i></span>
-        ${lauf ? `<div class="actions"><button class="btn sm" data-jf="${esc(lauf.id)}">Fertig melden</button><button class="btn ghost sm" data-jx="${esc(lauf.id)}">Abgebrochen</button></div>` : '<p class="note">Läuft ohne Auftrag aus der Warteschlange.</p>'}</div>`
-        : `<p class="note">${naechste.length ? `Als Nächstes: <b>${esc(naechste[0].name)}</b>` : 'Nichts eingeplant.'}</p>${naechste.length ? `<div class="actions"><button class="btn sm" data-js="${esc(naechste[0].id)}">Druck starten</button></div>` : ''}`}
-      ${ams ? `<p class="note ams-t">Jetzt im ${d.includes('U1') ? 'Drucker' : 'AMS'} (live)</p><div class="ams">${ams}</div>` : ''}
-      ${naechste.length > (lauf ? 0 : 1) ? `<p class="note">${plural(naechste.length - (lauf ? 0 : 1), 'weiterer Druck', 'weitere Drucke')} eingeplant</p>` : ''}
-    </section>`;
-  }).join('')}</div>`;
-}
-function renderSchlange() {
-  const box = $('wkBody'); const J = druckJobs();
-  const gruppe = (st) => J.filter((j) => j.status === st);
-  const zeile = (j) => {
-    const v = vorschlag(j); const kombi = j.status === 'wartend' ? kombinierbar(j, J) : [];
-    const opts = DRUCKER.map((d) => { const e = eignung(j, d); return `<option value="${esc(d)}" ${j.drucker === d ? 'selected' : ''}>${esc(d)} – ${esc(e.text)}</option>`; }).join('');
-    const eig = j.drucker ? eignung(j, j.drucker) : null;
-    const li = j.status === 'druckt' ? laufInfo(j) : null;
-    return `<div class="job" data-job="${esc(j.id)}">
-      <div class="job-img">${j.bild ? `<img src="${esc(j.bild)}" alt="">` : ICON.box}</div>
-      <div class="job-main"><b>${esc(j.name)}${j.plattenGesamt > 1 ? ` <span class="note">Platte ${j.platte}/${j.plattenGesamt}</span>` : ''}${j.anzahl > 1 ? ` <span class="chip cy">${j.anzahl}×</span>` : ''}</b>
-        <small>${j.ungesliced ? '<span style="color:var(--warn)">nicht gesliced</span> · ' : ''}${j.zeit ? `${dauer(j.zeit * (j.anzahl || 1))} · ` : ''}${j.gramm ? `${gr(j.gramm * (j.anzahl || 1))}` : ''}${j.masse ? ` · ${j.masse[0]}×${j.masse[1]} mm` : ''}${j.status === 'fertig' && j.fertig ? ` · fertig ${dmyhm(j.fertig)}` : ''}${li ? ` · ${esc(li.text)}` : ''}</small>
-        <div class="job-fil">${filChips(j)}</div>
-        ${kombi.length ? `<p class="kombi">Kombinierbar mit ${kombi.slice(0, 2).map((o) => `<b>${esc(o.name)}</b>`).join(' und ')}: gleiches Filament, passt zusammen auf eine Platte. In Bambu Studio zusammenlegen, dann hier die neue Datei hochladen.</p>` : ''}
-      </div>
-      <div class="job-side">${j.status === 'wartend' ? `<select class="status-sel" data-jd="${esc(j.id)}" aria-label="Drucker"><option value="">Drucker wählen …</option>${opts}</select>
-          ${eig ? (eig.stufe === 'ok' ? '' : `<small class="warn-t">${esc(eig.text)}</small>`) : v && v.stufe === 'ok' ? `<small class="ok-t">Vorschlag: ${esc(v.d)}</small>` : ''}
-          <div class="actions"><button class="btn sm" data-js="${esc(j.id)}" ${j.drucker ? '' : 'disabled'}>Starten</button><button class="icon-btn" data-jm="${esc(j.id)}" aria-label="Mehr">${ICON.dots || '⋯'}</button></div>`
-        : j.status === 'druckt' ? `<span class="chip cy">${esc(j.drucker)}</span><div class="actions"><button class="btn sm" data-jf="${esc(j.id)}">Fertig</button><button class="btn ghost sm" data-jx="${esc(j.id)}">Abbruch</button></div>`
-        : `<span class="chip ${j.status === 'fertig' ? 'ok' : 'warn'}">${j.status === 'fertig' ? 'fertig' : 'abgebrochen'}</span><small>${esc(j.drucker || '')}</small><button class="link-btn" data-jw="${esc(j.id)}">nochmal drucken</button>`}</div>
-    </div>`;
-  };
-  const block = (titel, list, leer) => `<h2 class="sec-h">${titel} <span class="note">${list.length}</span></h2>${list.length ? `<section class="panel" style="padding:4px 12px">${list.map(zeile).join('')}</section>` : `<p class="empty">${leer}</p>`}`;
-  const fertig = [...gruppe('fertig'), ...gruppe('abgebrochen')].sort((a, b) => String(b.fertig || b.angelegt).localeCompare(String(a.fertig || a.angelegt))).slice(0, 8);
-  box.innerHTML = `<label class="drop" id="wkDrop"><input type="file" accept=".3mf,.gcode" multiple hidden id="wkFile2">${ICON.clip}<span><b>3MF-Dateien hierher ziehen oder antippen</b><small>Am besten in Bambu Studio „Geslicte Platte exportieren“ (.gcode.3mf): dann stehen Gramm, Zeit und Filament schon drin.</small></span></label>
-    ${block('Druckt gerade', gruppe('druckt'), 'Kein Drucker läuft.')}
-    ${block('Wartet', gruppe('wartend'), 'Keine Drucke in der Warteschlange.')}
-    ${fertig.length ? block('Zuletzt fertig', fertig, '') : ''}`;
-}
-
-/* --- Aktionen --- */
-async function druckStarten(id) {
-  const j = S.drucke.find((x) => x.id === id); if (!j || !j.drucker) return;
-  const besetzt = S.drucke.find((x) => x.status === 'druckt' && x.drucker === j.drucker);
-  if (besetzt && !confirm(`${j.drucker} druckt laut CRM noch „${besetzt.name}“. Trotzdem starten?`)) return;
-  const e = eignung(j, j.drucker);
-  if (e.stufe !== 'ok' && e.stufe !== 'unbekannt' && !confirm(`${j.drucker}: ${e.text}. Trotzdem starten?`)) return;
-  await patch('drucke', id, { status: 'druckt', gestartet: new Date().toISOString() });
-  if (j.datei?.url) toast(`Gestartet. Datei in Bambu Studio an ${j.drucker} senden.`); else toast('Gestartet');
-}
-function fertigMelden(id) {
-  const j = S.drucke.find((x) => x.id === id); if (!j) return;
-  edit = { art: 'druckfertig', id };
-  const amDrucker = (S.lager || []).filter((s) => s.ort === j.drucker);
-  const rest = (S.lager || []).filter((s) => s.ort !== j.drucker);
-  const fil = j.filamente?.length ? j.filamente : [{ typ: '', farbe: '', gramm: 0 }];
-  const spOpt = (sel) => `<option value="">nicht abziehen</option><optgroup label="${esc(j.drucker || 'Drucker')}">${amDrucker.map((s) => `<option value="${esc(s.id)}" ${sel === s.id ? 'selected' : ''}>${esc([s.material, s.farbe].filter(Boolean).join(' · '))} (${s.gramm == null || s.gramm === '' ? '?' : gr(s.gramm)})</option>`).join('')}</optgroup><optgroup label="Andere">${rest.map((s) => `<option value="${esc(s.id)}" ${sel === s.id ? 'selected' : ''}>${esc([s.material, s.farbe, s.ort].filter(Boolean).join(' · '))}</option>`).join('')}</optgroup>`;
-  $('editBox').innerHTML = `<div class="dlg-head"><div class="ttl"><h2>Druck fertig</h2><p>${esc(j.name)} · ${esc(j.drucker || '')}</p></div><button class="icon-btn" data-a="close" aria-label="Schließen">${ICON.x}</button></div>
-  <div class="dlg-body"><form class="form" id="eForm">
-    <p class="full note">Diese Mengen werden vom Lager abgezogen. Werte stammen aus der 3MF-Datei${(j.anzahl || 1) > 1 ? ` (× ${j.anzahl})` : ''}.</p>
-    ${fil.map((f, i) => { const b = besteSpule(f, amDrucker, j.anzahl || 1); return `<label class="fld"><span><span class="swatch xs" style="background:${esc(f.farbe || '#ccc')}"></span> ${esc(f.typ || 'Filament')} – Spule</span><select name="sp${i}">${spOpt(b.s?.id)}</select></label>
-      <label class="fld">Verbrauch in g<input name="g${i}" inputmode="decimal" value="${esc(String(Math.round(f.gramm * (j.anzahl || 1) * 10) / 10).replace('.', ','))}" autocomplete="off"></label>`; }).join('')}
-    <div class="full actions" style="justify-content:flex-end"><button class="btn" type="submit">Fertig und abziehen</button></div>
-  </form></div>`;
-  openDialog($('editDlg'));
-}
-async function fertigSpeichern(f) {
-  const j = S.drucke.find((x) => x.id === edit.id); if (!j) return;
-  const n = (j.filamente?.length || 1); const abzug = [];
-  for (let i = 0; i < n; i++) {
-    const sid = f[`sp${i}`]?.value; const g = parseNum(f[`g${i}`]?.value) || 0;
-    if (!sid || !g) continue;
-    const s = S.lager.find((x) => x.id === sid); if (!s) continue;
-    const neu = s.gramm == null || s.gramm === '' ? null : Math.max(0, Math.round((Number(s.gramm) - g) * 10) / 10);
-    await patch('lager', sid, { gramm: neu, zustand: s.zustand === 'voll' || s.zustand === 'originalverpackt' ? 'angebrochen' : s.zustand, geaendert: new Date().toISOString() });
-    abzug.push({ spule: sid, name: [s.material, s.farbe].filter(Boolean).join(' · '), gramm: g, rest: neu });
-  }
-  await patch('drucke', j.id, { status: 'fertig', fertig: new Date().toISOString(), abzug });
-  toast(abzug.length ? abzug.map((a) => `${a.name}: −${gr(a.gramm)}${a.rest != null ? `, noch ${gr(a.rest)}` : ''}`).join(' · ') : 'Als fertig markiert');
-}
-function jobMenue(id) {
-  const j = S.drucke.find((x) => x.id === id); if (!j) return;
-  edit = { art: 'druckjob', id };
-  $('editBox').innerHTML = `<div class="dlg-head"><div class="ttl"><h2>${esc(j.name)}</h2><p>${esc(j.datei?.name || '')}${j.plattenGesamt > 1 ? ` · Platte ${j.platte}` : ''}</p></div><button class="icon-btn" data-a="close" aria-label="Schließen">${ICON.x}</button></div>
-  <div class="dlg-body"><form class="form" id="eForm">
-    <label class="fld">Bezeichnung<input name="name" value="${esc(j.name)}" autocomplete="off"></label>
-    <label class="fld">Anzahl Durchläufe<input name="anzahl" inputmode="numeric" value="${esc(j.anzahl || 1)}" autocomplete="off"></label>
-    ${j.ungesliced || !j.filamente?.length ? `<label class="fld">Material<input name="typ" value="${esc(j.filamente?.[0]?.typ || 'PLA')}" autocomplete="off"></label><label class="fld">Gramm je Druck<input name="gramm" inputmode="decimal" value="${esc(j.gramm || '')}" autocomplete="off"></label><label class="fld">Druckzeit in Minuten<input name="min" inputmode="numeric" value="${esc(j.zeit ? Math.round(j.zeit / 60) : '')}" autocomplete="off"></label><label class="fld">Farbe (Hex)<input name="farbe" value="${esc(j.filamente?.[0]?.farbe || '#000000')}" type="color"></label>` : ''}
-    <label class="fld full">Zu Auftrag<select name="auftrag"><option value="">–</option>${S.kunden.filter((a) => !DONE.has(a.status) || a.id === j.auftragId).map((a) => `<option value="${esc(a.id)}" ${j.auftragId === a.id ? 'selected' : ''}>${esc([a.anliegen, a.name].filter(Boolean).join(' – '))}</option>`).join('')}</select></label>
-    <p class="full">${j.datei?.url ? `<a href="${esc(j.datei.url)}" download>${ICON.clip} ${esc(j.datei.name)} herunterladen</a>` : ''}</p>
-    <div class="full actions" style="justify-content:space-between"><button type="button" class="btn danger" data-a="eDel">Aus Warteschlange löschen</button><button class="btn" type="submit">Speichern</button></div>
-  </form></div>`;
-  openDialog($('editDlg'));
-}
-async function jobSpeichern(f) {
-  const j = S.drucke.find((x) => x.id === edit.id); if (!j) return;
-  const d = { name: f.name.value.trim() || j.name, anzahl: Math.max(1, Math.round(parseNum(f.anzahl.value) || 1)), auftragId: f.auftrag.value || null };
-  if (f.typ) { const g = parseNum(f.gramm.value) || 0; d.filamente = [{ typ: f.typ.value.trim().toUpperCase(), farbe: f.farbe.value, gramm: g, meter: 0 }]; d.gramm = g; d.zeit = (parseNum(f.min.value) || 0) * 60; }
-  await patch('drucke', j.id, d);
-}
-const vWk = $('v-werkstatt');
-vWk.addEventListener('click', async (e) => {
-  const t = e.target.closest('[data-wt]'); if (t) { WK.tab = t.dataset.wt; renderWerkstatt(); return; }
-  try {
-    const st = e.target.closest('[data-js]'); if (st) { await druckStarten(st.dataset.js); return; }
-    const fe = e.target.closest('[data-jf]'); if (fe) { fertigMelden(fe.dataset.jf); return; }
-    const ab = e.target.closest('[data-jx]'); if (ab) { if (confirm('Druck als abgebrochen markieren? Es wird nichts vom Lager abgezogen.')) await patch('drucke', ab.dataset.jx, { status: 'abgebrochen', fertig: new Date().toISOString() }); return; }
-    const jm = e.target.closest('[data-jm]'); if (jm) { jobMenue(jm.dataset.jm); return; }
-    const jw = e.target.closest('[data-jw]'); if (jw) { const j = S.drucke.find((x) => x.id === jw.dataset.jw); if (j) { const { id, abzug, gestartet, fertig, ...rest } = j; await put('drucke', uid('d'), { ...rest, status: 'wartend', angelegt: new Date().toISOString() }); WK.tab = 'schlange'; renderWerkstatt(); toast('Wieder in die Warteschlange gelegt'); } return; }
-  } catch (err) { toast(errMsg(err), true); }
-});
-vWk.addEventListener('change', async (e) => {
-  if (e.target.id === 'wkFile' || e.target.id === 'wkFile2') { const fl = [...e.target.files]; e.target.value = ''; WK.tab = 'schlange'; dreiMfHinzufuegen(fl).catch((err) => toast(errMsg(err), true)); return; }
-  const sel = e.target.closest('[data-jd]'); if (sel) { try { await patch('drucke', sel.dataset.jd, { drucker: sel.value }); } catch (err) { toast(errMsg(err), true); } }
-});
-vWk.addEventListener('dragover', (e) => { if (e.target.closest('#wkDrop')) { e.preventDefault(); e.target.closest('#wkDrop').classList.add('over'); } });
-vWk.addEventListener('dragleave', (e) => { e.target.closest('#wkDrop')?.classList.remove('over'); });
-vWk.addEventListener('drop', (e) => { const d = e.target.closest('#wkDrop'); if (!d) return; e.preventDefault(); d.classList.remove('over'); dreiMfHinzufuegen([...e.dataTransfer.files]).catch((err) => toast(errMsg(err), true)); });
-setInterval(() => { if (view === 'werkstatt' && WK.tab !== 'lager' && !$('editDlg').open && (S.drucke || []).some((j) => j.status === 'druckt')) renderWerkstatt(); }, 60000);
+/* Werkstatt (Teile, Platten, Drucker, Filament) steht in /werkstatt.js */
 
 /* Auftrag duplizieren: Kunde, Positionen, Betrag und Notiz übernehmen, Verlauf und Nachrichten nicht */
 const DUP_FELDER = ['name', 'email', 'telefon', 'firma', 'adresse', 'kanal', 'kundentyp', 'anliegen', 'betrag', 'positionen', 'notiz', 'material', 'kontaktId', 'kundennr', 'zahlungNachLieferung', 'angebotstext'];
@@ -2288,6 +1836,9 @@ async function kalkSendSpeichern(f) {
   toast(`Angebot an ${an} gesendet`);
   return true;
 }
+
+/* Schnittstelle für /werkstatt.js */
+window.LFI = { S, esc, toast, errMsg, uid, put, patch, remove, api, apiGet, sync, norm, parseNum, dmyhm, ICON, openDialog, ladeBlob, openAuftrag, aktuelleAnsicht: () => view };
 
 /* ===================== Start ===================== */
 let pollTimer = null;

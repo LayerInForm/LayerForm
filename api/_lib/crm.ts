@@ -7,7 +7,7 @@ import type { Redis } from '@upstash/redis';
  * "lf:rev" (Hash) zählt Änderungen je Sammlung, damit die Oberfläche nur bei Änderungen neu lädt.
  * "lf:idx:mail:<hash>" / "lf:idx:tel:<hash>" verweisen auf Kontakte (Kundenstamm).
  */
-export const SAMMLUNGEN = ['kunden', 'kontakte', 'aufgaben', 'posteingang', 'kalkverlauf', 'meta', 'dauerauftraege', 'produkte', 'archiv', 'lager', 'drucke'] as const;
+export const SAMMLUNGEN = ['kunden', 'kontakte', 'aufgaben', 'posteingang', 'kalkverlauf', 'meta', 'dauerauftraege', 'produkte', 'archiv', 'lager', 'drucke', 'teile'] as const;
 
 /** Status der Aufträge, Reihenfolge = Spalten im Kanban. */
 export const STATUS = ['anfrage', 'angebot', 'rechnung', 'bezahlt', 'druck', 'versandbereit', 'abgeschlossen', 'abgesagt'] as const;

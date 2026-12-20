@@ -1,7 +1,15 @@
 # LayerForm-Druckerbrücke
 
 Meldet Status, Fortschritt, AMS-Fächer und Kamerabilder deiner Drucker an das CRM (layer-form.de/intern → Werkstatt → Drucker).
-Erkennt Druckstart und Druckende und zieht das Filament automatisch vom Lager ab.
+Liest den Bambu-Filamentmanager (dein Bambu-Konto) und zeigt ihn im CRM unter Werkstatt → Filament.
+Erkennt Druckstart und Druckende und zieht das verbrauchte Filament im Bambu-Filamentmanager ab, wenn Bambu das nicht schon selbst getan hat.
+
+## Aktualisieren / Bambu-Konto verbinden
+```
+curl -fsSL https://www.layer-form.de/werkstatt-bruecke/update.sh | sudo bash
+```
+Die Brücke prüft außerdem jede Stunde selbst, ob es eine neue Version gibt (mit Prüfsumme), und startet danach neu.
+Abschalten mit `"autoUpdate": false` in der config.json.
 
 ## 1. config.json ausfüllen
 Für jeden Bambu-Drucker (am Drucker unter Einstellungen → WLAN bzw. Netzwerk):
