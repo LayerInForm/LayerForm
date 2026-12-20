@@ -535,7 +535,8 @@ function renderDrucker(box) {
 /* ===================== Filament ===================== */
 function renderFilament(box) {
   const f = W.live.filament; const alle = spulen();
-  if (!f?.verbunden) {
+  if (!f) { box.innerHTML = '<p class="empty">Verbindung zu Bambu wird geprüft …</p>'; return; }
+  if (!f.verbunden) {
     box.innerHTML = `<form class="wk-anleitung" id="wkBambuForm" autocomplete="on">
       <h2>Mit dem Bambu-Konto verbinden</h2>
       <p>Dein Filament kommt aus dem Filamentmanager in Bambu Studio bzw. Bambu Handy. Einmal anmelden, danach lädt das CRM den Bestand selbst und zieht nach jedem Druck das Gewicht ab.</p>
@@ -556,7 +557,7 @@ function renderFilament(box) {
   box.innerHTML = `
     <div class="wk-leiste"><div class="filters"><button data-wft="alle" aria-pressed="${W.filTyp === 'alle'}">Alle</button>${typen.map((t) => `<button data-wft="${t}" aria-pressed="${W.filTyp === t}">${t}</button>`).join('')}</div>
       <label class="wk-check"><input type="checkbox" id="wkLeere" ${W.leere ? 'checked' : ''}> leere zeigen</label>
-      <span class="wk-hinweis klein">${f.ok ? `Bambu-Filamentmanager · ${esc(f.email || '')} · Stand ${uhr(f.stand)}` : `Bambu: ${esc(f.fehler || 'Fehler')}`}</span>
+      <span class="wk-hinweis klein">${f.ok ? `Verbunden mit ${esc(f.email || 'Bambu')} · Stand ${uhr(f.stand)}` : `Verbunden mit ${esc(f.email || 'Bambu')}, Abruf gerade gesperrt: ${esc(f.fehler || 'Fehler')}`}</span>
       <button class="btn ghost sm" data-wa="filamentJetzt">Aktualisieren</button><button class="btn ghost sm" data-wa="bambuTrennen">Trennen</button></div>
     ${gruppen.map(([t, l]) => `<h2 class="wk-h2">${t} <span>${l.length} ${l.length === 1 ? 'Spule' : 'Spulen'} · ${zahl(summe(l) / 1000, 1)} kg</span></h2>
       <div class="wk-tab wk-fil">${l.sort((a, b) => (b.imDrucker - a.imDrucker) || farbName(a.farbe).localeCompare(farbName(b.farbe), 'de')).map((s) => {
@@ -565,14 +566,15 @@ function renderFilament(box) {
           <span class="wk-name"><b>${esc(s.name || s.typ)}</b><small>${esc([s.hersteller, farbName(s.farbe), s.notiz].filter(Boolean).join(' · '))}</small></span>
           <span>${s.imDrucker ? `${esc(s.drucker || 'Drucker')} ${esc(s.slot)}` : '<span class="note">Regal</span>'}</span>
           <span class="wk-rest num">${s.rest != null ? gr(s.rest) : '–'}${s.gesamt ? `<small> / ${gr(s.gesamt)}</small>` : ''}${anteil != null ? `<span class="wk-balken klein"><i style="width:${anteil}%" class="${anteil < 15 ? 'knapp' : ''}"></i></span>` : ''}</span></div>`;
-      }).join('')}</div>`).join('') || '<p class="empty">Keine Spulen.</p>'}`;
+      }).join('')}</div>`).join('') || `<p class="empty">${f.ok ? 'Keine Spulen im Bambu-Filamentmanager.' : 'Das Konto ist verbunden, Bambu lässt den Abruf vom Webserver aber gerade nicht zu. Du musst dich nicht neu anmelden.'}</p>`}`;
 }
 
 /* ===================== Live-Daten ===================== */
 async function liveHolen() {
   try {
     const j = await apiGet('/api/intern/werkstatt');
-    const vorherFil = JSON.stringify(W.live.filament?.spulen || []);
+    const fp = (f) => JSON.stringify([f?.verbunden, f?.ok, f?.fehler, f?.spulen || []]);
+    const vorherFil = fp(W.live.filament);
     W.live = { zeit: j.zeit, drucker: j.drucker || [], filament: j.filament, version: j.version };
     if (W.tab === 'drucker') {
       await Promise.all(W.live.drucker.filter((d) => d.kamera && d.online).map(async (d) => {
@@ -581,7 +583,7 @@ async function liveHolen() {
     }
     const dlgOffen = $('wkDlg')?.open; const ae = document.activeElement;
     const tippt = ae && $('v-werkstatt')?.contains(ae) && /INPUT|SELECT|TEXTAREA/.test(ae.tagName);
-    if (!dlgOffen && !tippt && I.aktuelleAnsicht() === 'werkstatt' && (W.tab === 'drucker' || (W.tab === 'filament' && vorherFil !== JSON.stringify(W.live.filament?.spulen || [])))) inhalt();
+    if (!dlgOffen && !tippt && I.aktuelleAnsicht() === 'werkstatt' && (W.tab === 'drucker' || (W.tab === 'filament' && vorherFil !== fp(W.live.filament)))) inhalt();
   } catch { /* still */ }
 }
 function steuern() {
