@@ -95,7 +95,7 @@ async function apiGet(path) {
 }
 function setOnline(ok) { const d = $('syncDot'); if (!d) return; d.classList.toggle('off', !ok); d.title = ok ? 'Verbunden' : 'Keine Verbindung'; }
 const DB = '/api/intern/db';
-const S = { kunden: [], kontakte: [], aufgaben: [], produkte: [], teile: [], drucke: [], meta: {}, kalkverlauf: [], rev: null, loaded: false };
+const S = { kunden: [], kontakte: [], aufgaben: [], produkte: [], teile: [], drucke: [], lager: [], meta: {}, kalkverlauf: [], rev: null, loaded: false };
 async function loadCol(col) { const r = await api(DB, { op: 'list', path: col }); return (r.docs || []).map((d) => ({ ...d.data, id: d.id })); }
 function migrate(list) {
   for (const c of list) if (LEGACY[c.status]) c.status = LEGACY[c.status];
@@ -106,7 +106,7 @@ async function sync(force = false) {
   if (syncing) return syncing;
   syncing = (async () => {
     const { rev } = await api(DB, { op: 'rev' });
-    const cols = ['kunden', 'kontakte', 'aufgaben', 'produkte', 'teile', 'drucke', 'meta'];
+    const cols = ['kunden', 'kontakte', 'aufgaben', 'produkte', 'teile', 'drucke', 'lager', 'meta'];
     const changed = cols.filter((c) => force || !S.rev || String(rev[c] ?? '0') !== String(S.rev[c] ?? '0'));
     if (!changed.length && S.loaded) return false;
     const results = await Promise.all(changed.map(loadCol));

@@ -136,6 +136,15 @@
           "value": "noindex, nofollow"
         }
       ]
+    },
+    {
+      "source": "/werkstatt-bruecke/(.*)\\.(sh|ps1)",
+      "headers": [
+        {
+          "key": "Content-Type",
+          "value": "text/plain; charset=utf-8"
+        }
+      ]
     }
   ],
   "cleanUrls": true,

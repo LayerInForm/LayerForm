@@ -1,6 +1,6 @@
 /* LayerForm intern – Werkstatt.
  * Ablauf:  1 Teile (STL/3MF sammeln, Eigenschaften)  →  2 Platten (automatisch nach Material sortieren und anordnen,
- *          als 3MF für Bambu Studio/Orca)  →  3 Drucker (live, Kamera, Fertig)  ·  Filament (Bambu-Filamentmanager, nur lesen).
+ *          als 3MF für Bambu Studio/Orca)  →  3 Drucker (live, Kamera, Fertig)  ·  Filament (CRM-Lager + AMS-Daten der Drucker, ohne Bambu-Cloud).
  * Nutzt die Helfer aus intern.js (window.LFI) und die Geometrie aus werkstatt-geo.js (window.LFGeo). */
 (() => {
 'use strict';
@@ -29,7 +29,11 @@ const gr = (g) => `${zahl(g, g < 10 ? 1 : 0)} g`;
 const mm = (m) => (m ? `${zahl(m[0])} × ${zahl(m[1])} × ${zahl(m[2])} mm` : '–');
 const dauer = (s) => { s = Math.round(Number(s) || 0); const h = Math.floor(s / 3600), m = Math.round((s % 3600) / 60); return h ? `${h} h ${String(m).padStart(2, '0')}` : `${m} min`; };
 const uhr = (iso) => (iso ? new Date(iso).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) : '');
-const druckerVon = (id) => DRUCKER.find((d) => d.id === id) || { id, modell: '', bett: [256, 256] };
+/** Druckplatte nach Modell (für Drucker, die nur die Brücke kennt). */
+const bettVon = (modell) => (/A1 mini/i.test(modell) ? [180, 180] : /H2[DS]/i.test(modell) ? [325, 320] : /U1/i.test(modell) ? [270, 270] : [256, 256]);
+/** Feste Werkstatt-Drucker plus alle, die die Druckerbrücke zusätzlich meldet. */
+const druckerListe = () => [...DRUCKER, ...(W.live.drucker || []).filter((l) => !DRUCKER.some((d) => d.id === l.id)).map((l) => ({ id: l.id, modell: l.modell || '', bett: bettVon(l.modell || '') }))];
+const druckerVon = (id) => druckerListe().find((d) => d.id === id) || { id, modell: '', bett: [256, 256] };
 const auftragName = (id) => { const a = S.kunden.find((x) => x.id === id); return a ? [a.name || a.email || 'Auftrag', a.anliegen].filter(Boolean).join(' · ') : ''; };
 const offeneAuftraege = () => S.kunden.filter((a) => !['abgeschlossen', 'abgesagt'].includes(a.status)).sort((a, b) => String(b.letzteAktivitaet || '').localeCompare(String(a.letzteAktivitaet || '')));
 
@@ -315,7 +319,8 @@ function zentrieren(belegung, bw, bd) {
 const plattenName = (nr, material, farbe) => `Platte ${nr} · ${material} ${farbName(farbe)}`;
 function druckerWaehlen(material, farbe) {
   const passend = druckerMit(material, farbe);
-  const kandidaten = passend.length ? passend : DRUCKER.filter((d) => d.id.startsWith('Drucker')).map((d) => d.id);
+  const alle = druckerListe(); const bambu = alle.filter((d) => /bambu/i.test(d.modell));
+  const kandidaten = passend.length ? passend : (bambu.length ? bambu : alle).map((d) => d.id);
   const last = (id) => aktivePlatten().filter((p) => p.drucker === id).length + ((W.live.drucker || []).find((d) => d.id === id)?.zustand === 'druckt' ? 1 : 0);
   return [...kandidaten].sort((a, b) => last(a) - last(b))[0] || 'Drucker 1.0';
 }
@@ -348,7 +353,7 @@ function renderPlatten(box) {
   const karte = (p) => {
     const teileListe = [...new Map((p.teile || []).map((b) => [b.teil, S.teile.find((x) => x.id === b.teil)])).values()].filter(Boolean);
     const zaehl = (id) => (p.teile || []).filter((b) => b.teil === id).length;
-    const druckerOpt = DRUCKER.map((d) => `<option ${d.id === p.drucker ? 'selected' : ''}>${esc(d.id)}</option>`).join('');
+    const druckerOpt = druckerListe().map((d) => `<option ${d.id === p.drucker ? 'selected' : ''}>${esc(d.id)}</option>`).join('');
     const passt = p.drucker && (W.live.drucker || []).find((d) => d.id === p.drucker);
     const geladen = passt && (passt.ams || []).some((s) => matTyp(s.typ) === matTyp(p.material) && (!p.farbe || !s.farbe || farbAbstand(s.farbe, p.farbe) < 70));
     const st = { geplant: ['geplant', ''], wartend: ['bereit zum Drucken', 'cy'], druckt: ['druckt', 'ok'] }[p.status] || [p.status, ''];
@@ -379,7 +384,7 @@ function renderPlatten(box) {
 }
 function abzugText(p) {
   const a = p.abzug || []; if (!a.length) return '';
-  return a.map((x) => (x.stand === 'erledigt' ? x.text || `−${gr(x.gramm)}` : x.stand === 'bambu' ? 'von Bambu abgezogen' : x.stand === 'fehler' ? `Abzug: ${x.text || 'fehlgeschlagen'}` : `${x.text || `−${gr(x.gramm)}`} (wird übertragen …)`)).map(esc).join(' · ');
+  return a.map((x) => (x.stand === 'erledigt' ? x.text || `−${gr(x.gramm)}` : x.stand === 'fehler' ? `Abzug: ${x.text || 'fehlgeschlagen'}` : `${x.text || `−${gr(x.gramm)}`} (wird übertragen …)`)).map(esc).join(' · ');
 }
 async function dreiMfLaden(p) {
   W.arbeit = 'Druckplatte wird gebaut …'; toast('3MF wird gebaut …');
@@ -464,15 +469,15 @@ async function gestartet(p) {
   await patch('drucke', p.id, { status: 'druckt', gestartet: new Date().toISOString() });
 }
 function fertigDialog(p) {
-  const kandidaten = spulen().filter((s) => !s.leer && matTyp(s.typ) === matTyp(p.material || p.filamente?.[0]?.typ || 'PLA'))
+  const kandidaten = spulen().filter((s) => !s.leer && !s.virtuell && matTyp(s.typ) === matTyp(p.material || p.filamente?.[0]?.typ || 'PLA'))
     .sort((a, b) => (b.drucker === p.drucker) - (a.drucker === p.drucker) || farbAbstand(a.farbe, p.farbe || p.filamente?.[0]?.farbe) - farbAbstand(b.farbe, p.farbe || p.filamente?.[0]?.farbe));
   W.offen = { art: 'fertig', id: p.id };
   $('wkBox').innerHTML = `<div class="dlg-head"><div class="ttl"><h2>Fertig: ${esc(p.name)}</h2><p>${esc(p.drucker || '')}</p></div><button class="icon-btn" data-wd="zu" aria-label="Schließen">${I.ICON.x}</button></div>
   <div class="dlg-body"><form class="form" id="wkFertigForm">
-    ${W.live.filament?.verbunden ? `<label class="fld full">Von welcher Spule abziehen?<select name="spule"><option value="">Nichts abziehen</option>${kandidaten.map((s, i) => `<option value="${esc(s.id)}" ${i === 0 ? 'selected' : ''}>${esc([s.typ, s.name, farbName(s.farbe)].filter(Boolean).join(' · '))} · ${s.rest != null ? gr(s.rest) : '?'}${s.drucker ? ` · ${esc(s.drucker)} ${esc(s.slot)}` : ' · Regal'}</option>`).join('')}</select></label>
+    ${kandidaten.length ? `<label class="fld full">Von welcher Spule abziehen?<select name="spule"><option value="">Nichts abziehen</option>${kandidaten.map((s, i) => `<option value="${esc(s.id)}" ${i === 0 ? 'selected' : ''}>${esc([s.name || s.typ, s.farbText || farbName(s.farbe)].filter(Boolean).join(' · '))} · ${s.rest != null ? gr(s.rest) : '?'}${s.imDrucker ? ` · ${esc(s.drucker)} ${esc(s.slot)}` : ` · ${esc(s.ort || 'Regal')}`}</option>`).join('')}</select></label>
     <label class="fld">Gramm<input name="gramm" inputmode="decimal" value="${esc(String(Math.round((p.gramm || 0) * 10) / 10).replace('.', ','))}"></label>
-    <p class="note full">Wird direkt im Bambu-Filamentmanager abgezogen.</p>`
-    : '<p class="note full">Das Bambu-Konto ist nicht verbunden (Werkstatt → Filament), daher wird nichts abgezogen.</p>'}
+    <p class="note full">Wird im CRM-Lager abgezogen (Werkstatt → Filament).</p>`
+    : '<p class="note full">Im Lager ist keine passende Spule eingetragen, daher wird nichts abgezogen. Spulen pflegst du unter Werkstatt → Filament.</p>'}
     <div class="full actions" style="justify-content:flex-end"><button class="btn">Als fertig melden</button></div>
   </form></div>`;
   I.openDialog($('wkDlg'));
@@ -507,7 +512,7 @@ async function fertigeAnrechnen() {
 /* ===================== 3 Drucker ===================== */
 const ZUSTAND = { frei: 'bereit', vorbereitung: 'startet', druckt: 'druckt', pause: 'pausiert', fertig: 'fertig', fehler: 'Fehler', offline: 'offline' };
 function renderDrucker(box) {
-  const live = W.live; const ids = [...new Set([...DRUCKER.map((d) => d.id), ...(live.drucker || []).map((d) => d.id)])];
+  const live = W.live; const ids = druckerListe().map((d) => d.id);
   const verbunden = live.zeit && Date.now() - new Date(live.zeit).getTime() < 120000;
   box.innerHTML = `${verbunden ? '' : `<p class="wk-hinweis">${live.zeit ? `Druckerbrücke zuletzt ${uhr(live.zeit)} gemeldet.` : 'Keine Verbindung zur Druckerbrücke.'}</p>`}
   <div class="wk-drucker">${ids.map((id) => {
@@ -529,61 +534,106 @@ function renderDrucker(box) {
       }).join('')}</ul>` : ''}
       ${L && (L.duese != null || L.bett != null) && zs !== 'offline' ? `<footer class="num">Düse ${Math.round(L.duese || 0)} °C · Bett ${Math.round(L.bett || 0)} °C</footer>` : ''}
     </article>`;
-  }).join('')}</div>`;
+  }).join('')}</div>
+  ${einrichtenHtml(!live.zeit)}`;
 }
 
 /* ===================== Filament ===================== */
-const brueckeNeu = () => /^\d+\.\d+\.\d+$/.test(W.live.version || '') && W.live.version.split('.').map(Number).reduce((a, n, i) => a + n * [10000, 100, 1][i], 0) >= 20100;
-function lagerZeile() {
-  const la = W.live.lagerAngelegt; const offen = W.live.offeneAuftraege || 0;
-  if (la?.am) return `<p class="wk-hinweis klein">Dein CRM-Lager wurde übertragen: ${la.ok || 0} von ${la.anzahl} Spulen angelegt${la.fehler ? `, ${la.fehler} abgelehnt` : ''}${offen ? ` · ${offen} in Arbeit …` : ''}.</p>`;
-  if (!brueckeNeu()) return '';
-  return `<div class="wk-auswahl"><span>Deine Spulen aus dem alten CRM-Lager in den Bambu-Filamentmanager übertragen?</span><button class="btn sm" data-wa="lagerAnlegen">Lager in Bambu anlegen</button></div>`;
+/* Bestand = CRM-Lager (Sammlung 'lager'). Das CRM erkennt anhand der AMS-Daten der Druckerbrücke, welche Spule in welchem Fach steckt,
+ * und zieht nach jedem Druck das Gewicht ab. AMS-Fächer ohne passende Lager-Spule erscheinen als „nicht im Lager“ und lassen sich übernehmen. */
+const ZUSTAENDE = [['originalverpackt', 'originalverpackt'], ['voll', 'voll'], ['angebrochen', 'angebrochen'], ['leer', 'leer']];
+const zahlText = (n) => (n == null || n === '' ? '' : String(n).replace('.', ','));
+function spuleDialog(id, vorlage) {
+  const s = id ? (S.lager || []).find((x) => x.id === id) : null;
+  if (id && !s) { toast('Spule nicht gefunden', true); return; }
+  const v = s || vorlage || {};
+  W.offen = { art: 'spule', id: s ? s.id : null };
+  const orte = ['Regal', ...druckerListe().map((d) => d.id)]; if (v.ort && !orte.includes(v.ort)) orte.push(v.ort);
+  const materialien = [...new Set([...MATERIALIEN, 'PLA Matte', 'PLA Silk', 'PLA-CF', 'PETG-CF', 'PETG HF', 'TPU 95A', ...(S.lager || []).map((x) => x.material).filter(Boolean)])];
+  $('wkBox').innerHTML = `<div class="dlg-head"><div class="ttl"><h2>${s ? 'Spule bearbeiten' : 'Spule hinzufügen'}</h2><p>${esc(s ? [s.material, s.farbe].filter(Boolean).join(' · ') : 'ins CRM-Lager')}</p></div><button class="icon-btn" data-wd="zu" aria-label="Schließen">${I.ICON.x}</button></div>
+  <div class="dlg-body"><form class="form" id="wkSpuleForm">
+    <label class="fld">Material<input name="material" list="wkMatListe" required value="${esc(v.material || 'PLA')}"><datalist id="wkMatListe">${materialien.map((m) => `<option value="${esc(m)}">`).join('')}</datalist></label>
+    <label class="fld">Farbe<input name="farbe" placeholder="z. B. Schwarz oder #1B1D20" value="${esc(v.farbe || '')}"></label>
+    <label class="fld">Hersteller<input name="hersteller" value="${esc(v.hersteller || '')}"></label>
+    <label class="fld">Zustand<select name="zustand">${ZUSTAENDE.map(([k, t]) => `<option value="${k}" ${(v.zustand || 'voll') === k ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
+    <label class="fld">Rest in g<input name="gramm" inputmode="decimal" value="${esc(zahlText(v.gramm ?? 1000))}"></label>
+    <label class="fld">Spule voll in g<input name="gesamt" inputmode="decimal" value="${esc(zahlText(v.gesamt ?? 1000))}"></label>
+    <label class="fld">Wo?<select name="ort">${orte.map((o) => `<option ${(v.ort || 'Regal') === o ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select></label>
+    <label class="fld">AMS-Fach<input name="slot" placeholder="z. B. A1 (leer = automatisch)" value="${esc(v.slot || '')}" maxlength="8"></label>
+    <label class="fld full">Notiz<input name="notiz" value="${esc(v.notiz || '')}"></label>
+    <p class="note full">Steckt die Spule im AMS, erkennt das CRM das Fach meist selbst (Material und Farbe). Ein festes Fach brauchst du nur bei mehreren gleichen Spulen.</p>
+    <div class="full actions" style="justify-content:space-between">${s ? '<button type="button" class="btn ghost danger" data-wd="spuleWeg">Löschen</button>' : '<span></span>'}<button class="btn">Speichern</button></div>
+  </form></div>`;
+  I.openDialog($('wkDlg'));
+}
+async function spuleSpeichern(f) {
+  const n = (x) => { const z = I.parseNum(x || ''); return Number.isFinite(z) && z >= 0 ? Math.round(z * 10) / 10 : null; };
+  const ort = f.ort.value === 'Regal' ? 'Regal' : f.ort.value;
+  const d = {
+    material: f.material.value.trim().slice(0, 60) || 'PLA', farbe: f.farbe.value.trim().slice(0, 40), hersteller: f.hersteller.value.trim().slice(0, 60),
+    zustand: f.zustand.value, gramm: n(f.gramm.value), gesamt: n(f.gesamt.value), ort, slot: ort === 'Regal' ? '' : f.slot.value.trim().toUpperCase().slice(0, 8),
+    notiz: f.notiz.value.trim().slice(0, 200), geaendert: new Date().toISOString(),
+  };
+  if (d.zustand === 'leer') d.gramm = 0; else if (d.gramm === 0) d.zustand = 'leer';
+  const id = W.offen?.id;
+  if (id) await patch('lager', id, d); else await put('lager', uid('sp'), { ...d, angelegt: d.geaendert });
+  $('wkDlg').close(); toast(id ? 'Spule gespeichert' : 'Spule angelegt'); liveHolen();
 }
 function renderFilament(box) {
   const f = W.live.filament; const alle = spulen();
-  if (!f) { box.innerHTML = '<p class="empty">Verbindung zu Bambu wird geprüft …</p>'; return; }
-  if (!f.verbunden) {
-    box.innerHTML = `<form class="wk-anleitung" id="wkBambuForm" autocomplete="on">
-      <h2>Mit dem Bambu-Konto verbinden</h2>
-      <p>Dein Filament kommt aus dem Filamentmanager in Bambu Studio bzw. Bambu Handy. Einmal anmelden, danach lädt das CRM den Bestand selbst und zieht nach jedem Druck das Gewicht ab.</p>
-      ${W.bambuCode ? `<p>Bambu hat einen Code an <b>${esc(W.bambuCode)}</b> geschickt. Bitte immer den aus der <b>neuesten</b> Mail nehmen.</p>
-        <label class="fld">Code aus der Mail<input name="code" inputmode="numeric" autocomplete="one-time-code" required></label>`
-      : `<label class="fld">E-Mail des Bambu-Kontos<input name="email" type="email" autocomplete="username" value="${esc(f?.email || '')}" required></label>
-        <label class="fld">Passwort<input name="passwort" type="password" autocomplete="current-password" required></label>`}
-      ${f?.fehler ? `<p class="warn-t">${esc(f.fehler)}</p>` : ''}
-      <div class="actions"><button class="btn">${W.bambuCode ? 'Bestätigen' : 'Verbinden'}</button>${W.bambuCode ? '<button type="button" class="btn ghost" data-wa="bambuNeuerCode">Neuen Code senden</button><button type="button" class="btn ghost" data-wa="bambuZurueck">Zurück</button>' : ''}</div>
-      <p class="note">Das Passwort geht nur an Bambu und wird nicht gespeichert. Gespeichert wird ein Zugangsschlüssel, den Bambu nach einigen Monaten ablaufen lässt; dann erscheint dieses Feld wieder.</p>
-    </form>`;
-    return;
-  }
+  if (!f) { box.innerHTML = '<p class="empty">Bestand wird geladen …</p>'; return; }
   const typen = [...new Set(alle.map((s) => matTyp(s.typ)))].sort();
-  const list = alle.filter((s) => (W.filTyp === 'alle' || matTyp(s.typ) === W.filTyp) && (W.leere || (!s.leer && s.rest !== 0)));
+  const list = alle.filter((s) => (W.filTyp === 'alle' || matTyp(s.typ) === W.filTyp) && (W.leere || !s.leer));
   const gruppen = typen.filter((t) => W.filTyp === 'alle' || t === W.filTyp).map((t) => [t, list.filter((s) => matTyp(s.typ) === t)]).filter(([, l]) => l.length);
-  const summe = (l) => l.reduce((n, s) => n + (Number(s.rest) || 0), 0);
+  const summe = (l) => l.filter((s) => !s.virtuell).reduce((n, s) => n + (Number(s.rest) || 0), 0);
+  const nVirtuell = alle.filter((s) => s.virtuell).length;
+  const verbunden = W.live.zeit && Date.now() - new Date(W.live.zeit).getTime() < 120000;
   box.innerHTML = `
     <div class="wk-leiste"><div class="filters"><button data-wft="alle" aria-pressed="${W.filTyp === 'alle'}">Alle</button>${typen.map((t) => `<button data-wft="${t}" aria-pressed="${W.filTyp === t}">${t}</button>`).join('')}</div>
       <label class="wk-check"><input type="checkbox" id="wkLeere" ${W.leere ? 'checked' : ''}> leere zeigen</label>
-      <span class="wk-hinweis klein">${f.ok ? `Verbunden mit ${esc(f.email || 'Bambu')} · Stand ${uhr(f.stand)}` : `Verbunden mit ${esc(f.email || 'Bambu')}, Abruf gerade gesperrt: ${esc(f.fehler || 'Fehler')}`}</span>
-      <button class="btn ghost sm" data-wa="filamentJetzt">Aktualisieren</button><button class="btn ghost sm" data-wa="bambuTrennen">Trennen</button></div>
-    ${lagerZeile()}
-    ${gruppen.map(([t, l]) => `<h2 class="wk-h2">${t} <span>${l.length} ${l.length === 1 ? 'Spule' : 'Spulen'} · ${zahl(summe(l) / 1000, 1)} kg</span></h2>
-      <div class="wk-tab wk-fil">${l.sort((a, b) => (b.imDrucker - a.imDrucker) || farbName(a.farbe).localeCompare(farbName(b.farbe), 'de')).map((s) => {
-        const anteil = s.rest != null && s.gesamt ? Math.max(0, Math.min(100, s.rest / s.gesamt * 100)) : null;
-        return `<div class="wk-tr"><span><i class="wk-farbe gross" style="background:${s.farben?.length > 1 ? `linear-gradient(135deg,${s.farben.slice(0, 2).map(esc).join(',')})` : esc(s.farbe || '#ccc')}"></i></span>
-          <span class="wk-name"><b>${esc(s.name || s.typ)}</b><small>${esc([s.hersteller, farbName(s.farbe), s.notiz].filter(Boolean).join(' · '))}</small></span>
-          <span>${s.imDrucker ? `${esc(s.drucker || 'Drucker')} ${esc(s.slot)}` : '<span class="note">Regal</span>'}</span>
-          <span class="wk-rest num">${s.rest != null ? gr(s.rest) : '–'}${s.gesamt ? `<small> / ${gr(s.gesamt)}</small>` : ''}${anteil != null ? `<span class="wk-balken klein"><i style="width:${anteil}%" class="${anteil < 15 ? 'knapp' : ''}"></i></span>` : ''}</span></div>`;
-      }).join('')}</div>`).join('') || `<p class="empty">${f.ok ? 'Keine Spulen im Bambu-Filamentmanager.' : brueckeNeu() ? 'Die Druckerbrücke holt den Bestand gleich ab …' : 'Das Konto ist verbunden. Bambu sperrt den Abruf vom Webserver; sobald die neue Druckerbrücke läuft, kommt der Bestand über dein Heimnetz. Du musst dich nicht neu anmelden.'}</p>`}`;
+      <span class="wk-hinweis klein">${verbunden ? `AMS-Daten live von der Druckerbrücke · Stand ${uhr(f.stand || W.live.zeit)}` : 'Druckerbrücke gerade nicht verbunden: AMS-Fächer werden nicht erkannt, das Lager ist trotzdem aktuell.'}</span>
+      <button class="btn sm" data-wa="spuleNeu">Spule hinzufügen</button></div>
+    ${nVirtuell ? `<div class="wk-auswahl"><span>${nVirtuell} ${nVirtuell === 1 ? 'Spule steckt' : 'Spulen stecken'} im AMS, ${nVirtuell === 1 ? 'ist' : 'sind'} aber nicht im Lager. Übernimm sie, damit nach dem Druck abgezogen wird.</span><button class="btn sm" data-wa="alleUebernehmen">Alle ins Lager übernehmen</button></div>` : ''}
+    ${gruppen.map(([t, l]) => `<h2 class="wk-h2">${t} <span>${l.filter((s) => !s.virtuell).length} ${l.length === 1 ? 'Spule' : 'Spulen'} · ${zahl(summe(l) / 1000, 1)} kg</span></h2>
+      <div class="wk-tab wk-fil">${l.sort((a, b) => (b.imDrucker - a.imDrucker) || String(a.drucker + a.slot).localeCompare(String(b.drucker + b.slot), 'de') || farbName(a.farbe).localeCompare(farbName(b.farbe), 'de')).map((s) => {
+        const anteil = s.rest != null && s.gesamt ? Math.max(0, Math.min(100, s.rest / s.gesamt * 100)) : s.amsProzent;
+        return `<div class="wk-tr${s.virtuell ? ' virtuell' : ''}" data-spule="${esc(s.id)}" role="button" tabindex="0"><span><i class="wk-farbe gross" style="background:${esc(s.farbe || '#ccc')}"></i></span>
+          <span class="wk-name"><b>${esc(s.name || s.typ)}</b><small>${esc([s.hersteller, s.farbText || farbName(s.farbe), s.notiz].filter(Boolean).join(' · '))}</small></span>
+          <span>${s.imDrucker ? `${esc(s.drucker || 'Drucker')} ${esc(s.slot)}` : `<span class="note">${esc(s.ort || 'Regal')}</span>`}</span>
+          <span class="wk-rest num">${s.rest != null ? gr(s.rest) : s.amsProzent != null ? `${s.amsProzent} %` : '–'}${s.gesamt && s.rest != null ? `<small> / ${gr(s.gesamt)}</small>` : ''}${anteil != null ? `<span class="wk-balken klein"><i style="width:${anteil}%" class="${anteil < 15 ? 'knapp' : ''}"></i></span>` : ''}</span></div>`;
+      }).join('')}</div>`).join('') || `<div class="wk-anleitung"><h2>Noch keine Spulen im Lager</h2><p>Lege deine Spulen mit „Spule hinzufügen“ an. Spulen, die gerade im AMS stecken, erscheinen hier automatisch, sobald die Druckerbrücke läuft, und lassen sich mit einem Klick übernehmen.</p></div>`}`;
+}
+/** Eine AMS-Spule, die noch nicht im Lager ist, als Lager-Spule anlegen (Fach fest, damit die Zuordnung eindeutig bleibt). */
+const ausAms = (s) => ({ material: s.name || s.typ, farbe: s.farbe || '', hersteller: s.hersteller || '', zustand: 'angebrochen', gramm: s.rest ?? (s.gesamt ? null : 1000), gesamt: s.gesamt || 1000, ort: s.drucker, slot: s.slot, notiz: '' });
+async function alleUebernehmen() {
+  const v = spulen().filter((s) => s.virtuell); if (!v.length) return;
+  if (!confirm(`${v.length} ${v.length === 1 ? 'Spule' : 'Spulen'} aus dem AMS ins Lager übernehmen? Restgewicht nach Anzeige des Druckers, später jederzeit änderbar.`)) return;
+  const jetzt = new Date().toISOString();
+  for (const s of v) await put('lager', uid('sp'), { ...ausAms(s), gramm: s.rest ?? 1000, angelegt: jetzt, geaendert: jetzt });
+  toast(`${v.length} übernommen`); liveHolen();
+}
+
+/* Einrichtungshilfe für die Druckerbrücke (Drucker-Reiter) */
+const schluesselHtml = () => `<code style="user-select:all;word-break:break-all">${esc(W.schluessel)}</code> <button type="button" class="btn ghost sm" data-wa="schluesselKopieren">Kopieren</button>`;
+function einrichtenHtml(offen) {
+  const q = `${location.origin}/werkstatt-bruecke`;
+  return `<details class="wk-anleitung wk-einrichten" id="wkEinrichten" ${(W.einrichtenAuf ?? offen) ? 'open' : ''}><summary>Druckerbrücke einrichten${W.live.version ? ` · läuft mit Version ${esc(W.live.version)}` : ''}</summary>
+    <p>Die Brücke läuft auf einem Rechner im selben Netz wie die Drucker (Server, Raspberry Pi oder Windows-PC), findet die Drucker selbst und meldet Status, AMS und Kamera hierher. Bambu Lab (P1S, P1P, A1, X1, H2D …) und Klipper/Moonraker.</p>
+    <p><b>1.</b> Schlüssel bereithalten: <button type="button" class="btn ghost sm" data-wa="schluessel">Schlüssel anzeigen</button> <span id="wkSchluessel">${W.schluessel ? schluesselHtml() : ''}</span></p>
+    <p><b>2.</b> Für jeden Bambu-Drucker den Zugangscode bereithalten (am Drucker: Einstellungen → WLAN bzw. Netzwerk).</p>
+    <p><b>3a.</b> Linux (Ubuntu, Debian, Raspberry Pi OS), im Terminal:</p><pre>curl -fsSL ${esc(q)}/einrichten.sh | sudo bash</pre>
+    <p><b>3b.</b> Windows 10/11, in PowerShell als Administrator:</p><pre>irm ${esc(q)}/einrichten.ps1 | iex</pre>
+    <p class="note">Das Skript fragt nur den Schlüssel, pro Drucker Name und Zugangscode, prüft alles sofort und richtet den Hintergrunddienst ein. Nochmal ausführen = Drucker ändern oder ergänzen. Danach aktualisiert sich die Brücke selbst.</p>
+  </details>`;
 }
 
 /* ===================== Live-Daten ===================== */
 async function liveHolen() {
   try {
     const j = await apiGet('/api/intern/werkstatt');
-    const fp = (f) => JSON.stringify([f?.verbunden, f?.ok, f?.fehler, f?.spulen || [], W.live.lagerAngelegt, W.live.offeneAuftraege]);
+    const fp = (f) => JSON.stringify(f?.spulen || []);
     const vorherFil = fp(W.live.filament);
-    W.live = { zeit: j.zeit, drucker: j.drucker || [], filament: j.filament, version: j.version, lagerAngelegt: j.lagerAngelegt, offeneAuftraege: j.offeneAuftraege || 0 };
+    W.live = { zeit: j.zeit, drucker: j.drucker || [], filament: j.filament, version: j.version };
     if (W.tab === 'drucker') {
       await Promise.all(W.live.drucker.filter((d) => d.kamera && d.online).map(async (d) => {
         try { const b = await apiGet('/api/intern/werkstatt?kamera=' + encodeURIComponent(d.id)); if (b.bild) W.bilder[d.id] = { src: 'data:image/jpeg;base64,' + b.bild, zeit: b.zeit }; } catch {}
@@ -617,11 +667,10 @@ ansicht.addEventListener('click', async (e) => {
     if (wa === 'planen') { await planen(W.tab === 'teile' && W.auswahl.size ? [...W.auswahl] : null); return; }
     if (wa === 'auswahlWeg') { W.auswahl.clear(); inhalt(); return; }
     if (wa === 'auswahlLoeschen') { const ids = [...W.auswahl]; if (!confirm(`${ids.length} ${ids.length === 1 ? 'Teil' : 'Teile'} löschen? Sie verschwinden auch von geplanten Platten.`)) return; for (const id of ids) await teilLoeschen(id); W.auswahl.clear(); toast('Gelöscht'); return; }
-    if (wa === 'filamentJetzt') { const j = await api('/api/intern/werkstatt', { aktion: 'filament' }); W.live.filament = j.filament; inhalt(); toast(j.filament?.ok ? 'Bestand aktualisiert' : (j.filament?.fehler || 'Nicht geklappt'), !j.filament?.ok); return; }
-    if (wa === 'bambuTrennen') { if (!confirm('Verbindung zum Bambu-Konto trennen?')) return; await api('/api/intern/werkstatt', { aktion: 'bambuTrennen' }); W.live.filament = { ok: false, verbunden: false }; inhalt(); return; }
-    if (wa === 'lagerAnlegen') { if (!confirm('Alle Spulen aus dem alten CRM-Lager im Bambu-Filamentmanager anlegen?')) return; const j = await api('/api/intern/werkstatt', { aktion: 'lagerAnlegen' }); toast(`${j.anzahl} Spulen werden über die Druckerbrücke angelegt …`); setTimeout(liveHolen, 15000); setTimeout(liveHolen, 40000); return; }
-    if (wa === 'bambuZurueck') { W.bambuCode = ''; inhalt(); return; }
-    if (wa === 'bambuNeuerCode') { await api('/api/intern/werkstatt', { aktion: 'bambuNeuerCode', email: W.bambuCode }); toast('Neuer Code ist unterwegs. Bitte den aus der neuesten Mail eingeben.'); const c = ansicht.querySelector('[name=code]'); if (c) { c.value = ''; c.focus(); } return; }
+    if (wa === 'spuleNeu') { spuleDialog(null); return; }
+    if (wa === 'alleUebernehmen') { await alleUebernehmen(); return; }
+    if (wa === 'schluessel') { const j = await apiGet('/api/intern/werkstatt?bruecke=1'); W.schluessel = j.geheimnis; const ziel = $('wkSchluessel'); if (ziel) ziel.innerHTML = schluesselHtml(); return; }
+    if (wa === 'schluesselKopieren') { const w = W.schluessel; if (w) { await navigator.clipboard.writeText(w); toast('Schlüssel kopiert'); } return; }
   } catch (err) { toast(errMsg(err), true); return; }
   if (t.closest('input,select,a,button')) {
     const pk = t.closest('[data-platte]');
@@ -645,6 +694,7 @@ ansicht.addEventListener('click', async (e) => {
     return;
   }
   const pb = t.closest('[data-wp="oeffnen"]'); if (pb) { plattenDialog(pb.closest('[data-platte]').dataset.platte); return; }
+  const sp = t.closest('[data-spule]'); if (sp) { const id = sp.dataset.spule; if (id.startsWith('ams:')) { const v = spulen().find((x) => x.id === id); if (v) spuleDialog(null, ausAms(v)); } else spuleDialog(id); return; }
   const zeile = t.closest('[data-teil]'); if (zeile) { teilDialog(zeile.dataset.teil); return; }
 });
 ansicht.addEventListener('change', async (e) => {
@@ -657,17 +707,8 @@ ansicht.addEventListener('change', async (e) => {
     try { for (const id of W.auswahl) { const x = S.teile.find((y) => y.id === id); if (!x) continue; const d = { material: typ }; if (farbe) Object.assign(d, { farbe, farbName: farbName(farbe) }); await patch('teile', id, d); } toast('Material gesetzt'); } catch (err) { toast(errMsg(err), true); }
   }
 });
-ansicht.addEventListener('submit', async (e) => {
-  if (e.target.id !== 'wkBambuForm') return; e.preventDefault();
-  const f = e.target; const btn = f.querySelector('button.btn:not([type=button])'); btn.disabled = true; btn.textContent = 'Einen Moment …';
-  try {
-    const j = W.bambuCode ? await api('/api/intern/werkstatt', { aktion: 'bambuCode', email: W.bambuCode, code: f.code.value })
-      : await api('/api/intern/werkstatt', { aktion: 'bambuLogin', email: f.email.value.trim(), passwort: f.passwort.value });
-    if (j.code) { W.bambuCode = f.email ? f.email.value.trim() : W.bambuCode; inhalt(); setTimeout(() => ansicht.querySelector('[name=code]')?.focus(), 50); return; }
-    W.bambuCode = ''; W.live.filament = j.filament; inhalt();
-    toast(j.filament?.ok ? `Verbunden: ${(j.filament.spulen || []).length} Spulen` : (j.filament?.fehler || 'Verbunden'));
-  } catch (err) { toast(errMsg(err), true); btn.disabled = false; btn.textContent = W.bambuCode ? 'Bestätigen' : 'Verbinden'; }
-});
+ansicht.addEventListener('toggle', (e) => { if (e.target.id === 'wkEinrichten') W.einrichtenAuf = e.target.open; }, true);
+ansicht.addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('[data-spule]')) { e.preventDefault(); e.target.click(); } });
 ansicht.addEventListener('input', (e) => { if (e.target.id === 'wkSuche') { W.q = e.target.value; const pos = e.target.selectionStart; inhalt(); const s = $('wkSuche'); if (s) { s.focus(); s.setSelectionRange(pos, pos); } } });
 ansicht.addEventListener('dragover', (e) => { const d = e.target.closest('#wkDrop'); if (d) { e.preventDefault(); d.classList.add('over'); } });
 ansicht.addEventListener('dragleave', (e) => { const d = e.target.closest('#wkDrop'); if (d) d.classList.remove('over'); });
@@ -692,11 +733,12 @@ box.addEventListener('click', async (e) => {
     else if (a === 'auftrag') { const id = S.teile.find((x) => x.id === W.offen.id)?.auftragId; $('wkDlg').close(); if (id) setTimeout(() => I.openAuftrag(id), 50); }
     else if (a === 'neuAnordnen') neuAnordnen();
     else if (a === 'plattenSpeichern') await plattenSpeichern();
+    else if (a === 'spuleWeg') { if (confirm('Spule aus dem Lager löschen?')) { await remove('lager', W.offen.id); $('wkDlg').close(); toast('Gelöscht'); liveHolen(); } }
   } catch (err) { toast(errMsg(err), true); }
 });
 box.addEventListener('submit', async (e) => {
   e.preventDefault(); const f = e.target; const btn = f.querySelector('button:not([type=button])'); if (btn) btn.disabled = true;
-  try { if (f.id === 'wkTeilForm') await teilSpeichern(f); else if (f.id === 'wkFertigForm') await fertigSpeichern(f); }
+  try { if (f.id === 'wkTeilForm') await teilSpeichern(f); else if (f.id === 'wkFertigForm') await fertigSpeichern(f); else if (f.id === 'wkSpuleForm') await spuleSpeichern(f); }
   catch (err) { toast(errMsg(err), true); } finally { if (btn) btn.disabled = false; }
 });
 $('wkDlg').addEventListener('close', () => { W.offen = null; if (I.aktuelleAnsicht() === 'werkstatt') inhalt(); });

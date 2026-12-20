@@ -570,6 +570,11 @@ dialog.wide{width:min(1040px,calc(100% - 24px));height:min(860px,calc(100dvh - 2
 .wk-anleitung{background:var(--surface);border:1px solid var(--wl);border-radius:12px;padding:20px;max-width:720px;display:flex;flex-direction:column;gap:10px}
 .wk-anleitung h2{font-size:1.1rem;font-weight:600}
 .wk-anleitung pre{background:#111C2E;color:#E6EAF0;border-radius:8px;padding:12px 14px;overflow:auto;font-size:.85rem}
+.wk-fil .wk-tr[data-spule]{cursor:pointer}.wk-fil .wk-tr[data-spule]:hover{background:#FAFBFD}
+.wk-tr.virtuell .wk-name b::after{content:"nicht im Lager";margin-left:8px;font-size:.7rem;font-weight:600;color:#9A6700;background:#FFF4D6;border-radius:6px;padding:1px 6px}
+.wk-anleitung pre{user-select:all;white-space:pre-wrap;word-break:break-all}
+.wk-anleitung details summary{cursor:pointer;font-weight:600}
+.wk-einrichten{margin-top:18px}
 .ok-t{color:var(--ok);font-size:.8rem}.warn-t{color:var(--warn);font-size:.8rem}
 </style>
 </head>

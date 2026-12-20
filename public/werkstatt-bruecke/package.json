@@ -1,0 +1,20 @@
+{
+  "name": "layerform-druckerbruecke",
+  "version": "2.2.0",
+  "private": true,
+  "type": "module",
+  "description": "Meldet Status, AMS-Fächer und Kamerabilder der Werkstatt-Drucker an das LayerForm-CRM (Bambu Lab lokal, Klipper/Moonraker)",
+  "main": "bruecke.mjs",
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "start": "node bruecke.mjs",
+    "einrichten": "node bruecke.mjs --einrichten",
+    "suchen": "node bruecke.mjs --suchen",
+    "test": "node bruecke.mjs --einmal"
+  },
+  "dependencies": {
+    "mqtt": "^5.10.0"
+  }
+}

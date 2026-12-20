@@ -1,10 +1,9 @@
 {
   "crm": "https://www.layer-form.de",
   "geheimnis": "HIER_DAS_GEHEIMNIS_EINTRAGEN",
+  "autoUpdate": true,
   "drucker": [
-    { "id": "Drucker 1.0", "typ": "bambu", "ip": "192.168.178.50", "seriennummer": "01P00A000000000", "zugangscode": "12345678", "kamera": true },
-    { "id": "Drucker 1.1", "typ": "bambu", "ip": "192.168.178.51", "seriennummer": "01P00A000000001", "zugangscode": "12345678", "kamera": true },
-    { "id": "Drucker 1.2", "typ": "bambu", "ip": "192.168.178.52", "seriennummer": "01P00A000000002", "zugangscode": "12345678", "kamera": true },
-    { "id": "Snapmaker U1", "typ": "moonraker", "url": "http://192.168.178.60", "kamera": true }
+    { "id": "Drucker 1.0", "typ": "bambu", "modell": "Bambu Lab P1S", "ip": "192.168.178.50", "seriennummer": "01P00A000000000", "zugangscode": "12345678", "kamera": true },
+    { "id": "Snapmaker U1", "typ": "moonraker", "modell": "Snapmaker U1", "url": "http://192.168.178.60", "kamera": true }
   ]
 }

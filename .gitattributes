@@ -1,2 +1,6 @@
 # Auto detect text files and perform LF normalization
 * text=auto
+
+# Druckerbrücke: überall mit LF auschecken (Shell-Skripte unter Linux, Prüfsumme in version.json muss byte-genau stimmen)
+tools/druckerbruecke/** text eol=lf
+public/werkstatt-bruecke/** text eol=lf
