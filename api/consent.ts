@@ -34,7 +34,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       (previousReceiptId !== null && previousReceiptId !== undefined &&
         (typeof previousReceiptId !== 'string' || !UUID.test(previousReceiptId))) ||
       typeof analytics !== 'boolean' || typeof hubspot !== 'boolean' ||
-      version !== 3 || !['initial', 'update'].includes(String(action))) {
+      version !== 4 || !['initial', 'update'].includes(String(action))) {
     return res.status(400).json({ error: 'Ungültige Consent-Angaben' });
   }
   const url = process.env.KV_REST_API_URL;

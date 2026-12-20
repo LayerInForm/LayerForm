@@ -2,7 +2,7 @@
 (() => {
   'use strict';
   const KEY = 'layerform:privacy:v3';
-  const VERSION = 3;
+  const VERSION = 4;
   const MAX_AGE = 180 * 86400000;
   let current = null;
   let panel = null;
@@ -24,25 +24,16 @@
     }));
   }
 
-  function loadHubSpot() {
-    if (document.getElementById('hs-script-loader')) return;
-    const el = document.createElement('script');
-    el.id = 'hs-script-loader';
-    el.async = true;
-    el.src = 'https://js-eu1.hs-scripts.com/149524579.js';
-    document.body.appendChild(el);
-  }
-
   // Server-confirmed consent receipt: no address, IP, name, form data or user-agent
   // is deliberately attached by the frontend. Redis stores a pseudonymous event.
   let saving = false;
   let statusNotice = null;
 
-  async function save(analytics, hubspot) {
+  async function save(analytics) {
     if (saving) return;
     saving = true;
     const old = current;
-    const accepted = Boolean(analytics || hubspot);
+    const accepted = Boolean(analytics);
     const receiptId = (crypto && typeof crypto.randomUUID === 'function')
       ? crypto.randomUUID()
       : null;
@@ -51,7 +42,7 @@
       version: VERSION,
       timestamp: Date.now(),
       analytics: Boolean(analytics),
-      hubspot: Boolean(hubspot),
+      hubspot: false,
       receiptId
     };
     try {
@@ -95,7 +86,6 @@
       location.reload();
       return;
     }
-    if (current.hubspot) loadHubSpot();
   }
 
   const css = document.createElement('style');
@@ -131,7 +121,7 @@
     panel.appendChild(heading);
 
     const intro = document.createElement('p');
-    intro.textContent = 'Technisch notwendige Funktionen stehen immer bereit. Statistik und zusätzliche HubSpot-Funktionen nutzen wir nur mit Ihrer freiwilligen Zustimmung. Das Anfrageformular funktioniert auch ohne diese Einwilligung.';
+    intro.textContent = 'Technisch notwendige Funktionen stehen immer bereit. Eine anonyme Besucherstatistik nutzen wir nur mit Ihrer freiwilligen Zustimmung. Das Anfrageformular funktioniert auch ohne diese Einwilligung.';
     panel.appendChild(intro);
 
     const list = document.createElement('div');
@@ -157,7 +147,6 @@
       return input;
     }
     const analytics = option('Statistik – Vercel Web Analytics', 'Anonymisierte, cookiefreie Besucherstatistik von Vercel; optional.', Boolean(current && current.analytics));
-    const hubspot = option('HubSpot – zusätzliche Website-Funktionen', 'Externes HubSpot-Skript kann Daten übertragen und Cookies oder ähnliche Technologien verwenden; optional.', Boolean(current && current.hubspot));
     panel.appendChild(list);
 
     const legal = document.createElement('p');
@@ -170,9 +159,9 @@
       btn.type = 'button'; btn.textContent = name; btn.className = className;
       btn.addEventListener('click', callback); actions.appendChild(btn);
     }
-    action('Alle ablehnen', '', () => save(false, false));
-    action('Auswahl speichern', '', () => save(analytics.checked, hubspot.checked));
-    action('Alle akzeptieren', 'lf-primary', () => save(true, true));
+    action('Ablehnen', '', () => save(false));
+    action('Auswahl speichern', '', () => save(analytics.checked));
+    action('Akzeptieren', 'lf-primary', () => save(true));
     panel.appendChild(actions);
     statusNotice = document.createElement('p');
     statusNotice.setAttribute('role','status');
@@ -191,12 +180,11 @@
   window.addEventListener('layerform:open-consent', () => open(true));
   current = read();
   window.layerformConsent = {
-    get: () => ({ analytics: Boolean(current && current.analytics), hubspot: Boolean(current && current.hubspot) }),
+    get: () => ({ analytics: Boolean(current && current.analytics), hubspot: false }),
     open: () => open(true)
   };
   if (current) {
     manageButton.hidden = false;
-    if (current.hubspot) loadHubSpot();
   } else {
     open(false);
   }

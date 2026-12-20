@@ -684,7 +684,7 @@ function renderKunden() {
     <div class="toolbar"><input class="search" id="kqSearch" type="search" placeholder="Name, Firma, E-Mail, Ort, Kundennummer …" value="${esc(KQ.q)}" aria-label="Kunden durchsuchen"><label class="toggle"><input type="checkbox" id="kqOnly" ${KQ.nurAuftraege ? 'checked' : ''}> nur mit Auftrag</label></div>
     <section class="panel" style="padding:4px 12px"><div class="rows">${items.length ? items.map(({ k, n, u }) => `<button class="row" data-k="${esc(k.id)}">
       <span class="main"><b><span>${esc(k.name || k.email || 'Ohne Namen')}</span>${k.firma ? `<span class="note">${esc(k.firma)}</span>` : ''}</b><small>${esc([k.kundennr, k.email, k.telefon, k.ort].filter(Boolean).join(' · ') || '–')}</small></span>
-      <span class="side">${u ? `<b>${esc(euro0(u))}</b>` : ''}<small>${n ? plural(n, 'Auftrag', 'Aufträge') : 'kein Auftrag'}</small></span></button>`).join('') : `<p class="empty" style="padding:14px 4px">${S.kontakte.length ? 'Kein Kunde gefunden.' : 'Noch keine Kunden. Über das Menü (⋮) „Kundenstamm aus Aufträgen aufbauen“ oder „Aus HubSpot übernehmen“.'}</p>`}</div></section>
+      <span class="side">${u ? `<b>${esc(euro0(u))}</b>` : ''}<small>${n ? plural(n, 'Auftrag', 'Aufträge') : 'kein Auftrag'}</small></span></button>`).join('') : `<p class="empty" style="padding:14px 4px">${S.kontakte.length ? 'Kein Kunde gefunden.' : 'Noch keine Kunden. Über das Menü (⋮) „Kundenstamm aus Aufträgen aufbauen“.'}</p>`}</div></section>
     ${pager(list.length, KQ.page, per, 'kq')}`;
 }
 const vK = $('v-kunden');

@@ -1,21 +1,15 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { Resend } from 'resend';
 import { inquiryGuard, deliveryError } from './_lib/inquiries.js';
-import { hubspotAktiv, legeLeadAn, type Lead } from './_lib/hubspot.js';
 import { inquiryStore } from './_lib/inquiries.js';
 import { anlegenFallsNeu, heute, kontaktSichern } from './_lib/crm.js';
 
 /**
  * Anfrageformular → als neue Anfrage ins eigene CRM (layer-form.de/intern).
- * HubSpot läuft optional parallel mit, solange HUBSPOT_TOKEN gesetzt ist und CRM_HUBSPOT nicht „aus“ ist.
- * Umgebungsvariablen: HUBSPOT_TOKEN, RESEND_API_KEY, ANFRAGE_EMPFAENGER, ANFRAGE_ABSENDER, ANFRAGE_BESTAETIGUNG
+ * Umgebungsvariablen: RESEND_API_KEY, ANFRAGE_EMPFAENGER, ANFRAGE_ABSENDER, ANFRAGE_BESTAETIGUNG
  */
 const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
 const clip = (s: unknown, n = 300) => String(s ?? '').trim().slice(0, n);
-
-const LEISTUNG: Record<string, Lead['leistungen'][number]> = {
-  'Giveaways': 'werbeartikel', 'CAD-Konstruktion': 'cad', 'Automatisierung': 'beratung', 'IT-Service': 'beratung',
-};
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   res.setHeader('Cache-Control', 'no-store');
@@ -97,25 +91,6 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         statusSeit: jetzt, letzteAktivitaet: jetzt, neu: true, quelle: 'website', dateien,
         verlauf: [`${heute()}: Anfrage über das Website-Formular${kontakt.neu ? ' (neuer Kunde ' + kontakt.kundennr + ')' : ' (Bestandskunde ' + kontakt.kundennr + ')'}`],
       });
-      // 3. HubSpot nur noch als Spiegel; Fehler dort blockieren die Anfrage nicht.
-      if (neu && hubspotAktiv() && process.env.CRM_HUBSPOT !== 'aus') try {
-      const nachname = clip(b.nachname, 80) || name.split(/\s+/).slice(1).join(' ') || name;
-      await legeLeadAn({
-        requestId: String(b.requestId), source: "kontakt",
-        titel: `${topics[0] ?? 'Anfrage'} – ${kundentyp === 'unternehmen' && company ? company : nachname}`,
-        name, vorname: clip(b.vorname, 80), nachname, email, telefon: phone, firma: company,
-        strasse: clip(b.street, 200), plz: clip(b.zip, 20), ort: clip(b.city, 120),
-        kundentyp,
-        kanal: 'website',
-        leistungen: topics.length ? topics.map((t) => LEISTUNG[t] ?? '3d_druck') : ['3d_druck'],
-        stueckzahl: clip(b.quantity, 20),
-        anforderungen: [topics.length ? `Thema: ${topics.join(', ')}` : '', b.quantity ? `Stückzahl: ${clip(b.quantity, 20)}` : '',
-          b.deadline ? `Wunschtermin: ${clip(b.deadline, 80)}` : '',
-          b.filament ? `Filament: ${clip(b.filament, 30)}` : '', b.farbe ? `Farbe: ${clip(b.farbe, 60)}` : ''].filter(Boolean).join(' | '),
-        beschreibung: message.slice(0, 2000),
-        volltext: text || message,
-      });
-      } catch (e) { console.error('HubSpot-Spiegel fehlgeschlagen'); }
       const result = { duplicate: !neu };
 
   const key = process.env.RESEND_API_KEY;

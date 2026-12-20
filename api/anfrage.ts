@@ -1,12 +1,11 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { Resend } from 'resend';
 import { inquiryGuard, deliveryError } from './_lib/inquiries.js';
-import { hubspotAktiv, legeLeadAn, materialWert } from './_lib/hubspot.js';
 import { inquiryStore } from './_lib/inquiries.js';
 import { anlegenFallsNeu, heute, kontaktSichern } from './_lib/crm.js';
 
 /**
- * Preisrechner → eigenes CRM (layer-form.de/intern), HubSpot optional als Spiegel. Resend bestätigt nur dem Kunden.
+ * Preisrechner → eigenes CRM (layer-form.de/intern). Resend benachrichtigt LayerForm und bestätigt dem Kunden.
  * Umgebungsvariablen:
  *   RESEND_API_KEY      API-Schlüssel von resend.com (optional)
  *   ANFRAGE_EMPFAENGER  Antwortadresse für Kundenbestätigungen, Standard: auftrag@layer-form.de
@@ -85,20 +84,6 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       verlauf: [`${heute()}: Anfrage über den Preisrechner (Richtpreis ${estimate || '–'})${kontakt.neu ? ', neuer Kunde ' + kontakt.kundennr : ', Bestandskunde ' + kontakt.kundennr}`],
     });
     duplicate = !neu;
-    // 2. HubSpot nur noch als Spiegel
-    if (neu && hubspotAktiv() && process.env.CRM_HUBSPOT !== 'aus') try {
-      await legeLeadAn({
-        requestId: String(b.requestId), source: "anfrage",
-        titel: `Preisrechner ${material} – ${nachname}`,
-        name, email, strasse: street, plz: zip, ort: city,
-        kundentyp: 'privat', kanal: 'website', leistungen: ['3d_druck'],
-        material: materialWert(material), stueckzahl: stueck ? String(stueck) : '',
-        anforderungen: [`Material: ${material}`, `Qualität: ${quality}`, `Infill: ${infill} %`, `Richtpreis Rechner: ${estimate}`].join(' | '),
-        beschreibung: `Anfrage über den Preisrechner. ${platesText.replace(/\n/g, '; ')}${comment ? ` – Kommentar: ${comment.slice(0, 800)}` : ''}`,
-        volltext: text,
-        dateien: files.map((f) => ({ name: f.name, url: f.url })),
-      });
-    } catch { console.error('HubSpot-Spiegel fehlgeschlagen'); }
   } catch (error) { return deliveryError(res, error); }
   if (!key || duplicate) return res.status(200).json({ ok: true, destination: 'crm', duplicate });
   try {
