@@ -2,7 +2,7 @@ import { createHash, timingSafeEqual } from 'node:crypto';
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { db, fail, requireAuth, sameOrigin } from '../_lib/intern.js';
 import { alle, holen, speichern } from '../_lib/crm.js';
-import { BambuFehler, ROH, anmelden, kontoHolen, mitCode, spuleSetzen, spulenHolen, type RohSpule } from '../_lib/bambu.js';
+import { BambuFehler, ROH, anmelden, kontoHolen, mitCode, neuerCode, spuleSetzen, spulenHolen, type RohSpule } from '../_lib/bambu.js';
 
 /**
  * Live-Werkstatt.
@@ -237,6 +237,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         if ('konto' in erg) { await r.del(k); const best = await bestandLaden(r, true); return res.json({ ok: true, filament: best }); }
         return res.json({ ok: true, code: true });
       }
+      if (b.aktion === 'bambuNeuerCode') { await neuerCode(clip(b.email, 120).trim()); return res.json({ ok: true }); }
       if (b.aktion === 'bambuTrennen') { await r.del('lf:bambu:konto'); await r.del(ROH); await r.set(FILAMENT, { ok: false, verbunden: false }); return res.json({ ok: true }); }
       if (b.aktion === 'filament') return res.json({ ok: true, filament: await bestandLaden(r, true) });
       if (b.aktion === 'abzug') {
@@ -247,7 +248,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         return res.json({ ok: true, abzug });
       }
     } catch (e) {
-      if (e instanceof BambuFehler) return fail(res, e.status === 401 ? 400 : 502, 'bambu', e.status === 401 ? 'E-Mail, Passwort oder Code stimmt nicht.' : e.message);
+      if (e instanceof BambuFehler) return fail(res, e.status === 409 ? 400 : e.status === 401 ? 400 : 502, 'bambu', e.status === 401 ? 'E-Mail, Passwort oder Code stimmt nicht.' : e.message);
       throw e;
     }
     return fail(res, 400, 'aktion', 'Unbekannte Aktion');

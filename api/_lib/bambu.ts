@@ -12,15 +12,16 @@ export const KONTO = 'lf:bambu:konto', ROH = 'lf:bambu:roh', FIL = '/v1/design-u
 export type Konto = { email: string; token: string; ablauf?: string; angemeldet: string };
 export type RohSpule = Record<string, unknown> & { id: number | string; netWeight?: number; totalNetWeight?: number; inPrinter?: boolean | number; amsId?: number; slotId?: number; filamentType?: string; filamentName?: string; filamentVendor?: string; color?: string; colors?: string[]; depleted?: boolean | number; RFID?: string; note?: string };
 
-export class BambuFehler extends Error { status: number; constructor(m: string, s: number) { super(m); this.status = s; } }
+export class BambuFehler extends Error { status: number; daten: Record<string, unknown>; constructor(m: string, s: number, d: Record<string, unknown> = {}) { super(m); this.status = s; this.daten = d; } }
 
-export async function bambu<T = Record<string, unknown>>(methode: string, pfad: string, body?: unknown, token?: string): Promise<T> {
+export async function bambu<T = Record<string, unknown>>(methode: string, pfad: string, body?: unknown, token?: string, versuch = 0): Promise<T> {
   const r = await fetch(API + pfad, { method: methode, headers: { ...KOPF, ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(12000) });
   const text = await r.text(); let j: Record<string, unknown> = {};
   try { j = text ? JSON.parse(text) : {}; } catch { j = { roh: text.slice(0, 160) }; }
+  if (r.status === 403 && versuch < 2) { await new Promise((ok) => setTimeout(ok, 800 * (versuch + 1))); return bambu<T>(methode, pfad, body, token, versuch + 1); }
   if (!r.ok) {
     const msg = String(j.message || j.error || '').slice(0, 160);
-    throw new BambuFehler(r.status === 401 ? 'Bambu-Anmeldung abgelaufen oder falsch' : r.status === 403 ? 'Bambu-Cloud lehnt die Anfrage ab (403)' : `Bambu-Cloud antwortet ${r.status}${msg ? `: ${msg}` : ''}`, r.status);
+    throw new BambuFehler(r.status === 401 ? 'Bambu-Anmeldung abgelaufen oder falsch' : r.status === 403 ? 'Bambu-Cloud lehnt die Anfrage ab (403)' : `Bambu-Cloud antwortet ${r.status}${msg ? `: ${msg}` : ''}`, r.status, j);
   }
   return j as T;
 }
@@ -32,12 +33,20 @@ export async function anmelden(r: Redis, email: string, passwort: string) {
   const a = await bambu<{ accessToken?: string; expiresIn?: number; loginType?: string; tfaKey?: string }>('POST', '/v1/user-service/user/login', { account: email, password: passwort });
   if (a.accessToken) return { konto: await speichern(r, email, a.accessToken, a.expiresIn) };
   if (a.loginType === 'tfa') throw new BambuFehler('Dein Bambu-Konto nutzt eine Authenticator-App. Das wird hier noch nicht unterstützt.', 400);
-  await bambu('POST', '/v1/user-service/user/sendemail/code', { email, type: 'codeLogin' });
+  if (!passwort) await neuerCode(email); // Konten ohne Passwort (Google/Apple): Code anfordern
+  // Bei loginType "verifyCode" schickt Bambu den Code selbst. Kein zweiter Code, sonst wird der erste ungültig.
   return { code: true };
 }
+export async function neuerCode(email: string) { await bambu('POST', '/v1/user-service/user/sendemail/code', { email, type: 'codeLogin' }); }
 /** Schritt 2: Code aus der Mail. */
 export async function mitCode(r: Redis, email: string, code: string) {
-  const a = await bambu<{ accessToken?: string; expiresIn?: number }>('POST', '/v1/user-service/user/login', { account: email, code });
+  let a: { accessToken?: string; expiresIn?: number };
+  try { a = await bambu('POST', '/v1/user-service/user/login', { account: email, code }); }
+  catch (e) {
+    if (e instanceof BambuFehler && e.status === 400 && Number(e.daten.code) === 1) { await neuerCode(email); throw new BambuFehler('Der Code war abgelaufen. Bambu hat gerade einen neuen geschickt – bitte den aus der neuesten Mail eingeben.', 409); }
+    if (e instanceof BambuFehler && e.status === 400 && Number(e.daten.code) === 2) throw new BambuFehler('Der Code stimmt nicht. Bitte den aus der neuesten Mail von Bambu eingeben.', 409);
+    throw e;
+  }
   if (!a.accessToken) throw new BambuFehler('Code nicht angenommen', 400);
   return { konto: await speichern(r, email, a.accessToken, a.expiresIn) };
 }

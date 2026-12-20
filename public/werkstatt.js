@@ -539,12 +539,12 @@ function renderFilament(box) {
     box.innerHTML = `<form class="wk-anleitung" id="wkBambuForm" autocomplete="on">
       <h2>Mit dem Bambu-Konto verbinden</h2>
       <p>Dein Filament kommt aus dem Filamentmanager in Bambu Studio bzw. Bambu Handy. Einmal anmelden, danach lädt das CRM den Bestand selbst und zieht nach jedem Druck das Gewicht ab.</p>
-      ${W.bambuCode ? `<p>Bambu hat einen Code an <b>${esc(W.bambuCode)}</b> geschickt.</p>
+      ${W.bambuCode ? `<p>Bambu hat einen Code an <b>${esc(W.bambuCode)}</b> geschickt. Bitte immer den aus der <b>neuesten</b> Mail nehmen.</p>
         <label class="fld">Code aus der Mail<input name="code" inputmode="numeric" autocomplete="one-time-code" required></label>`
       : `<label class="fld">E-Mail des Bambu-Kontos<input name="email" type="email" autocomplete="username" value="${esc(f?.email || '')}" required></label>
         <label class="fld">Passwort<input name="passwort" type="password" autocomplete="current-password" required></label>`}
       ${f?.fehler ? `<p class="warn-t">${esc(f.fehler)}</p>` : ''}
-      <div class="actions"><button class="btn">${W.bambuCode ? 'Bestätigen' : 'Verbinden'}</button>${W.bambuCode ? '<button type="button" class="btn ghost" data-wa="bambuZurueck">Zurück</button>' : ''}</div>
+      <div class="actions"><button class="btn">${W.bambuCode ? 'Bestätigen' : 'Verbinden'}</button>${W.bambuCode ? '<button type="button" class="btn ghost" data-wa="bambuNeuerCode">Neuen Code senden</button><button type="button" class="btn ghost" data-wa="bambuZurueck">Zurück</button>' : ''}</div>
       <p class="note">Das Passwort geht nur an Bambu und wird nicht gespeichert. Gespeichert wird ein Zugangsschlüssel, den Bambu nach einigen Monaten ablaufen lässt; dann erscheint dieses Feld wieder.</p>
     </form>`;
     return;
@@ -610,6 +610,7 @@ ansicht.addEventListener('click', async (e) => {
     if (wa === 'filamentJetzt') { const j = await api('/api/intern/werkstatt', { aktion: 'filament' }); W.live.filament = j.filament; inhalt(); toast(j.filament?.ok ? 'Bestand aktualisiert' : (j.filament?.fehler || 'Nicht geklappt'), !j.filament?.ok); return; }
     if (wa === 'bambuTrennen') { if (!confirm('Verbindung zum Bambu-Konto trennen?')) return; await api('/api/intern/werkstatt', { aktion: 'bambuTrennen' }); W.live.filament = { ok: false, verbunden: false }; inhalt(); return; }
     if (wa === 'bambuZurueck') { W.bambuCode = ''; inhalt(); return; }
+    if (wa === 'bambuNeuerCode') { await api('/api/intern/werkstatt', { aktion: 'bambuNeuerCode', email: W.bambuCode }); toast('Neuer Code ist unterwegs. Bitte den aus der neuesten Mail eingeben.'); const c = ansicht.querySelector('[name=code]'); if (c) { c.value = ''; c.focus(); } return; }
   } catch (err) { toast(errMsg(err), true); return; }
   if (t.closest('input,select,a,button')) {
     const pk = t.closest('[data-platte]');
