@@ -788,7 +788,7 @@ const DEFAULT_VORLAGEN = [
   { id: 'eingang', label: 'Anfrage erhalten', betreff: 'Ihre Anfrage bei LayerForm', text: '{anrede}\n\nvielen Dank für Ihre Anfrage{anliegen_klammer}. Ich schaue mir alles in Ruhe an und melde mich bis [Tag] mit einem Angebot bei Ihnen.\n\n{signatur}' },
   { id: 'rueckfrage', label: 'Infos benötigt', betreff: 'Ein paar Angaben fehlen noch', text: '{anrede}\n\nvielen Dank für Ihre Anfrage{anliegen_klammer}. Damit ich Ihnen ein genaues Angebot machen kann, brauche ich noch:\n- die 3D-Datei (STL oder STEP) oder ein Foto mit Maßen\n- die gewünschte Stückzahl\n- falls bekannt: Material und Farbe\n- bis wann Sie die Teile benötigen\n\nSie können die Dateien einfach als Antwort auf diese Mail schicken.\n\n{signatur}' },
   { id: 'problem', label: 'Problem mit der Datei', betreff: 'Rückfrage zu Ihrer Datei', text: '{anrede}\n\nich habe mir Ihre Datei angesehen. Dabei ist mir Folgendes aufgefallen:\n[Problem beschreiben, z. B. Wandstärke zu dünn, Maße unklar, Datei beschädigt]\n\nIch schlage vor: [Lösungsvorschlag]. Passt das für Sie, oder schicken Sie mir eine angepasste Datei?\n\n{signatur}' },
-  { id: 'angebot', label: 'Angebot senden', betreff: 'Ihr Angebot von LayerForm', text: '{anrede}\n\nvielen Dank für Ihre Anfrage. Gerne fertige ich Ihren Auftrag{anliegen_doppelpunkt}.\n\n{positionen}\nGesamt: {betrag}\n{mwst}\n\nLieferzeit: ca. [Lieferzeit] nach Zahlungseingang.\n\nWenn das für Sie passt, geben Sie mir kurz Bescheid. Ich erstelle Ihnen dann die Rechnung und starte den Druck, sobald die Zahlung eingegangen ist. Für die Rechnung benötige ich Ihren vollständigen Namen und Ihre Adresse, falls noch nicht geschickt.\n\n{signatur}' },
+  { id: 'angebot', label: 'Angebot senden', betreff: 'Ihr Angebot von LayerForm', text: '{anrede}\n\nvielen Dank für Ihre Anfrage. Gerne fertige ich Ihren Auftrag{anliegen_doppelpunkt}.\n\n{positionen}\nGesamt: {betrag} zzgl. Versand\n{mwst}\n\nLieferzeit: ca. [Lieferzeit] nach Zahlungseingang.\n\nWenn das für Sie passt, geben Sie mir kurz Bescheid. Ich erstelle Ihnen dann die Rechnung und starte den Druck, sobald die Zahlung eingegangen ist. Für die Rechnung benötige ich Ihren vollständigen Namen und Ihre Adresse, falls noch nicht geschickt.\n\n{signatur}' },
   { id: 'nachfassen', label: 'Nachfassen', betreff: 'Kurze Rückfrage zu Ihrem Angebot', text: '{anrede}\n\nich wollte kurz nachfragen, ob Sie mein Angebot über {betrag} erhalten haben und ob noch Fragen offen sind. Ich passe es gerne an.\n\n{signatur}' },
   { id: 'termin', label: 'Liefertermin bestätigen', betreff: 'Ihr Liefertermin', text: '{anrede}\n\nvielen Dank für Ihren Auftrag{anliegen_klammer}. Ich habe ihn eingeplant, voraussichtlich ist er am [Datum] fertig.\n\nSobald alles bereit ist, melde ich mich wieder.\n\n{signatur}' },
   { id: 'freigabe', label: 'Muster zur Freigabe', betreff: 'Bitte um Freigabe', text: '{anrede}\n\nanbei ein Foto vom ersten Musterteil. Bitte schauen Sie kurz drüber und geben Sie mir Bescheid, ob alles so passt. Danach starte ich die restliche Produktion.\n\n{signatur}' },
@@ -1329,6 +1329,7 @@ eBox.addEventListener('submit', async (e) => {
   if (e.target.id !== 'eForm') return; e.preventDefault();
   const f = e.target;
   try {
+    if (edit.art === 'kalkSend') { const btn = f.querySelector('[type=submit]'); btn.disabled = true; btn.textContent = 'Wird gesendet …'; try { if (await kalkSendSpeichern(f)) $('editDlg').close(); } finally { btn.disabled = false; btn.textContent = 'Angebot jetzt senden'; } return; }
     if (edit.art === 'druckfertig') { await fertigSpeichern(f); $('editDlg').close(); return; }
     if (edit.art === 'druckjob') { await jobSpeichern(f); $('editDlg').close(); toast('Gespeichert'); return; }
     if (edit.art === 'spule') {
@@ -1944,7 +1945,7 @@ function compute() {
   };
 }
 
-const positionsText = (r) => r.positionen.map((x, i) => `${i + 1}. ${x.name}${x.mats ? ` (${x.mats})` : ''}: ${x.menge} × ${euro(x.einzel)} = ${euro(x.summe)}`).join('\n') + `\nGesamt: ${euro(r.gesamt)}`;
+const positionsText = (r) => r.positionen.map((x, i) => `${i + 1}. ${x.name}${x.mats ? ` (${x.mats})` : ''}: ${x.menge} × ${euro(x.einzel)} = ${euro(x.summe)}`).join('\n') + `\nGesamt: ${euro(r.gesamt)} zzgl. Versand`;
 
 function offerText(r, name = '') {
   const mats = [...new Set(calc.plates.flatMap((p) => (p.multi ? [p.mat1, p.mat2] : [p.mat1])))];
@@ -1955,8 +1956,8 @@ function offerText(r, name = '') {
   if (r.chosen.length) L.push('inklusive Verpackung');
   const druckPos = r.positionen.filter((x) => !x.fix);
   if (r.positionen.length > 1 || druckPos.some((x) => x.menge > 1)) {
-    L.push('', ...r.positionen.map((x) => `${x.name}: ${x.menge} × ${euro(x.einzel)} = ${euro(x.summe)}`), '', `Gesamtpreis: ${euro(r.gesamt)}`);
-  } else L.push('', `Preis: ${euro(r.gesamt)}`);
+    L.push('', ...r.positionen.map((x) => `${x.name}: ${x.menge} × ${euro(x.einzel)} = ${euro(x.summe)}`), '', `Gesamtpreis: ${euro(r.gesamt)} zzgl. Versand`);
+  } else L.push('', `Preis: ${euro(r.gesamt)} zzgl. Versand`);
   if (r.rabattStufen.length) L.push('Mengenrabatt ist bereits abgezogen.');
   L.push(P.mwst, '', 'Wenn das für Sie passt, geben Sie mir kurz Bescheid. Ich erstelle Ihnen dann die Rechnung und starte den Druck, sobald die Zahlung eingegangen ist.', '',
     'Für die Rechnung benötige ich Ihren Vor- und Nachnamen, Ihre Adresse und Ihre E-Mail-Adresse. Falls Sie mir diese Daten noch nicht geschickt haben, senden Sie sie mir gerne direkt mit Ihrer Zusage:',
@@ -1972,8 +1973,8 @@ function renderPositions(r) {
   box.innerHTML = `<div class="box-h"><b>Rechnungspositionen</b><button class="linkbtn" style="text-decoration:none;color:var(--cyan)" data-a="copyPos">Kopieren</button></div>
     <table class="pos"><thead><tr><th>Position</th><th>Menge</th><th>Einzel</th><th>Gesamt</th></tr></thead><tbody>
     ${r.positionen.map((x) => `<tr><td>${esc(x.name)}${x.mats ? `<small>${esc(x.mats)}</small>` : ''}</td><td>${x.menge}</td><td>${esc(euro(x.einzel))}</td><td>${esc(euro(x.summe))}</td></tr>`).join('')}
-    </tbody><tfoot><tr><td colspan="3">Gesamt</td><td>${esc(euro(r.gesamt))}</td></tr></tfoot></table>
-    ${r.zusatz > 0 ? `<p class="note" style="margin-top:8px">Versand und Verpackung (${esc(euro(r.zusatz))}) sind in den Stückpreisen enthalten.</p>` : ''}
+    </tbody><tfoot><tr><td colspan="3">Gesamt <small style="display:inline;font-weight:400">zzgl. Versand</small></td><td>${esc(euro(r.gesamt))}</td></tr></tfoot></table>
+    ${r.zusatz > 0 ? `<p class="note" style="margin-top:8px">Verpackung (${esc(euro(r.zusatz))}) ist in den Stückpreisen enthalten. Versand kommt dazu.</p>` : ''}
     <label class="toggle" style="height:auto;margin-top:10px"><input type="checkbox" data-a="pauschToggle" ${r.pauschInPreis ? 'checked' : ''}> Bearbeitungspauschale in die Stückpreise einrechnen</label>
     <p class="note" style="margin-top:4px">${P.mwst}</p>`;
 }
@@ -1985,7 +1986,7 @@ function renderResult() {
   const row = (k, v, cls = '') => `<div class="r ${cls}"><span>${esc(k)}</span><span>${esc(v)}</span></div>`;
   const active = S.kunden.filter((c) => !DONE.has(c.status)).sort((a, b) => String(eingang(b)).localeCompare(String(eingang(a))));
   box.innerHTML = `<div class="res-card">
-    <div class="res-row"><div><small>Endpreis${r && r.teile > 1 ? ` für ${r.teile} Teile` : ''}${r && r.sorten > 1 ? ` (${r.sorten} verschiedene)` : ''}</small><div class="price">${r ? esc(euro(r.gesamt)) : '– €'}</div>${r && r.sorten === 1 && r.teile > 1 ? `<div class="per">${esc(euro(r.positionen[0].einzel))} pro Stück</div>` : ''}${r && r.sorten > 1 ? `<div class="per">${r.positionen.filter((x) => !x.fix).map((x) => `${esc(x.name)}: ${x.menge} × ${esc(euro(x.einzel))}`).join('<br>')}</div>` : ''}</div>
+    <div class="res-row"><div><small>Endpreis${r && r.teile > 1 ? ` für ${r.teile} Teile` : ''}${r && r.sorten > 1 ? ` (${r.sorten} verschiedene)` : ''}</small><div class="price">${r ? esc(euro(r.gesamt)) : '– €'}</div>${r ? '<div class="per">zzgl. Versand</div>' : ''}${r && r.sorten === 1 && r.teile > 1 ? `<div class="per">${esc(euro(r.positionen[0].einzel))} pro Stück</div>` : ''}${r && r.sorten > 1 ? `<div class="per">${r.positionen.filter((x) => !x.fix).map((x) => `${esc(x.name)}: ${x.menge} × ${esc(euro(x.einzel))}`).join('<br>')}</div>` : ''}</div>
       <button class="copy" data-a="copyPrice" ${r ? '' : 'disabled'}>Preis kopieren</button></div>
     <div class="tiles">${tile('Material', r?.material)}${tile('Maschine', r?.maschine)}${tile('Arbeit', r ? cent(r.pausch + r.nacharbeit + r.handling + r.cad) : null)}${tile('Gewinn', r?.gewinn, true)}</div>
     ${r && r.rabattStufen.length ? `<p class="cyan-note">Mengenrabatt: ${esc(r.rabattStufen.join(', '))}</p>` : ''}
@@ -2111,7 +2112,7 @@ async function onKalkClick(e) {
     case 'copyPrice': if (r && await copyText(euro(r.gesamt))) flash(b, 'Kopiert'); return;
     case 'copyPos': if (r && await copyText(positionsText(r))) flash(b, 'Kopiert'); return;
     case 'copyOffer': if (r && await copyText(offerText(r))) flash(b, 'Kopiert'); return;
-    case 'shareOffer': if (!r) return; { const text = offerText(r); if (navigator.share) { try { await navigator.share({ text }); } catch {} } else if (await copyText(text)) flash(b, 'Kopiert, jetzt einfügen'); } return;
+    case 'shareOffer': if (r) openKalkSend(r); return;
     case 'assign': {
       const id = kalkCtx?.auftragId || $('assignSel')?.value; if (!r) return;
       if (!id) { toast('Bitte zuerst einen Auftrag auswählen.', true); return; }
@@ -2176,7 +2177,7 @@ function kalkFuerAuftrag(auftragId, kalkId) {
   if ($('auftragDlg').open) $('auftragDlg').close();
   go('kalk');
 }
-async function kalkAmAuftragSpeichern(id, r, btn) {
+async function kalkAmAuftragSpeichern(id, r, btn, leise = false) {
   const a = kunde(id); if (!a) { toast('Auftrag nicht gefunden', true); return; }
   const mats = [...new Set(calc.plates.flatMap((q) => (q.multi ? [q.mat1, q.mat2] : [q.mat1])))].join(' + ');
   const info = `${mats} · ${fmtN(r.gramm)} g · ${fmtN(r.stunden)} h${r.teile > 1 ? ` · ${r.teile} Stk.` : ''}`;
@@ -2193,8 +2194,55 @@ async function kalkAmAuftragSpeichern(id, r, btn) {
     kalkCtx = { auftragId: id, kalkId: kid };
     if (btn) flash(btn, 'Gespeichert');
     renderKalk();
-    toast(`Am Auftrag von ${a.name || 'Kunde'} gespeichert. Im Auftrag unter „Kalkulation“ als Angebot senden.`);
-  } catch (err) { toast(errMsg(err), true); }
+    if (!leise) toast(`Am Auftrag von ${a.name || 'Kunde'} gespeichert. Im Auftrag unter „Kalkulation“ als Angebot senden.`);
+    return entry;
+  } catch (err) { if (leise) throw err; toast(errMsg(err), true); }
+}
+
+/* Angebot direkt aus der Kalkulation per E-Mail senden */
+function openKalkSend(r) {
+  const a = kalkCtx ? kunde(kalkCtx.auftragId) : null;
+  const offen = S.kunden.filter((c) => !DONE.has(c.status) || c.id === a?.id).sort((x, y) => String(eingang(y)).localeCompare(String(eingang(x))));
+  edit = { art: 'kalkSend' };
+  $('editBox').innerHTML = `<div class="dlg-head"><div class="ttl"><h2>Angebot senden</h2><p>${esc(euro(r.gesamt))} zzgl. Versand · geht direkt per E-Mail von info@layer-form.de raus</p></div><button class="icon-btn" data-a="close" aria-label="Schließen">${ICON.x}</button></div>
+  <div class="dlg-body"><form class="form" id="eForm">
+    <label class="fld full">Auftrag<select name="auftrag" id="ksAuftrag"><option value="">+ Neuer Kunde</option>${offen.map((c) => `<option value="${esc(c.id)}" ${a?.id === c.id ? 'selected' : ''}>${esc(c.name || mailOf(c) || c.telefon || 'Ohne Namen')}${c.anliegen ? ' · ' + esc(String(c.anliegen).slice(0, 30)) : ''}</option>`).join('')}</select></label>
+    <label class="fld">Name<input name="name" id="ksName" value="${esc(a?.name || '')}" autocomplete="off"></label>
+    <label class="fld">E-Mail<input name="an" id="ksAn" type="email" value="${esc(mailOf(a))}" required autocomplete="off"></label>
+    <label class="fld full">Betreff<input name="betreff" value="Ihr Angebot von LayerForm${(ui.label || a?.anliegen) ? ': ' + esc(ui.label || a.anliegen) : ''}" required autocomplete="off"></label>
+    <label class="fld full">Text<textarea name="text" id="ksText" rows="14">${esc(offerText(r, a?.name || ''))}</textarea></label>
+    <p class="full note">Die Kalkulation wird am Auftrag gespeichert, der Auftrag steht danach auf „Angebot“. Antworten des Kunden landen wie gewohnt im Auftrag.</p>
+    <div class="full actions" style="justify-content:flex-end"><button class="btn" type="submit">Angebot jetzt senden</button></div>
+  </form></div>`;
+  openDialog($('editDlg'));
+  $('ksAuftrag').addEventListener('change', (e) => {
+    const c = kunde(e.target.value);
+    $('ksName').value = c?.name || ''; $('ksAn').value = mailOf(c);
+    $('ksText').value = offerText(compute(), c?.name || '');
+  });
+  $('ksName').addEventListener('change', (e) => { const t = $('ksText'); t.value = t.value.replace(/^Hallo[^\n]*,/, e.target.value.trim() ? `Hallo ${e.target.value.trim()},` : 'Hallo,'); });
+}
+async function kalkSendSpeichern(f) {
+  const r = compute(); if (!r) { toast('Kalkulation ist unvollständig.', true); return false; }
+  const an = f.an.value.trim(), name = f.name.value.trim(), betreff = f.betreff.value.trim(), text = f.text.value.trim();
+  if (!/^\S+@\S+\.\S+$/.test(an)) { toast('Bitte eine gültige E-Mail-Adresse eintragen.', true); f.an.focus(); return false; }
+  let id = f.auftrag.value;
+  if (!id) {
+    const k = await kontaktFuer({ name, email: an });
+    id = uid('m'); const jetzt = new Date().toISOString();
+    await put('kunden', id, { name, email: an, telefon: '', firma: '', kanal: 'E-Mail', anliegen: (ui.label || '').trim(), status: 'anfrage', statusSeit: jetzt, letzteAktivitaet: jetzt, neu: false, quelle: 'kalkulation',
+      kontaktId: k?.id || '', kundennr: k?.kundennr || '', anfrage: { quelle: 'E-Mail', eingang: jetzt, nachricht: '' }, verlauf: [`${stamp()}: aus der Kalkulation angelegt`] });
+  }
+  const entry = await kalkAmAuftragSpeichern(id, r, null, true);
+  await api('/api/intern/mail', { kundeId: id, an, betreff, text, vorlage: 'Angebot' });
+  await sync(true);
+  const a = kunde(id);
+  if (a) {
+    await patch('kunden', id, { betrag: r.gesamt, positionen: entry?.positionen || [], angebotstext: text, angebotKalkId: entry?.id || '', ...(a.email ? {} : { email: an }), ...(a.name || !name ? {} : { name }) });
+    if (['anfrage'].includes(a.status)) await setStatus(kunde(id), 'angebot');
+  }
+  toast(`Angebot an ${an} gesendet`);
+  return true;
 }
 
 /* ===================== Start ===================== */
