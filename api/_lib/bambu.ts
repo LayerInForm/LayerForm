@@ -6,7 +6,11 @@ import type { Redis } from '@upstash/redis';
  * liest den Filamentmanager und zieht nach einem Druck das Gewicht dort ab.
  */
 const API = 'https://api.bambulab.com';
-const KOPF = { 'Content-Type': 'application/json', 'User-Agent': 'bambu_network_agent/01.09.05.01', 'X-BBL-Client-Name': 'OrcaSlicer', 'X-BBL-Client-Type': 'slicer', 'X-BBL-Client-Version': '01.09.05.51', 'X-BBL-Language': 'de-DE' };
+const KOPF = {
+  'User-Agent': 'bambu_network_agent/01.09.05.01', 'X-BBL-Client-Name': 'OrcaSlicer', 'X-BBL-Client-Type': 'slicer', 'X-BBL-Client-Version': '01.09.05.51',
+  'X-BBL-Language': 'de-DE', 'X-BBL-OS-Type': 'linux', 'X-BBL-OS-Version': '6.2.0', 'X-BBL-Agent-Version': '01.09.05.01', 'X-BBL-Executable-info': '{}', 'X-BBL-Agent-OS-Type': 'linux',
+  Accept: 'application/json', 'Content-Type': 'application/json', 'Accept-Encoding': 'gzip, deflate',
+};
 export const KONTO = 'lf:bambu:konto', ROH = 'lf:bambu:roh', FIL = '/v1/design-user-service/my/filament/v2';
 
 export type Konto = { email: string; token: string; ablauf?: string; angemeldet: string };
@@ -18,10 +22,12 @@ export async function bambu<T = Record<string, unknown>>(methode: string, pfad: 
   const r = await fetch(API + pfad, { method: methode, headers: { ...KOPF, ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(12000) });
   const text = await r.text(); let j: Record<string, unknown> = {};
   try { j = text ? JSON.parse(text) : {}; } catch { j = { roh: text.slice(0, 160) }; }
+  if (!r.ok) console.warn('Bambu', methode, pfad, r.status, r.headers.get('server') || '', r.headers.get('cf-ray') ? 'cf' : '', text.replace(/\s+/g, ' ').slice(0, 220));
   if (r.status === 403 && versuch < 2) { await new Promise((ok) => setTimeout(ok, 800 * (versuch + 1))); return bambu<T>(methode, pfad, body, token, versuch + 1); }
   if (!r.ok) {
     const msg = String(j.message || j.error || '').slice(0, 160);
-    throw new BambuFehler(r.status === 401 ? 'Bambu-Anmeldung abgelaufen oder falsch' : r.status === 403 ? 'Bambu-Cloud lehnt die Anfrage ab (403)' : `Bambu-Cloud antwortet ${r.status}${msg ? `: ${msg}` : ''}`, r.status, j);
+    const schritt = pfad.includes('/login') ? 'Anmeldung' : pfad.includes('/bind') ? 'Kontoprüfung' : pfad.includes('/filament') ? 'Filament abrufen' : pfad.includes('sendemail') ? 'Code senden' : pfad;
+    throw new BambuFehler(r.status === 401 ? 'Bambu-Anmeldung abgelaufen oder falsch' : r.status === 403 ? `Bambu-Cloud lehnt die Anfrage ab (403, ${schritt}${/cloudflare/i.test(text) ? ', Cloudflare' : ''})` : `Bambu-Cloud antwortet ${r.status}${msg ? `: ${msg}` : ''}`, r.status, j);
   }
   return j as T;
 }
@@ -51,7 +57,6 @@ export async function mitCode(r: Redis, email: string, code: string) {
   return { konto: await speichern(r, email, a.accessToken, a.expiresIn) };
 }
 async function speichern(r: Redis, email: string, token: string, expiresIn?: number) {
-  await bambu('GET', '/v1/iot-service/api/user/bind', undefined, token); // prüft den Schlüssel
   const sek = Number(expiresIn) || 90 * 86400;
   const konto: Konto = { email, token, angemeldet: new Date().toISOString(), ablauf: new Date(Date.now() + sek * 1000).toISOString() };
   await r.set(KONTO, konto, { ex: Math.max(3600, sek) });
