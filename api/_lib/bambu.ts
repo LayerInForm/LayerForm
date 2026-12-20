@@ -1,0 +1,66 @@
+import type { Redis } from '@upstash/redis';
+
+/**
+ * Bambu-Cloud (inoffizielle Schnittstelle von api.bambulab.com, wie sie Bambu Studio/Orca nutzen).
+ * Das CRM meldet sich einmal mit dem Bambu-Konto an (Passwort wird nicht gespeichert, nur der Zugangsschlüssel),
+ * liest den Filamentmanager und zieht nach einem Druck das Gewicht dort ab.
+ */
+const API = 'https://api.bambulab.com';
+const KOPF = { 'Content-Type': 'application/json', 'User-Agent': 'bambu_network_agent/01.09.05.01', 'X-BBL-Client-Name': 'OrcaSlicer', 'X-BBL-Client-Type': 'slicer', 'X-BBL-Client-Version': '01.09.05.51', 'X-BBL-Language': 'de-DE' };
+export const KONTO = 'lf:bambu:konto', ROH = 'lf:bambu:roh', FIL = '/v1/design-user-service/my/filament/v2';
+
+export type Konto = { email: string; token: string; ablauf?: string; angemeldet: string };
+export type RohSpule = Record<string, unknown> & { id: number | string; netWeight?: number; totalNetWeight?: number; inPrinter?: boolean | number; amsId?: number; slotId?: number; filamentType?: string; filamentName?: string; filamentVendor?: string; color?: string; colors?: string[]; depleted?: boolean | number; RFID?: string; note?: string };
+
+export class BambuFehler extends Error { status: number; constructor(m: string, s: number) { super(m); this.status = s; } }
+
+export async function bambu<T = Record<string, unknown>>(methode: string, pfad: string, body?: unknown, token?: string): Promise<T> {
+  const r = await fetch(API + pfad, { method: methode, headers: { ...KOPF, ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(12000) });
+  const text = await r.text(); let j: Record<string, unknown> = {};
+  try { j = text ? JSON.parse(text) : {}; } catch { j = { roh: text.slice(0, 160) }; }
+  if (!r.ok) {
+    const msg = String(j.message || j.error || '').slice(0, 160);
+    throw new BambuFehler(r.status === 401 ? 'Bambu-Anmeldung abgelaufen oder falsch' : r.status === 403 ? 'Bambu-Cloud lehnt die Anfrage ab (403)' : `Bambu-Cloud antwortet ${r.status}${msg ? `: ${msg}` : ''}`, r.status);
+  }
+  return j as T;
+}
+
+export async function kontoHolen(r: Redis) { return r.get<Konto>(KONTO); }
+
+/** Schritt 1: E-Mail + Passwort. Liefert entweder ein Konto oder { code: true }, wenn Bambu einen Mail-Code verlangt. */
+export async function anmelden(r: Redis, email: string, passwort: string) {
+  const a = await bambu<{ accessToken?: string; expiresIn?: number; loginType?: string; tfaKey?: string }>('POST', '/v1/user-service/user/login', { account: email, password: passwort });
+  if (a.accessToken) return { konto: await speichern(r, email, a.accessToken, a.expiresIn) };
+  if (a.loginType === 'tfa') throw new BambuFehler('Dein Bambu-Konto nutzt eine Authenticator-App. Das wird hier noch nicht unterstützt.', 400);
+  await bambu('POST', '/v1/user-service/user/sendemail/code', { email, type: 'codeLogin' });
+  return { code: true };
+}
+/** Schritt 2: Code aus der Mail. */
+export async function mitCode(r: Redis, email: string, code: string) {
+  const a = await bambu<{ accessToken?: string; expiresIn?: number }>('POST', '/v1/user-service/user/login', { account: email, code });
+  if (!a.accessToken) throw new BambuFehler('Code nicht angenommen', 400);
+  return { konto: await speichern(r, email, a.accessToken, a.expiresIn) };
+}
+async function speichern(r: Redis, email: string, token: string, expiresIn?: number) {
+  await bambu('GET', '/v1/iot-service/api/user/bind', undefined, token); // prüft den Schlüssel
+  const sek = Number(expiresIn) || 90 * 86400;
+  const konto: Konto = { email, token, angemeldet: new Date().toISOString(), ablauf: new Date(Date.now() + sek * 1000).toISOString() };
+  await r.set(KONTO, konto, { ex: Math.max(3600, sek) });
+  return konto;
+}
+
+/** Rohdaten aller Spulen aus dem Filamentmanager. */
+export async function spulenHolen(r: Redis, konto: Konto): Promise<RohSpule[]> {
+  try {
+    const j = await bambu<{ hits?: RohSpule[]; data?: RohSpule[] }>('GET', FIL, undefined, konto.token);
+    const liste = Array.isArray(j.hits) ? j.hits : Array.isArray(j.data) ? j.data : [];
+    await r.set(ROH, liste);
+    return liste;
+  } catch (e) {
+    if (e instanceof BambuFehler && e.status === 401) await r.del(KONTO);
+    throw e;
+  }
+}
+export async function spuleSetzen(konto: Konto, s: RohSpule, netWeight: number) {
+  await bambu('PUT', FIL, { ...s, netWeight }, konto.token);
+}

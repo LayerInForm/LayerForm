@@ -469,10 +469,10 @@ function fertigDialog(p) {
   W.offen = { art: 'fertig', id: p.id };
   $('wkBox').innerHTML = `<div class="dlg-head"><div class="ttl"><h2>Fertig: ${esc(p.name)}</h2><p>${esc(p.drucker || '')}</p></div><button class="icon-btn" data-wd="zu" aria-label="Schließen">${I.ICON.x}</button></div>
   <div class="dlg-body"><form class="form" id="wkFertigForm">
-    ${W.live.filament?.ok ? `<label class="fld full">Von welcher Spule abziehen?<select name="spule"><option value="">Nichts abziehen</option>${kandidaten.map((s, i) => `<option value="${esc(s.id)}" ${i === 0 ? 'selected' : ''}>${esc([s.typ, s.name, farbName(s.farbe)].filter(Boolean).join(' · '))} · ${s.rest != null ? gr(s.rest) : '?'}${s.drucker ? ` · ${esc(s.drucker)} ${esc(s.slot)}` : ' · Regal'}</option>`).join('')}</select></label>
+    ${W.live.filament?.verbunden ? `<label class="fld full">Von welcher Spule abziehen?<select name="spule"><option value="">Nichts abziehen</option>${kandidaten.map((s, i) => `<option value="${esc(s.id)}" ${i === 0 ? 'selected' : ''}>${esc([s.typ, s.name, farbName(s.farbe)].filter(Boolean).join(' · '))} · ${s.rest != null ? gr(s.rest) : '?'}${s.drucker ? ` · ${esc(s.drucker)} ${esc(s.slot)}` : ' · Regal'}</option>`).join('')}</select></label>
     <label class="fld">Gramm<input name="gramm" inputmode="decimal" value="${esc(String(Math.round((p.gramm || 0) * 10) / 10).replace('.', ','))}"></label>
-    <p class="note full">Der Abzug läuft über die Druckerbrücke im Bambu-Filamentmanager. Hat Bambu selbst schon abgezogen, wird nichts doppelt abgezogen.</p>`
-    : '<p class="note full">Der Bambu-Filamentmanager ist noch nicht verbunden, daher wird nichts abgezogen.</p>'}
+    <p class="note full">Wird direkt im Bambu-Filamentmanager abgezogen.</p>`
+    : '<p class="note full">Das Bambu-Konto ist nicht verbunden (Werkstatt → Filament), daher wird nichts abgezogen.</p>'}
     <div class="full actions" style="justify-content:flex-end"><button class="btn">Als fertig melden</button></div>
   </form></div>`;
   I.openDialog($('wkDlg'));
@@ -484,12 +484,12 @@ async function fertigSpeichern(f) {
   if (spule && gramm > 0) {
     try {
       const r = await api('/api/intern/werkstatt', { aktion: 'abzug', jobId: p.id, drucker: p.drucker, posten: [{ spule, gramm }] });
-      const s = spulen().find((x) => x.id === spule);
-      d.abzug = [{ spule, gramm, typ: s?.typ, farbe: s?.farbe, auftrag: r.auftrag?.id, stand: 'offen' }];
+      d.abzug = r.abzug || [];
+      const x = d.abzug[0]; if (x) toast(x.stand === 'fehler' ? `Abzug: ${x.text}` : x.text, x.stand === 'fehler');
     } catch (e) { toast(`Abzug: ${errMsg(e)}`, true); }
   }
   await patch('drucke', p.id, d);
-  $('wkDlg').close(); toast('Als fertig gemeldet');
+  $('wkDlg').close(); if (!d.abzug) toast('Als fertig gemeldet');
 }
 /* Fertige Platten auf die Teile anrechnen (einmalig je Platte) */
 let zaehltGerade = false;
@@ -535,12 +535,18 @@ function renderDrucker(box) {
 /* ===================== Filament ===================== */
 function renderFilament(box) {
   const f = W.live.filament; const alle = spulen();
-  if (!f || (!f.ok && !alle.length)) {
-    box.innerHTML = `<div class="wk-anleitung"><h2>Bambu-Filamentmanager verbinden</h2>
-      <p>Dein Filament kommt aus dem Filamentmanager in Bambu Studio bzw. Bambu Handy. Die Druckerbrücke liest ihn mit deinem Bambu-Konto aus. Dafür einmal auf dem Rechner mit der Brücke ausführen:</p>
-      <pre>curl -fsSL https://www.layer-form.de/werkstatt-bruecke/update.sh | sudo bash</pre>
-      <p class="note">Das Skript bringt die Brücke auf den neuesten Stand und fragt nach E-Mail, Passwort und dem Code, den Bambu per Mail schickt. Gespeichert wird nur ein Zugangsschlüssel, nicht das Passwort.${f?.fehler ? ` Letzte Meldung: ${esc(f.fehler)}` : ''}</p>
-      ${W.live.version ? `<p class="note">Brücke Version ${esc(W.live.version)}</p>` : '<p class="note">Brücke Version 1 (vor dem Update)</p>'}</div>`;
+  if (!f?.verbunden) {
+    box.innerHTML = `<form class="wk-anleitung" id="wkBambuForm" autocomplete="on">
+      <h2>Mit dem Bambu-Konto verbinden</h2>
+      <p>Dein Filament kommt aus dem Filamentmanager in Bambu Studio bzw. Bambu Handy. Einmal anmelden, danach lädt das CRM den Bestand selbst und zieht nach jedem Druck das Gewicht ab.</p>
+      ${W.bambuCode ? `<p>Bambu hat einen Code an <b>${esc(W.bambuCode)}</b> geschickt.</p>
+        <label class="fld">Code aus der Mail<input name="code" inputmode="numeric" autocomplete="one-time-code" required></label>`
+      : `<label class="fld">E-Mail des Bambu-Kontos<input name="email" type="email" autocomplete="username" value="${esc(f?.email || '')}" required></label>
+        <label class="fld">Passwort<input name="passwort" type="password" autocomplete="current-password" required></label>`}
+      ${f?.fehler ? `<p class="warn-t">${esc(f.fehler)}</p>` : ''}
+      <div class="actions"><button class="btn">${W.bambuCode ? 'Bestätigen' : 'Verbinden'}</button>${W.bambuCode ? '<button type="button" class="btn ghost" data-wa="bambuZurueck">Zurück</button>' : ''}</div>
+      <p class="note">Das Passwort geht nur an Bambu und wird nicht gespeichert. Gespeichert wird ein Zugangsschlüssel, den Bambu nach einigen Monaten ablaufen lässt; dann erscheint dieses Feld wieder.</p>
+    </form>`;
     return;
   }
   const typen = [...new Set(alle.map((s) => matTyp(s.typ)))].sort();
@@ -550,8 +556,8 @@ function renderFilament(box) {
   box.innerHTML = `
     <div class="wk-leiste"><div class="filters"><button data-wft="alle" aria-pressed="${W.filTyp === 'alle'}">Alle</button>${typen.map((t) => `<button data-wft="${t}" aria-pressed="${W.filTyp === t}">${t}</button>`).join('')}</div>
       <label class="wk-check"><input type="checkbox" id="wkLeere" ${W.leere ? 'checked' : ''}> leere zeigen</label>
-      <span class="wk-hinweis klein">${f.ok ? `Bambu-Filamentmanager · Stand ${uhr(f.stand)}` : `Fehler: ${esc(f.fehler || 'unbekannt')}`}${W.live.offeneAbzuege ? ` · ${W.live.offeneAbzuege} Abzug offen` : ''}</span>
-      <button class="btn ghost sm" data-wa="filamentJetzt">Aktualisieren</button></div>
+      <span class="wk-hinweis klein">${f.ok ? `Bambu-Filamentmanager · ${esc(f.email || '')} · Stand ${uhr(f.stand)}` : `Bambu: ${esc(f.fehler || 'Fehler')}`}</span>
+      <button class="btn ghost sm" data-wa="filamentJetzt">Aktualisieren</button><button class="btn ghost sm" data-wa="bambuTrennen">Trennen</button></div>
     ${gruppen.map(([t, l]) => `<h2 class="wk-h2">${t} <span>${l.length} ${l.length === 1 ? 'Spule' : 'Spulen'} · ${zahl(summe(l) / 1000, 1)} kg</span></h2>
       <div class="wk-tab wk-fil">${l.sort((a, b) => (b.imDrucker - a.imDrucker) || farbName(a.farbe).localeCompare(farbName(b.farbe), 'de')).map((s) => {
         const anteil = s.rest != null && s.gesamt ? Math.max(0, Math.min(100, s.rest / s.gesamt * 100)) : null;
@@ -567,7 +573,7 @@ async function liveHolen() {
   try {
     const j = await apiGet('/api/intern/werkstatt');
     const vorherFil = JSON.stringify(W.live.filament?.spulen || []);
-    W.live = { zeit: j.zeit, drucker: j.drucker || [], filament: j.filament, offeneAbzuege: j.offeneAbzuege || 0, version: j.version };
+    W.live = { zeit: j.zeit, drucker: j.drucker || [], filament: j.filament, version: j.version };
     if (W.tab === 'drucker') {
       await Promise.all(W.live.drucker.filter((d) => d.kamera && d.online).map(async (d) => {
         try { const b = await apiGet('/api/intern/werkstatt?kamera=' + encodeURIComponent(d.id)); if (b.bild) W.bilder[d.id] = { src: 'data:image/jpeg;base64,' + b.bild, zeit: b.zeit }; } catch {}
@@ -601,7 +607,9 @@ ansicht.addEventListener('click', async (e) => {
     if (wa === 'planen') { await planen(W.tab === 'teile' && W.auswahl.size ? [...W.auswahl] : null); return; }
     if (wa === 'auswahlWeg') { W.auswahl.clear(); inhalt(); return; }
     if (wa === 'auswahlLoeschen') { const ids = [...W.auswahl]; if (!confirm(`${ids.length} ${ids.length === 1 ? 'Teil' : 'Teile'} löschen? Sie verschwinden auch von geplanten Platten.`)) return; for (const id of ids) await teilLoeschen(id); W.auswahl.clear(); toast('Gelöscht'); return; }
-    if (wa === 'filamentJetzt') { await api('/api/intern/werkstatt', { aktion: 'filament' }); toast('Die Brücke holt den Bestand neu (dauert bis zu 20 Sekunden).'); setTimeout(liveHolen, 12000); setTimeout(liveHolen, 25000); return; }
+    if (wa === 'filamentJetzt') { const j = await api('/api/intern/werkstatt', { aktion: 'filament' }); W.live.filament = j.filament; inhalt(); toast(j.filament?.ok ? 'Bestand aktualisiert' : (j.filament?.fehler || 'Nicht geklappt'), !j.filament?.ok); return; }
+    if (wa === 'bambuTrennen') { if (!confirm('Verbindung zum Bambu-Konto trennen?')) return; await api('/api/intern/werkstatt', { aktion: 'bambuTrennen' }); W.live.filament = { ok: false, verbunden: false }; inhalt(); return; }
+    if (wa === 'bambuZurueck') { W.bambuCode = ''; inhalt(); return; }
   } catch (err) { toast(errMsg(err), true); return; }
   if (t.closest('input,select,a,button')) {
     const pk = t.closest('[data-platte]');
@@ -636,6 +644,17 @@ ansicht.addEventListener('change', async (e) => {
     const [typ, farbe] = t.value.split('|');
     try { for (const id of W.auswahl) { const x = S.teile.find((y) => y.id === id); if (!x) continue; const d = { material: typ }; if (farbe) Object.assign(d, { farbe, farbName: farbName(farbe) }); await patch('teile', id, d); } toast('Material gesetzt'); } catch (err) { toast(errMsg(err), true); }
   }
+});
+ansicht.addEventListener('submit', async (e) => {
+  if (e.target.id !== 'wkBambuForm') return; e.preventDefault();
+  const f = e.target; const btn = f.querySelector('button.btn:not([type=button])'); btn.disabled = true; btn.textContent = 'Einen Moment …';
+  try {
+    const j = W.bambuCode ? await api('/api/intern/werkstatt', { aktion: 'bambuCode', email: W.bambuCode, code: f.code.value })
+      : await api('/api/intern/werkstatt', { aktion: 'bambuLogin', email: f.email.value.trim(), passwort: f.passwort.value });
+    if (j.code) { W.bambuCode = f.email ? f.email.value.trim() : W.bambuCode; inhalt(); setTimeout(() => ansicht.querySelector('[name=code]')?.focus(), 50); return; }
+    W.bambuCode = ''; W.live.filament = j.filament; inhalt();
+    toast(j.filament?.ok ? `Verbunden: ${(j.filament.spulen || []).length} Spulen` : (j.filament?.fehler || 'Verbunden'));
+  } catch (err) { toast(errMsg(err), true); btn.disabled = false; btn.textContent = W.bambuCode ? 'Bestätigen' : 'Verbinden'; }
 });
 ansicht.addEventListener('input', (e) => { if (e.target.id === 'wkSuche') { W.q = e.target.value; const pos = e.target.selectionStart; inhalt(); const s = $('wkSuche'); if (s) { s.focus(); s.setSelectionRange(pos, pos); } } });
 ansicht.addEventListener('dragover', (e) => { const d = e.target.closest('#wkDrop'); if (d) { e.preventDefault(); d.classList.add('over'); } });
