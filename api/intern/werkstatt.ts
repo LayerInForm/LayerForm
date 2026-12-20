@@ -2,7 +2,7 @@ import { createHash, timingSafeEqual } from 'node:crypto';
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { db, fail, requireAuth, sameOrigin } from '../_lib/intern.js';
 import { alle, holen, speichern } from '../_lib/crm.js';
-import { BambuFehler, ROH, anmelden, kontoHolen, mitCode, neuerCode, spuleSetzen, spulenHolen, type RohSpule } from '../_lib/bambu.js';
+import { BambuFehler, ROH, anmelden, kontoHolen, lagerZuBambu, mitCode, neuerCode, spuleSetzen, spulenHolen, type LagerSpule, type RohSpule } from '../_lib/bambu.js';
 
 /**
  * Live-Werkstatt.
@@ -15,12 +15,13 @@ import { BambuFehler, ROH, anmelden, kontoHolen, mitCode, neuerCode, spuleSetzen
  *             { aktion:'abzug', jobId?, drucker, posten:[{spule|slot, gramm}] }
  *  GET  (CRM) → { zeit, drucker, filament }   ?kamera=<id> → { bild, zeit }
  */
-const LIVE = 'lf:live:status', ZUSCHAUER = 'lf:live:viewer', FILAMENT = 'lf:live:filament', AUFTRAEGE = 'lf:live:auftraege';
+const LIVE = 'lf:live:status', ZUSCHAUER = 'lf:live:viewer', FILAMENT = 'lf:live:filament', AUFTRAEGE = 'lf:live:auftraege', JETZT = 'lf:live:filamentJetzt', ANGELEGT = 'lf:bambu:lagerAngelegt';
 const camKey = (id: string) => 'lf:live:cam:' + createHash('sha1').update(id).digest('hex').slice(0, 16);
 const ZUSTAENDE = new Set(['frei', 'druckt', 'pause', 'fertig', 'fehler', 'offline', 'vorbereitung']);
 
 type Posten = { slot?: string; uuid?: string; spule?: string; typ?: string; farbe?: string; gramm: number };
-type Auftrag = { id: string; art: 'abzug'; drucker: string; jobId?: string; posten: Posten[]; angelegt: string; versuche?: number };
+/** Auftrag an die Brücke: eine Anfrage an den Bambu-Filamentmanager, die sie aus dem Heimnetz stellt (der Webserver wird von Cloudflare gesperrt). */
+type Auftrag = { id: string; art: 'cloud'; methode: 'PUT' | 'POST'; body: Record<string, unknown>; zweck: 'abzug' | 'anlegen'; jobId?: string; index?: number; text?: string; angelegt: string };
 type Fil = { typ?: string; farbe?: string; gramm?: number };
 type Slot = { slot: string; typ?: string; farbe?: string; uuid?: string; aktiv?: boolean; rest?: number | null };
 type Job = { id: string; status?: string; drucker?: string; datei?: { name?: string }; name?: string; filamente?: Fil[]; gramm?: number; anzahl?: number; slots?: Slot[]; abzug?: unknown[]; [k: string]: unknown };
@@ -102,9 +103,30 @@ function fuerCrm(roh: RohSpule[], live: Live[]) {
     imDrucker: imDrucker(s), leer: s.depleted === true || s.depleted === 1, drucker: z.get(String(s.id))?.drucker || '', slot: imDrucker(s) && s.amsId != null ? slotName(s.amsId, s.slotId) : '', rfid: Boolean(s.RFID), notiz: s.note,
   }));
 }
+const neuerAls = (a: string, b: string) => { const x = a.split('.').map(Number), y = b.split('.').map(Number); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); return false; };
+/** Läuft eine Brücke ab Version 2.1, die Bambu-Anfragen aus dem Heimnetz stellt? */
+async function brueckeCloud(r: NonNullable<ReturnType<typeof db>>) {
+  const l = await r.get<{ zeit?: string; version?: string }>(LIVE);
+  return Boolean(l?.version && /^\d+\.\d+\.\d+$/.test(l.version) && neuerAls(l.version, '2.0.99') && l.zeit && Date.now() - new Date(l.zeit).getTime() < 10 * 60_000);
+}
+async function rohAktuell(r: NonNullable<ReturnType<typeof db>>) {
+  if (await brueckeCloud(r)) return (await r.get<RohSpule[]>(ROH)) || [];
+  const konto = await kontoHolen(r); if (!konto) throw new BambuFehler('Bambu-Konto nicht verbunden', 400);
+  return spulenHolen(r, konto);
+}
+async function auftraegeAnhaengen(r: NonNullable<ReturnType<typeof db>>, neu: Omit<Auftrag, 'id' | 'angelegt' | 'art'>[]) {
+  const liste = (await r.get<Auftrag[]>(AUFTRAEGE)) || []; const jetzt = new Date().toISOString();
+  const mitId = neu.map((a) => ({ ...a, art: 'cloud' as const, id: 'ab' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7), angelegt: jetzt }));
+  await r.set(AUFTRAEGE, [...liste, ...mitId].slice(-200));
+  return mitId;
+}
 type Bestand = { ok: boolean; verbunden: boolean; email?: string; ablauf?: string; spulen?: ReturnType<typeof spuleBereinigen>[]; stand?: string; fehler?: string; versucht?: string };
 async function bestandLaden(r: NonNullable<ReturnType<typeof db>>, sofort = false): Promise<Bestand> {
   const konto = await kontoHolen(r); const alt = (await r.get<Bestand>(FILAMENT)) || { ok: false, verbunden: false };
+  if (konto && await brueckeCloud(r)) { // Die Brücke liefert den Bestand aus dem Heimnetz
+    if (sofort) await r.set(JETZT, 1, { ex: 300 });
+    return { ...alt, verbunden: true, email: konto.email, ablauf: konto.ablauf, ...(alt.stand ? {} : { ok: false, fehler: 'Die Druckerbrücke holt den Bestand gleich ab …' }) };
+  }
   if (!konto) return { ok: false, verbunden: false, fehler: alt.verbunden ? 'Bambu-Anmeldung abgelaufen. Bitte neu verbinden.' : '' };
   if (!sofort && alt.verbunden && alt.stand && Date.now() - new Date(alt.stand).getTime() < 60_000) return alt;
   if (!sofort && alt.versucht && !alt.ok && Date.now() - new Date(alt.versucht).getTime() < 15 * 60_000) return alt; // nach einer Sperre nicht dauernd nachfragen
@@ -119,11 +141,13 @@ async function bestandLaden(r: NonNullable<ReturnType<typeof db>>, sofort = fals
   }
 }
 /** Gewicht im Filamentmanager abziehen. schnappschuss = Gewichte beim Druckstart (erkennt, ob Bambu schon abgezogen hat). */
-async function abziehen(r: NonNullable<ReturnType<typeof db>>, druckerId: string, posten: Posten[], schnappschuss?: Record<string, number>) {
+async function abziehen(r: NonNullable<ReturnType<typeof db>>, druckerId: string, posten: Posten[], schnappschuss?: Record<string, number>, jobId?: string) {
   const konto = await kontoHolen(r);
   if (!konto) return posten.map((p) => ({ ...p, stand: 'fehler', text: 'Bambu-Konto nicht verbunden' }));
+  const ueberBruecke = await brueckeCloud(r);
   let roh: RohSpule[];
-  try { roh = await spulenHolen(r, konto); } catch (e) { return posten.map((p) => ({ ...p, stand: 'fehler', text: e instanceof Error ? e.message : 'Fehler' })); }
+  try { roh = await rohAktuell(r); } catch (e) { return posten.map((p) => ({ ...p, stand: 'fehler', text: e instanceof Error ? e.message : 'Fehler' })); }
+  const warteschlange: Omit<Auftrag, 'id' | 'angelegt' | 'art'>[] = [];
   const live = ((await r.get<{ drucker?: Live[] }>(LIVE))?.drucker) || [];
   const z = zuordnen(roh, live); const out: Record<string, unknown>[] = [];
   for (const p of posten) {
@@ -135,10 +159,13 @@ async function abziehen(r: NonNullable<ReturnType<typeof db>>, druckerId: string
     const jetzt = Number(s.netWeight) || 0; const vorher = schnappschuss?.[String(s.id)];
     if (vorher != null && jetzt <= vorher - p.gramm * 0.5) { out.push({ ...p, spule: String(s.id), stand: 'bambu', text: `Bambu hat schon abgezogen (${Math.round(vorher - jetzt)} g)` }); continue; }
     const neu = Math.max(0, Math.round((jetzt - p.gramm) * 10) / 10);
+    const text = `${s.filamentName || s.filamentType}: ${jetzt} → ${neu} g`;
+    if (ueberBruecke) { warteschlange.push({ methode: 'PUT', body: { ...s, netWeight: neu }, zweck: 'abzug', jobId, index: out.length, text }); out.push({ ...p, spule: String(s.id), stand: 'offen', text }); continue; }
     try { await spuleSetzen(konto, s, neu); s.netWeight = neu; out.push({ ...p, spule: String(s.id), stand: 'erledigt', text: `${s.filamentName || s.filamentType}: ${jetzt} → ${neu} g` }); }
     catch (e) { out.push({ ...p, spule: String(s.id), stand: 'fehler', text: e instanceof Error ? e.message : 'Fehler' }); }
   }
-  await r.del(FILAMENT); // beim nächsten Abruf frisch laden
+  if (warteschlange.length) { const ids = await auftraegeAnhaengen(r, warteschlange); ids.forEach((a) => { const o = out[a.index!]; if (o) o.auftrag = a.id; }); }
+  else if (!ueberBruecke) await r.del(FILAMENT); // beim nächsten Abruf frisch laden
   return out;
 }
 
@@ -158,8 +185,7 @@ async function uebergaenge(r: NonNullable<ReturnType<typeof db>>, alt: Live[], n
       || (wartend.filter((j) => j.drucker === d.id && j.status === 'wartend').length === 1 ? wartend.find((j) => j.drucker === d.id && j.status === 'wartend') : undefined);
     if (treffer) {
       let schnappschuss: Record<string, number> | undefined;
-      const konto = await kontoHolen(r);
-      if (konto) { try { schnappschuss = Object.fromEntries((await spulenHolen(r, konto)).map((x) => [String(x.id), Number(x.netWeight) || 0])); } catch { /* ohne Schnappschuss */ } }
+      if (await kontoHolen(r)) { try { schnappschuss = Object.fromEntries((await rohAktuell(r)).map((x) => [String(x.id), Number(x.netWeight) || 0])); } catch { /* ohne Schnappschuss */ } }
       const { id, ...rest } = treffer; const neuJob = { ...rest, status: 'druckt', drucker: d.id, gestartet: jetzt, automatisch: true, slots: [], ...(schnappschuss ? { schnappschuss } : {}) };
       Object.assign(treffer, neuJob); await speichern(r, 'drucke', id, neuJob);
     }
@@ -177,7 +203,7 @@ async function uebergaenge(r: NonNullable<ReturnType<typeof db>>, alt: Live[], n
     const { id, ...rest } = job;
     if (d.zustand !== 'fertig') { await speichern(r, 'drucke', id, { ...rest, status: 'abgebrochen', beendet: jetzt, automatisch: true }); continue; }
     const posten = postenFuer(job, vorher(d.id)?.ams || []);
-    const abzug = posten.length ? await abziehen(r, d.id, posten, rest.schnappschuss as Record<string, number> | undefined) : [];
+    const abzug = posten.length ? await abziehen(r, d.id, posten, rest.schnappschuss as Record<string, number> | undefined, id) : [];
     await speichern(r, 'drucke', id, { ...rest, status: 'fertig', fertig: jetzt, automatisch: true, abzug });
   }
 }
@@ -185,19 +211,21 @@ async function uebergaenge(r: NonNullable<ReturnType<typeof db>>, alt: Live[], n
 async function erledigtMelden(r: NonNullable<ReturnType<typeof db>>, erledigt: unknown) {
   if (!Array.isArray(erledigt) || !erledigt.length) return;
   const liste = (await r.get<Auftrag[]>(AUFTRAEGE)) || [];
-  const ids = new Set<string>();
-  for (const e of erledigt.slice(0, 50) as { id?: string; ok?: boolean; text?: string; posten?: { stand?: string; text?: string }[] }[]) {
+  const ids = new Set<string>(); let angelegt = 0, fehler = 0;
+  for (const e of erledigt.slice(0, 100) as { id?: string; ok?: boolean; status?: number; text?: string }[]) {
     const a = liste.find((x) => x.id === e.id); if (!a) continue;
     ids.add(a.id);
+    if (a.zweck === 'anlegen') { if (e.ok) angelegt++; else fehler++; }
     if (a.jobId) {
       const job = await holen<Job>(r, 'drucke', a.jobId);
       if (job) {
-        const abzug = (job.abzug as Record<string, unknown>[] || []).map((p, i) => (p.auftrag === a.id ? { ...p, stand: clip(e.posten?.[i]?.stand || (e.ok ? 'erledigt' : 'fehler'), 20), text: clip(e.posten?.[i]?.text || e.text, 200) } : p));
+        const abzug = (job.abzug as Record<string, unknown>[] || []).map((p) => (p.auftrag === a.id ? { ...p, stand: e.ok ? 'erledigt' : 'fehler', text: e.ok ? a.text : clip(e.text || `Bambu antwortet ${e.status}`, 200) } : p));
         await speichern(r, 'drucke', a.jobId, { ...job, abzug });
       }
     }
   }
-  if (ids.size) await r.set(AUFTRAEGE, liste.filter((a) => !ids.has(a.id)));
+  if (angelegt || fehler) { const st = (await r.get<{ ok?: number; fehler?: number }>(ANGELEGT)) || {}; await r.set(ANGELEGT, { ...st, ok: (st.ok || 0) + angelegt, fehler: (st.fehler || 0) + fehler }); }
+  if (ids.size) { await r.set(AUFTRAEGE, liste.filter((a) => !ids.has(a.id))); await r.set(JETZT, 1, { ex: 300 }); }
 }
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
@@ -206,22 +234,35 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
   if (req.method === 'POST' && req.headers['x-lf-bruecke']) {
     if (!geheimOk(req)) return fail(res, 401, 'unauthorized', 'Brücke nicht berechtigt');
-    const b = (req.body || {}) as { drucker?: unknown; kameras?: unknown; nurPing?: unknown; filament?: { ok?: unknown; fehler?: unknown; spulen?: unknown }; erledigt?: unknown; version?: unknown };
-    const zuschauer = await r.get(ZUSCHAUER);
-    try { await erledigtMelden(r, b.erledigt); } catch (e) { console.error('Werkstatt-Abzug', e instanceof Error ? e.message : e); }
-    // Filament und Abzug macht das CRM selbst; die Brücke bekommt keine Aufträge mehr.
-    const antwort = { ok: true, kamera: Boolean(zuschauer), filamentJetzt: false, auftraege: [] as Auftrag[] };
-    if (b.nurPing === true) return res.json(antwort);
+    const b = (req.body || {}) as { drucker?: unknown; kameras?: unknown; nurPing?: unknown; filament?: { ok?: unknown; fehler?: unknown; roh?: unknown }; erledigt?: unknown; version?: unknown };
+    const [zuschauer, konto] = await Promise.all([r.get(ZUSCHAUER), kontoHolen(r)]);
+    const version = clip(b.version, 20);
+    const antworten = async () => ({
+      ok: true, kamera: Boolean(zuschauer), filamentJetzt: Boolean(await r.get(JETZT)), auftraege: [] as Auftrag[],
+      // Ab Brücke 2.1: Bambu-Anfragen laufen über das Heimnetz. Dafür bekommt die Brücke den Zugangsschlüssel und die offenen Aufträge.
+      ...(konto && /^\d+\.\d+\.\d+$/.test(version) && neuerAls(version, '2.0.99') ? { bambu: { token: konto.token }, auftraege: ((await r.get<Auftrag[]>(AUFTRAEGE)) || []).slice(0, 25) } : {}),
+    });
+    if (b.nurPing === true) { await r.set(LIVE, { ...((await r.get<Record<string, unknown>>(LIVE)) || {}), version }, { keepTtl: true }); return res.json(await antworten()); }
     const neu = (Array.isArray(b.drucker) ? b.drucker.slice(0, 12) : []).map((d) => bereinigen(d as Record<string, unknown>)).filter(Boolean) as Live[];
     const alt = ((await r.get<{ drucker?: Live[] }>(LIVE))?.drucker) || [];
-    await r.set(LIVE, { zeit: new Date().toISOString(), drucker: neu, version: clip(b.version, 20) }, { ex: 600 });
+    await r.set(LIVE, { zeit: new Date().toISOString(), drucker: neu, version }, { ex: 600 });
     if (b.kameras && typeof b.kameras === 'object') {
       for (const [id, bild] of Object.entries(b.kameras as Record<string, unknown>).slice(0, 12)) {
         if (typeof bild === 'string' && bild.length < 600_000 && /^[A-Za-z0-9+/=]+$/.test(bild.slice(0, 200))) await r.set(camKey(id), { bild, zeit: new Date().toISOString() }, { ex: 90 });
       }
     }
+    if (b.filament && typeof b.filament === 'object' && konto) { // Bestand aus dem Heimnetz
+      const altB = (await r.get<Bestand>(FILAMENT)) || { ok: false, verbunden: true };
+      if (Array.isArray(b.filament.roh)) {
+        const roh = (b.filament.roh as RohSpule[]).slice(0, 500).filter((x) => x && typeof x === 'object' && x.id != null);
+        await r.set(ROH, roh);
+        await r.set(FILAMENT, { ok: true, verbunden: true, email: konto.email, ablauf: konto.ablauf, spulen: fuerCrm(roh, neu), stand: new Date().toISOString(), quelle: 'bruecke' });
+      } else await r.set(FILAMENT, { ...altB, ok: false, verbunden: true, fehler: clip(b.filament.fehler, 200) });
+      await r.del(JETZT);
+    }
+    try { await erledigtMelden(r, b.erledigt); } catch (e) { console.error('Werkstatt-Abzug', e instanceof Error ? e.message : e); }
     try { await uebergaenge(r, alt, neu); } catch (e) { console.error('Werkstatt-Übergang', e instanceof Error ? e.message : e); }
-    return res.json(antwort);
+    return res.json(await antworten());
   }
 
   if (req.method === 'POST') {
@@ -241,6 +282,17 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       if (b.aktion === 'bambuNeuerCode') { await neuerCode(clip(b.email, 120).trim()); return res.json({ ok: true }); }
       if (b.aktion === 'bambuTrennen') { await r.del('lf:bambu:konto'); await r.del(ROH); await r.set(FILAMENT, { ok: false, verbunden: false }); return res.json({ ok: true }); }
       if (b.aktion === 'filament') return res.json({ ok: true, filament: await bestandLaden(r, true) });
+      if (b.aktion === 'lagerAnlegen') {
+        if (!(await kontoHolen(r))) return fail(res, 400, 'bambu', 'Erst mit dem Bambu-Konto verbinden.');
+        if (!(await brueckeCloud(r))) return fail(res, 400, 'bruecke', 'Dafür braucht es die neue Druckerbrücke (Version 2.1).');
+        const st = await r.get<{ am?: string; anzahl?: number }>(ANGELEGT);
+        if (st?.am && b.drucker !== 'nochmal') return fail(res, 409, 'schon', `Das Lager wurde am ${new Date(st.am).toLocaleDateString('de-DE')} schon übertragen (${st.anzahl} Spulen).`);
+        const lager = (await alle<LagerSpule>(r, 'lager')).filter((x) => x.material);
+        const neu = lager.map((x) => ({ methode: 'POST' as const, body: lagerZuBambu(x), zweck: 'anlegen' as const, text: [x.material, x.farbe].filter(Boolean).join(' ') }));
+        await auftraegeAnhaengen(r, neu);
+        await r.set(ANGELEGT, { am: new Date().toISOString(), anzahl: neu.length, ok: 0, fehler: 0 });
+        return res.json({ ok: true, anzahl: neu.length });
+      }
       if (b.aktion === 'abzug') {
         const posten = (Array.isArray(b.posten) ? b.posten.slice(0, 16) : []).map((p: Record<string, unknown>) => ({
           spule: clip(p.spule, 40) || undefined, slot: clip(p.slot, 8) || undefined, typ: clip(p.typ, 24), farbe: hex(p.farbe), gramm: Math.max(0, Math.min(5000, Number(p.gramm) || 0)),
@@ -260,8 +312,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     const kamera = typeof req.query.kamera === 'string' ? req.query.kamera.slice(0, 60) : '';
     if (kamera) return res.json((await r.get(camKey(kamera))) || { bild: null });
     await r.set(ZUSCHAUER, 1, { ex: 30 });
-    const [live, filament] = await Promise.all([r.get(LIVE), bestandLaden(r)]);
-    return res.json({ ...((live as object) || { zeit: null, drucker: [] }), filament });
+    const [live, filament, angelegt, auftraege] = await Promise.all([r.get(LIVE), bestandLaden(r), r.get(ANGELEGT), r.get<Auftrag[]>(AUFTRAEGE)]);
+    return res.json({ ...((live as object) || { zeit: null, drucker: [] }), filament, lagerAngelegt: angelegt || null, offeneAuftraege: (auftraege || []).length });
   }
   return fail(res, 405, 'method', 'Nur GET oder POST');
 }

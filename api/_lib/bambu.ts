@@ -78,3 +78,39 @@ export async function spulenHolen(r: Redis, konto: Konto): Promise<RohSpule[]> {
 export async function spuleSetzen(konto: Konto, s: RohSpule, netWeight: number) {
   await bambu('PUT', FIL, { ...s, netWeight }, konto.token);
 }
+
+/* ---------- CRM-Lager → Bambu-Filamentmanager ---------- */
+const BAMBU_KATALOG: Record<string, [string, string, boolean?]> = { // Name (ohne "Bambu ") → [filamentId, filamentType, isSupport]
+  'pla basic': ['GFA00', 'PLA'], 'pla': ['GFA00', 'PLA'], 'pla matte': ['GFA01', 'PLA'], 'pla silk': ['GFA05', 'PLA'], 'pla silk+': ['GFA06', 'PLA'], 'pla metal': ['GFA02', 'PLA'],
+  'pla marble': ['GFA07', 'PLA'], 'pla sparkle': ['GFA08', 'PLA'], 'pla tough': ['GFA09', 'PLA'], 'pla tough+': ['GFA10', 'PLA'], 'pla translucent': ['GFA17', 'PLA'], 'pla wood': ['GFA16', 'PLA'],
+  'pla galaxy': ['GFA15', 'PLA'], 'pla glow': ['GFA12', 'PLA'], 'pla lite': ['GFA18', 'PLA'], 'pla-cf': ['GFA50', 'PLA-CF'], 'petg basic': ['GFG00', 'PETG'], 'petg': ['GFG00', 'PETG'], 'petg hf': ['GFG02', 'PETG'],
+  'petg translucent': ['GFG01', 'PETG'], 'petg matte': ['GFG03', 'PETG'], 'petg-cf': ['GFG50', 'PETG-CF'], 'abs': ['GFB00', 'ABS'], 'asa': ['GFB01', 'ASA'], 'pc': ['GFC00', 'PC'],
+  'tpu for ams': ['GFU02', 'TPU-AMS'], 'tpu 85a': ['GFU04', 'TPU'], 'tpu 90a': ['GFU03', 'TPU'], 'tpu 95a': ['GFU01', 'TPU'], 'tpu 95a hf': ['GFU00', 'TPU'],
+  'support for pla': ['GFS02', 'PLA', true], 'support for pla/petg': ['GFS05', 'PLA', true], 'pva': ['GFS04', 'PVA', true],
+};
+const FARBEN: [string, string][] = [['knochenweiß', '#EDE6D6'], ['babyblau', '#9FD3F0'], ['hellblau', '#9FD3F0'], ['dunkelblau', '#1E3A8A'], ['klein blue', '#002FA7'], ['dunkelgrau', '#4B5058'],
+  ['transparent', '#E8EEF2'], ['vivid yellow', '#FFD400'], ['fuchsia', '#D3197F'], ['giftgrün', '#7AD63A'], ['schwarz', '#000000'], ['weiß', '#FFFFFF'], ['grau', '#8E949B'], ['silber', '#C0C4C8'],
+  ['gold', '#D4AF37'], ['rot', '#C8102E'], ['orange', '#F28C28'], ['gelb', '#FFD400'], ['grün', '#2FA84F'], ['blau', '#0A2989'], ['lila', '#7E4BB8'], ['rosa', '#F4A6C1'], ['braun', '#7B4B2A']];
+const farbe = (n: string) => FARBEN.find(([k]) => n.toLowerCase().includes(k))?.[1] || '';
+export type LagerSpule = { material?: string; farbe?: string; hersteller?: string; gramm?: number | string | null; ort?: string; notiz?: string; zustand?: string };
+/** Datensatz zum Anlegen im Filamentmanager. */
+export function lagerZuBambu(s: LagerSpule) {
+  const herst = String(s.hersteller || '').trim(); const mat = String(s.material || '').trim(); const m = mat.toLowerCase();
+  let id = '', typ = '', support = false, vendor = herst || 'Generic', name = mat;
+  if (/bambu/i.test(herst) && BAMBU_KATALOG[m]) { [id, typ, support = false] = BAMBU_KATALOG[m] as [string, string, boolean?]; vendor = 'Bambu Lab'; name = m === 'pla' ? 'PLA Basic' : m === 'petg' ? 'PETG Basic' : mat; }
+  else if (/tpu/.test(m)) { id = 'GFU99'; typ = 'TPU'; }
+  else if (/petg/.test(m)) { id = 'GFG99'; typ = 'PETG'; }
+  else if (/silk/.test(m) && /pla/.test(m)) { id = 'GFL96'; typ = 'PLA'; }
+  else if (/pla/.test(m)) { id = 'GFL99'; typ = 'PLA'; }
+  else if (/asa/.test(m)) { id = 'GFB98'; typ = 'ASA'; }
+  else if (/abs/.test(m)) { id = 'GFB99'; typ = 'ABS'; }
+  else if (/fiberon|pa6|pa-cf|nylon/.test(m)) { id = 'GFN98'; typ = 'PA-CF'; }
+  else { id = 'GFL99'; typ = 'PLA'; }
+  const teile = String(s.farbe || '').split('/').map((t) => farbe(t)).filter(Boolean);
+  const g = s.gramm == null || s.gramm === '' ? 1000 : Math.max(0, Math.round(Number(s.gramm) || 0));
+  const notiz = [s.farbe && teile.length !== 1 ? s.farbe : '', s.notiz || '', s.ort && s.ort !== 'Lager' ? `CRM: ${s.ort}` : ''].filter(Boolean).join(' · ').slice(0, 100);
+  return {
+    createType: 'manual', filamentVendor: vendor, filamentType: typ, filamentName: name, filamentId: id, isSupport: support,
+    color: (teile[0] || '#FFFFFF') + 'FF', colorType: 0, netWeight: g, totalNetWeight: Math.max(1000, g), note: notiz,
+  };
+}

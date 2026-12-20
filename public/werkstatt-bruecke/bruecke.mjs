@@ -6,11 +6,11 @@
  *
  *  Bambu Lab (P1S, P1P, A1, X1):  lokale Druckerverbindung (MQTT, Port 8883, nur lesend) + Kamera (Port 6000)
  *  Klipper/Moonraker (Snapmaker U1 u. a.):  HTTP-Schnittstelle von Moonraker + Webcam-Schnappschuss
- *  Bambu-Cloud (optional):  Filamentmanager lesen und Restgewicht anpassen (inoffizielle Schnittstelle)
+ *  Bambu-Filamentmanager:  Das CRM ist mit dem Bambu-Konto verbunden, Cloudflare sperrt aber Anfragen vom Webserver.
+ *                          Die Brücke stellt diese Anfragen deshalb aus dem Heimnetz (Schlüssel und Aufträge kommen vom CRM).
  *
  *  Start:  node bruecke.mjs              dauerhaft (systemd-Dienst)
  *          node bruecke.mjs --einmal     einmal abfragen und anzeigen, nichts senden
- *          node bruecke.mjs --anmelden   mit dem Bambu-Konto anmelden (für den Filamentmanager)
  *  Aktualisiert sich selbst von https://www.layer-form.de/werkstatt-bruecke/ (stündlich geprüft, mit Prüfsumme).
  */
 import fs from 'node:fs';
@@ -20,12 +20,10 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import mqtt from 'mqtt';
 
-const VERSION = '2.0.0';
+const VERSION = '2.1.0';
 const EINMAL = process.argv.includes('--einmal');
-const ANMELDEN = process.argv.includes('--anmelden');
 const DIR = new URL('./', import.meta.url);
 const CONFIG = new URL('./config.json', DIR);
-const CLOUD = new URL('./cloud.json', DIR);
 const cfg = JSON.parse(fs.readFileSync(CONFIG, 'utf8'));
 const CRM = String(cfg.crm || 'https://www.layer-form.de').replace(/\/+$/, '');
 const BAMBU_API = process.env.LF_BAMBU_API || 'https://api.bambulab.com';
@@ -39,105 +37,25 @@ function verschmelzen(ziel, quelle) {
 const hex6 = (v) => (/^[0-9a-f]{6}/i.test(String(v || '').replace('#', '')) ? '#' + String(v).replace('#', '').slice(0, 6).toUpperCase() : '');
 const slotName = (ams, fach) => (Number(ams) >= 254 ? 'Ext' : `${String.fromCharCode(65 + Number(ams))}${Number(fach) + 1}`);
 
-/* ---------------- Bambu-Cloud ---------------- */
-const KOPF = { 'Content-Type': 'application/json', 'User-Agent': 'bambu_network_agent/01.09.05.01', 'X-BBL-Client-Name': 'OrcaSlicer', 'X-BBL-Client-Type': 'slicer', 'X-BBL-Client-Version': '01.09.05.51', 'X-BBL-Language': 'de-DE' };
-const cloudLesen = () => { try { return JSON.parse(fs.readFileSync(CLOUD, 'utf8')); } catch { return null; } };
-async function bambu(methode, pfad, body, token) {
-  const r = await fetch(BAMBU_API + pfad, { method: methode, headers: { ...KOPF, ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(20000) });
-  const text = await r.text(); let j = {}; try { j = text ? JSON.parse(text) : {}; } catch { j = { roh: text.slice(0, 200) }; }
-  if (!r.ok) { const e = new Error(r.status === 401 ? 'Bambu-Anmeldung abgelaufen. Bitte neu anmelden: node bruecke.mjs --anmelden' : r.status === 403 ? 'Bambu-Cloud blockt die Anfrage (403)' : `Bambu-Cloud antwortet ${r.status}: ${j.message || j.error || j.roh || ''}`); e.status = r.status; throw e; }
+/* ---------------- Bambu-Cloud (für das CRM, aus dem Heimnetz) ---------------- */
+const KOPF = { 'User-Agent': 'bambu_network_agent/01.09.05.01', 'X-BBL-Client-Name': 'OrcaSlicer', 'X-BBL-Client-Type': 'slicer', 'X-BBL-Client-Version': '01.09.05.51', 'X-BBL-Language': 'de-DE', Accept: 'application/json', 'Content-Type': 'application/json' };
+const FIL = '/v1/design-user-service/my/filament/v2';
+let bambuToken = null; // kommt mit jeder Antwort vom CRM, wird nicht gespeichert
+async function bambu(methode, body) {
+  const r = await fetch(BAMBU_API + FIL, { method: methode, headers: { ...KOPF, Authorization: `Bearer ${bambuToken}` }, body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(20000) });
+  const text = await r.text(); let j = {}; try { j = text ? JSON.parse(text) : {}; } catch { j = {}; }
+  if (!r.ok) { const e = new Error(r.status === 403 && /cloudflare/i.test(text) ? 'Bambu-Cloud sperrt auch das Heimnetz (403, Cloudflare)' : `Bambu-Cloud antwortet ${r.status}${j.message ? `: ${String(j.message).slice(0, 120)}` : ''}`); e.status = r.status; throw e; }
   return j;
 }
-async function frage(text, versteckt = false) {
-  process.stdout.write(text);
-  const ein = process.stdin;
-  if (!versteckt || !ein.isTTY) {
-    return new Promise((ok) => { let puffer = ''; const f = (d) => { puffer += d.toString(); if (puffer.includes('\n')) { ein.off('data', f); ein.pause(); ok(puffer.split('\n')[0].replace(/\r$/, '').trim()); } }; ein.resume(); ein.on('data', f); });
-  }
-  return new Promise((ok) => {
-    let wert = ''; ein.setRawMode(true); ein.resume();
-    const f = (d) => {
-      for (const ch of d.toString('utf8')) {
-        if (ch === '\r' || ch === '\n') { ein.setRawMode(false); ein.off('data', f); ein.pause(); process.stdout.write('\n'); ok(wert); return; }
-        if (ch === '\u0003') { process.stdout.write('\n'); process.exit(1); }
-        if (ch === '\u007f' || ch === '\b') wert = wert.slice(0, -1); else wert += ch;
-      }
-    };
-    ein.on('data', f);
-  });
-}
-async function anmelden() {
-  console.log('Anmeldung beim Bambu-Konto (für den Filamentmanager im CRM).');
-  console.log('Das Passwort wird nur an Bambu gesendet und nicht gespeichert. Gespeichert wird nur der Zugangsschlüssel (cloud.json).\n');
-  const email = await frage('E-Mail des Bambu-Kontos: ');
-  const passwort = await frage('Passwort (wird nicht angezeigt): ', true);
-  let r = await bambu('POST', '/v1/user-service/user/login', { account: email, password: passwort });
-  if (r.loginType === 'verifyCode' || (!r.accessToken && !r.loginType)) {
-    await bambu('POST', '/v1/user-service/user/sendemail/code', { email, type: 'codeLogin' });
-    const code = await frage(`Bambu hat einen Code an ${email} geschickt. Code: `);
-    r = await bambu('POST', '/v1/user-service/user/login', { account: email, code });
-  } else if (r.loginType === 'tfa') {
-    const code = await frage('Code aus deiner Authenticator-App: ');
-    r = await bambu('POST', '/api/sign-in/tfa', { tfaKey: r.tfaKey, tfaCode: code }).catch(() => ({}));
-  }
-  if (!r.accessToken) { console.error('Anmeldung fehlgeschlagen:', r.message || r.error || 'kein Zugangsschlüssel erhalten'); process.exit(1); }
-  await bambu('GET', '/v1/iot-service/api/user/bind', null, r.accessToken);
-  const tage = Math.round((Number(r.expiresIn) || 0) / 86400);
-  fs.writeFileSync(CLOUD, JSON.stringify({ email, token: r.accessToken, angemeldet: new Date().toISOString(), gueltigTage: tage }, null, 2), { mode: 0o600 });
-  const spulen = await filamentHolen().catch((e) => { console.error('Filament lesen:', e.message); return null; });
-  console.log(`\nAngemeldet als ${email}${tage ? `, gültig etwa ${tage} Tage` : ''}.${spulen ? ` ${spulen.length} Spulen im Filamentmanager gefunden.` : ''}`);
-  process.exit(0);
-}
-const FIL = '/v1/design-user-service/my/filament/v2';
-let rohSpulen = []; // letzter Stand aus der Cloud (volle Datensätze, für das Zurückschreiben)
 async function filamentHolen() {
-  const c = cloudLesen(); if (!c?.token) return null;
-  const j = await bambu('GET', FIL, null, c.token);
-  rohSpulen = Array.isArray(j.hits) ? j.hits : Array.isArray(j.data) ? j.data : [];
-  return rohSpulen.map(spuleFuerCrm);
+  const j = await bambu('GET');
+  return Array.isArray(j.hits) ? j.hits : Array.isArray(j.data) ? j.data : [];
 }
-const geraetVon = (s) => { for (const [k, v] of Object.entries(s)) if (/^dev(ice)?_?id$/i.test(k) || /^devId$|^deviceId$|^dev_id$/.test(k)) return String(v || ''); return ''; };
-const druckerZuSerie = (serie) => (cfg.drucker || []).find((d) => d.seriennummer && serie && String(d.seriennummer).toUpperCase() === String(serie).toUpperCase())?.id || '';
-function spuleFuerCrm(s) {
-  const im = s.inPrinter === true || s.inPrinter === 1;
-  return {
-    id: String(s.id), typ: s.filamentType || '', name: s.filamentName || '', hersteller: s.filamentVendor || '', farbe: hex6(s.color),
-    farben: Array.isArray(s.colors) ? s.colors.map(hex6).filter(Boolean) : [], rest: s.netWeight != null ? Number(s.netWeight) : null,
-    gesamt: s.totalNetWeight != null ? Number(s.totalNetWeight) : null, imDrucker: im, leer: s.depleted === true || s.depleted === 1,
-    drucker: druckerZuSerie(geraetVon(s)), slot: im && s.amsId != null && s.slotId != null ? slotName(s.amsId, s.slotId) : '', rfid: Boolean(s.RFID || s.rfid), notiz: s.note || '',
-  };
-}
-/** Spule in der Cloud zu einem Abzugsposten finden. */
-function spuleFinden(p, druckerId) {
-  if (p.spule) return rohSpulen.find((s) => String(s.id) === String(p.spule)) || null;
-  const uuid = String(p.uuid || '').toUpperCase();
-  if (uuid) { const t = rohSpulen.find((s) => [s.RFID, s.rfid, s.trayUuid, s.tray_uuid, s.tagUid].some((v) => v && String(v).toUpperCase() === uuid)); if (t) return t; }
-  if (!p.slot || p.slot === 'Ext') return null;
-  const serie = (cfg.drucker || []).find((d) => d.id === druckerId)?.seriennummer;
-  const imFach = rohSpulen.filter((s) => (s.inPrinter === true || s.inPrinter === 1) && s.amsId != null && slotName(s.amsId, s.slotId) === p.slot);
-  const mitGeraet = imFach.filter((s) => geraetVon(s) && serie && geraetVon(s).toUpperCase() === String(serie).toUpperCase());
-  if (mitGeraet.length === 1) return mitGeraet[0];
-  const ohneGeraet = imFach.filter((s) => !geraetVon(s));
-  if (ohneGeraet.length === 1 && imFach.length === 1) return ohneGeraet[0];
-  return null;
-}
-const schnappschuss = new Map(); // druckerId → { spulenId: netWeight } beim Druckstart
-async function abzugAusfuehren(a) {
-  const c = cloudLesen(); if (!c?.token) return null; // ohne Anmeldung bleibt der Auftrag liegen
-  await filamentHolen();
-  const vorher = schnappschuss.get(a.drucker) || {};
-  const ergebnis = [];
-  for (const p of a.posten || []) {
-    const s = spuleFinden(p, a.drucker);
-    if (!s) { ergebnis.push({ stand: 'fehler', text: `Keine passende Spule im Filamentmanager für ${p.slot || p.typ || 'Fach'} gefunden` }); continue; }
-    const g = Number(p.gramm) || 0; const jetzt = Number(s.netWeight) || 0; const alt = vorher[String(s.id)];
-    if (alt != null && jetzt <= alt - g * 0.5) { ergebnis.push({ stand: 'bambu', text: `Bambu hat bereits abgezogen (${Math.round(alt - jetzt)} g)` }); continue; }
-    const neu = Math.max(0, Math.round((jetzt - g) * 10) / 10);
-    try { await bambu('PUT', FIL, { ...s, netWeight: neu }, c.token); s.netWeight = neu; ergebnis.push({ stand: 'erledigt', text: `${s.filamentName || s.filamentType} ${jetzt} → ${neu} g` }); }
-    catch (e) { ergebnis.push({ stand: 'fehler', text: e.message }); }
-  }
-  schnappschuss.delete(a.drucker);
-  return { id: a.id, ok: ergebnis.every((e) => e.stand !== 'fehler'), posten: ergebnis };
+/** Auftrag vom CRM: eine Spule anlegen (POST) oder ändern (PUT). Nur diese eine Adresse ist erlaubt. */
+async function auftragAusfuehren(a) {
+  if (!['PUT', 'POST'].includes(a.methode) || !a.body || typeof a.body !== 'object') return { id: a.id, ok: false, status: 0, text: 'Ungültiger Auftrag' };
+  try { await bambu(a.methode, a.body); return { id: a.id, ok: true, status: 200 }; }
+  catch (e) { return { id: a.id, ok: false, status: e.status || 0, text: e.message }; }
 }
 
 /* ---------------- Bambu Lab (lokal) ---------------- */
@@ -270,13 +188,12 @@ async function updatePruefen() {
 }
 
 /* ---------------- Hauptschleife ---------------- */
-if (ANMELDEN) { await anmelden().catch((e) => { console.error(e.message); process.exit(1); }); }
 if (!EINMAL && (!cfg.geheimnis || cfg.geheimnis.length < 24 || cfg.geheimnis.startsWith('HIER_'))) { console.error('config.json: "geheimnis" fehlt.'); process.exit(1); }
 
 const drucker = (cfg.drucker || []).map((d) => (d.typ === 'moonraker' ? new Moonraker(d) : new Bambu(d)));
 let zuschauer = false, letzterText = '', letzteVoll = 0, letzterPing = 0;
-let filamentFaellig = 0, filamentStand = null, filamentFehler = '', filamentNeu = false;
-const erledigt = []; const inArbeit = new Set(); const versucht = new Map();
+let filamentFaellig = 0, filamentFehler = '';
+const erledigt = []; const erledigtIds = new Set(); let auftraegeLaufen = false;
 const letzterZustand = new Map();
 
 async function senden(body) {
@@ -286,43 +203,41 @@ async function senden(body) {
   if (r.status === 401) throw new Error('CRM lehnt ab: Geheimnis stimmt nicht mit WERKSTATT_SECRET in Vercel überein');
   if (!r.ok) throw new Error(`CRM antwortet ${r.status}`);
   const j = await r.json(); zuschauer = Boolean(j.kamera);
+  bambuToken = j.bambu?.token || null;
   if (j.filamentJetzt) filamentFaellig = 0;
-  for (const a of j.auftraege || []) {
-    if (inArbeit.has(a.id) || erledigt.some((e) => e.id === a.id) || Date.now() - (versucht.get(a.id) || 0) < 60_000) continue;
-    inArbeit.add(a.id); versucht.set(a.id, Date.now());
-    abzugAusfuehren(a).then((e) => { if (e) { erledigt.push(e); filamentFaellig = 0; log(`Abzug ${a.drucker}: ${e.posten.map((p) => p.text).join('; ')}`); } })
-      .catch((e) => log('Abzug:', e.message)).finally(() => inArbeit.delete(a.id));
+  const offen = (j.auftraege || []).filter((a) => !erledigtIds.has(a.id));
+  if (bambuToken && offen.length && !auftraegeLaufen) {
+    auftraegeLaufen = true;
+    (async () => {
+      for (const a of offen) { const e = await auftragAusfuehren(a); erledigt.push(e); erledigtIds.add(a.id); if (!e.ok) log(`Bambu-Auftrag: ${e.text}`); await new Promise((ok) => setTimeout(ok, 400)); }
+      log(`${offen.length} Bambu-Auftrag/Aufträge erledigt`); filamentFaellig = 0;
+    })().catch((e) => log('Bambu-Aufträge:', e.message)).finally(() => { auftraegeLaufen = false; });
   }
+  if (erledigtIds.size > 500) erledigtIds.clear();
 }
 
-async function filamentRunde() {
-  if (!cloudLesen()?.token || Date.now() < filamentFaellig) return null;
+async function filamentRunde(erzwingen) {
+  if (!bambuToken || (!erzwingen && Date.now() < filamentFaellig)) return null;
   filamentFaellig = Date.now() + (zuschauer ? 2 : 10) * 60_000;
-  try { const spulen = await filamentHolen(); filamentFehler = ''; const t = JSON.stringify(spulen); if (t !== filamentStand) { filamentStand = t; filamentNeu = true; } return { ok: true, spulen }; }
-  catch (e) { const neu = e.message !== filamentFehler; filamentFehler = e.message; if (neu) log('Filament:', e.message); return { ok: false, fehler: e.message }; }
+  try { const roh = await filamentHolen(); filamentFehler = ''; return { ok: true, roh }; }
+  catch (e) { if (e.message !== filamentFehler) log('Filament:', e.message); filamentFehler = e.message; return { ok: false, fehler: e.message }; }
 }
 
 async function runde() {
   await Promise.all(drucker.filter((d) => d instanceof Moonraker).map((d) => d.aktualisieren()));
   const liste = drucker.map((d) => d.status());
-  // Druckstart: Cloud-Gewichte merken, damit später kein doppelter Abzug passiert
-  for (const s of liste) {
-    const vorher = letzterZustand.get(s.id); letzterZustand.set(s.id, s.zustand);
-    if (s.zustand === 'druckt' && vorher && vorher !== 'druckt' && vorher !== 'pause' && cloudLesen()?.token) {
-      filamentHolen().then(() => schnappschuss.set(s.id, Object.fromEntries(rohSpulen.map((x) => [String(x.id), Number(x.netWeight) || 0])))).catch(() => {});
-    }
-  }
+  // Bei Druckstart und -ende den Bestand frisch mitschicken (das CRM erkennt daran, ob Bambu schon abgezogen hat)
+  let wechsel = false;
+  for (const s of liste) { const vorher = letzterZustand.get(s.id); letzterZustand.set(s.id, s.zustand); if (vorher && vorher !== s.zustand && (['druckt', 'pause'].includes(vorher) || s.zustand === 'druckt')) wechsel = true; }
   const text = JSON.stringify(liste.map(({ duese, bett, ...rest }) => rest));
   const jetzt = Date.now();
   if (EINMAL) {
     console.log(JSON.stringify(liste, null, 2));
-    const c = cloudLesen(); if (c?.token) { try { const f = await filamentHolen(); console.log(`\nBambu-Filamentmanager: ${f.length} Spulen`); } catch (e) { console.log('\nBambu-Filamentmanager:', e.message); } }
-    else console.log('\nBambu-Filamentmanager: nicht angemeldet (node bruecke.mjs --anmelden)');
     return;
   }
-  const fil = await filamentRunde();
+  const fil = await filamentRunde(wechsel);
   const gemeldet = erledigt.slice();
-  const zusatz = { ...(fil ? { filament: filamentNeu || !fil.ok ? fil : { ok: true } } : {}), ...(gemeldet.length ? { erledigt: gemeldet } : {}) };
+  const zusatz = { ...(fil ? { filament: fil } : {}), ...(gemeldet.length ? { erledigt: gemeldet } : {}) };
   if (zuschauer || text !== letzterText || jetzt - letzteVoll > 60_000 || Object.keys(zusatz).length) {
     const kameras = {};
     if (zuschauer) {
@@ -333,7 +248,7 @@ async function runde() {
       }));
     }
     await senden({ drucker: liste, ...(Object.keys(kameras).length ? { kameras } : {}), ...zusatz });
-    erledigt.splice(0, gemeldet.length); if (fil && fil.ok) filamentNeu = false;
+    erledigt.splice(0, gemeldet.length);
     letzterText = text; letzteVoll = jetzt; letzterPing = jetzt;
   } else if (jetzt - letzterPing > 20_000) {
     await senden({ nurPing: true }); letzterPing = jetzt;
@@ -345,6 +260,6 @@ async function schleife() {
   if (EINMAL) { setTimeout(() => process.exit(0), 200); return; }
   setTimeout(schleife, zuschauer ? 4000 : 10_000);
 }
-log(`Druckerbrücke ${VERSION} startet mit ${drucker.length} Drucker(n): ${drucker.map((d) => d.d.id).join(', ')}${cloudLesen()?.token ? ' · Bambu-Cloud angemeldet' : ''}`);
+log(`Druckerbrücke ${VERSION} startet mit ${drucker.length} Drucker(n): ${drucker.map((d) => d.d.id).join(', ')}`);
 setTimeout(schleife, EINMAL ? 6000 : 3000);
 if (!EINMAL) { setTimeout(updatePruefen, 60_000); setInterval(updatePruefen, 60 * 60_000).unref?.(); }

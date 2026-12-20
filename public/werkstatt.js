@@ -379,7 +379,7 @@ function renderPlatten(box) {
 }
 function abzugText(p) {
   const a = p.abzug || []; if (!a.length) return '';
-  return a.map((x) => (x.stand === 'erledigt' ? x.text || `−${gr(x.gramm)}` : x.stand === 'bambu' ? 'von Bambu abgezogen' : x.stand === 'fehler' ? `Abzug: ${x.text || 'fehlgeschlagen'}` : `−${gr(x.gramm)} wird abgezogen …`)).map(esc).join(' · ');
+  return a.map((x) => (x.stand === 'erledigt' ? x.text || `−${gr(x.gramm)}` : x.stand === 'bambu' ? 'von Bambu abgezogen' : x.stand === 'fehler' ? `Abzug: ${x.text || 'fehlgeschlagen'}` : `${x.text || `−${gr(x.gramm)}`} (wird übertragen …)`)).map(esc).join(' · ');
 }
 async function dreiMfLaden(p) {
   W.arbeit = 'Druckplatte wird gebaut …'; toast('3MF wird gebaut …');
@@ -533,6 +533,13 @@ function renderDrucker(box) {
 }
 
 /* ===================== Filament ===================== */
+const brueckeNeu = () => /^\d+\.\d+\.\d+$/.test(W.live.version || '') && W.live.version.split('.').map(Number).reduce((a, n, i) => a + n * [10000, 100, 1][i], 0) >= 20100;
+function lagerZeile() {
+  const la = W.live.lagerAngelegt; const offen = W.live.offeneAuftraege || 0;
+  if (la?.am) return `<p class="wk-hinweis klein">Dein CRM-Lager wurde übertragen: ${la.ok || 0} von ${la.anzahl} Spulen angelegt${la.fehler ? `, ${la.fehler} abgelehnt` : ''}${offen ? ` · ${offen} in Arbeit …` : ''}.</p>`;
+  if (!brueckeNeu()) return '';
+  return `<div class="wk-auswahl"><span>Deine Spulen aus dem alten CRM-Lager in den Bambu-Filamentmanager übertragen?</span><button class="btn sm" data-wa="lagerAnlegen">Lager in Bambu anlegen</button></div>`;
+}
 function renderFilament(box) {
   const f = W.live.filament; const alle = spulen();
   if (!f) { box.innerHTML = '<p class="empty">Verbindung zu Bambu wird geprüft …</p>'; return; }
@@ -559,6 +566,7 @@ function renderFilament(box) {
       <label class="wk-check"><input type="checkbox" id="wkLeere" ${W.leere ? 'checked' : ''}> leere zeigen</label>
       <span class="wk-hinweis klein">${f.ok ? `Verbunden mit ${esc(f.email || 'Bambu')} · Stand ${uhr(f.stand)}` : `Verbunden mit ${esc(f.email || 'Bambu')}, Abruf gerade gesperrt: ${esc(f.fehler || 'Fehler')}`}</span>
       <button class="btn ghost sm" data-wa="filamentJetzt">Aktualisieren</button><button class="btn ghost sm" data-wa="bambuTrennen">Trennen</button></div>
+    ${lagerZeile()}
     ${gruppen.map(([t, l]) => `<h2 class="wk-h2">${t} <span>${l.length} ${l.length === 1 ? 'Spule' : 'Spulen'} · ${zahl(summe(l) / 1000, 1)} kg</span></h2>
       <div class="wk-tab wk-fil">${l.sort((a, b) => (b.imDrucker - a.imDrucker) || farbName(a.farbe).localeCompare(farbName(b.farbe), 'de')).map((s) => {
         const anteil = s.rest != null && s.gesamt ? Math.max(0, Math.min(100, s.rest / s.gesamt * 100)) : null;
@@ -566,16 +574,16 @@ function renderFilament(box) {
           <span class="wk-name"><b>${esc(s.name || s.typ)}</b><small>${esc([s.hersteller, farbName(s.farbe), s.notiz].filter(Boolean).join(' · '))}</small></span>
           <span>${s.imDrucker ? `${esc(s.drucker || 'Drucker')} ${esc(s.slot)}` : '<span class="note">Regal</span>'}</span>
           <span class="wk-rest num">${s.rest != null ? gr(s.rest) : '–'}${s.gesamt ? `<small> / ${gr(s.gesamt)}</small>` : ''}${anteil != null ? `<span class="wk-balken klein"><i style="width:${anteil}%" class="${anteil < 15 ? 'knapp' : ''}"></i></span>` : ''}</span></div>`;
-      }).join('')}</div>`).join('') || `<p class="empty">${f.ok ? 'Keine Spulen im Bambu-Filamentmanager.' : 'Das Konto ist verbunden, Bambu lässt den Abruf vom Webserver aber gerade nicht zu. Du musst dich nicht neu anmelden.'}</p>`}`;
+      }).join('')}</div>`).join('') || `<p class="empty">${f.ok ? 'Keine Spulen im Bambu-Filamentmanager.' : brueckeNeu() ? 'Die Druckerbrücke holt den Bestand gleich ab …' : 'Das Konto ist verbunden. Bambu sperrt den Abruf vom Webserver; sobald die neue Druckerbrücke läuft, kommt der Bestand über dein Heimnetz. Du musst dich nicht neu anmelden.'}</p>`}`;
 }
 
 /* ===================== Live-Daten ===================== */
 async function liveHolen() {
   try {
     const j = await apiGet('/api/intern/werkstatt');
-    const fp = (f) => JSON.stringify([f?.verbunden, f?.ok, f?.fehler, f?.spulen || []]);
+    const fp = (f) => JSON.stringify([f?.verbunden, f?.ok, f?.fehler, f?.spulen || [], W.live.lagerAngelegt, W.live.offeneAuftraege]);
     const vorherFil = fp(W.live.filament);
-    W.live = { zeit: j.zeit, drucker: j.drucker || [], filament: j.filament, version: j.version };
+    W.live = { zeit: j.zeit, drucker: j.drucker || [], filament: j.filament, version: j.version, lagerAngelegt: j.lagerAngelegt, offeneAuftraege: j.offeneAuftraege || 0 };
     if (W.tab === 'drucker') {
       await Promise.all(W.live.drucker.filter((d) => d.kamera && d.online).map(async (d) => {
         try { const b = await apiGet('/api/intern/werkstatt?kamera=' + encodeURIComponent(d.id)); if (b.bild) W.bilder[d.id] = { src: 'data:image/jpeg;base64,' + b.bild, zeit: b.zeit }; } catch {}
@@ -611,6 +619,7 @@ ansicht.addEventListener('click', async (e) => {
     if (wa === 'auswahlLoeschen') { const ids = [...W.auswahl]; if (!confirm(`${ids.length} ${ids.length === 1 ? 'Teil' : 'Teile'} löschen? Sie verschwinden auch von geplanten Platten.`)) return; for (const id of ids) await teilLoeschen(id); W.auswahl.clear(); toast('Gelöscht'); return; }
     if (wa === 'filamentJetzt') { const j = await api('/api/intern/werkstatt', { aktion: 'filament' }); W.live.filament = j.filament; inhalt(); toast(j.filament?.ok ? 'Bestand aktualisiert' : (j.filament?.fehler || 'Nicht geklappt'), !j.filament?.ok); return; }
     if (wa === 'bambuTrennen') { if (!confirm('Verbindung zum Bambu-Konto trennen?')) return; await api('/api/intern/werkstatt', { aktion: 'bambuTrennen' }); W.live.filament = { ok: false, verbunden: false }; inhalt(); return; }
+    if (wa === 'lagerAnlegen') { if (!confirm('Alle Spulen aus dem alten CRM-Lager im Bambu-Filamentmanager anlegen?')) return; const j = await api('/api/intern/werkstatt', { aktion: 'lagerAnlegen' }); toast(`${j.anzahl} Spulen werden über die Druckerbrücke angelegt …`); setTimeout(liveHolen, 15000); setTimeout(liveHolen, 40000); return; }
     if (wa === 'bambuZurueck') { W.bambuCode = ''; inhalt(); return; }
     if (wa === 'bambuNeuerCode') { await api('/api/intern/werkstatt', { aktion: 'bambuNeuerCode', email: W.bambuCode }); toast('Neuer Code ist unterwegs. Bitte den aus der neuesten Mail eingeben.'); const c = ansicht.querySelector('[name=code]'); if (c) { c.value = ''; c.focus(); } return; }
   } catch (err) { toast(errMsg(err), true); return; }
