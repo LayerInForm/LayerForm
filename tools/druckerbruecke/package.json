@@ -1,0 +1,11 @@
+{
+  "name": "layerform-druckerbruecke",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Meldet Status und Kamerabilder der Werkstatt-Drucker an das LayerForm-CRM",
+  "main": "bruecke.mjs",
+  "engines": { "node": ">=18" },
+  "scripts": { "start": "node bruecke.mjs", "test": "node bruecke.mjs --einmal" },
+  "dependencies": { "mqtt": "^5.10.0" }
+}

@@ -86,6 +86,13 @@ async function api(path, body) {
   if (!res.ok) { const e = new Error(data?.error || 'Fehler ' + res.status); e.code = data?.code; e.status = res.status; throw e; }
   return data;
 }
+async function apiGet(path) {
+  const res = await fetch(path, { method: 'GET', credentials: 'same-origin', headers: { 'X-LF-Intern': '1' } });
+  let data = null; try { data = await res.json(); } catch {}
+  if (res.status === 401 && !locked) showLock('Deine Sitzung ist abgelaufen. Bitte neu anmelden.');
+  if (!res.ok) { const e = new Error(data?.error || 'Fehler ' + res.status); e.status = res.status; throw e; }
+  return data;
+}
 function setOnline(ok) { const d = $('syncDot'); if (!d) return; d.classList.toggle('off', !ok); d.title = ok ? 'Verbunden' : 'Keine Verbindung'; }
 const DB = '/api/intern/db';
 const S = { kunden: [], kontakte: [], aufgaben: [], produkte: [], lager: [], drucke: [], meta: {}, kalkverlauf: [], rev: null, loaded: false };
@@ -215,6 +222,7 @@ function go(v, opts = {}) {
   view = v;
   for (const x of VIEWS) $('v-' + x.id).hidden = x.id !== v;
   renderNav(); renderView();
+  if (typeof liveSteuern === 'function') liveSteuern();
   if (!opts.keepScroll) window.scrollTo({ top: 0 });
   try { sessionStorage.setItem('lf-view', v); } catch {}
 }
@@ -1361,7 +1369,7 @@ eBox.addEventListener('submit', async (e) => {
 
 /* ===================== Lager: Filamentbestand ===================== */
 const LAG = { ort: 'alle', typ: 'alle', q: '' };
-const ORTE = ['Drucker 1.0', 'Drucker 1.1', 'Drucker 1.2', 'Lager'];
+const ORTE = ['Drucker 1.0', 'Drucker 1.1', 'Drucker 1.2', 'Snapmaker U1', 'Lager'];
 const ZUSTAENDE = ['voll', 'originalverpackt', 'angebrochen', 'Probe'];
 const KNAPP = 150; // g: ab hier als knapp markieren
 const FARBEN = [
@@ -1470,7 +1478,8 @@ $('editBox').addEventListener('click', async (e) => {
 
 /* ===================== Werkstatt: Drucker, Warteschlange, Lager ===================== */
 const WK = { tab: 'drucker' };
-const DRUCKER = ['Drucker 1.0', 'Drucker 1.1', 'Drucker 1.2'];
+const DRUCKER = ['Drucker 1.0', 'Drucker 1.1', 'Drucker 1.2', 'Snapmaker U1'];
+const MODELL = { 'Snapmaker U1': 'Snapmaker U1 · 4 Köpfe' };
 const PLATTE_MM2 = 256 * 256;
 const dauer = (s) => { s = Math.round(Number(s) || 0); const h = Math.floor(s / 3600), m = Math.round((s % 3600) / 60); return h ? `${h} h ${String(m).padStart(2, '0')} min` : `${m} min`; };
 const uhr = (d) => d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
@@ -1630,6 +1639,7 @@ function renderWerkstatt() {
     ${wkUpload ? `<p class="note" style="margin:-4px 0 12px">${wkUpload === 1 ? 'Datei wird' : `${wkUpload} Dateien werden`} gelesen und hochgeladen …</p>` : ''}
     <div id="wkBody"></div>`;
   if (WK.tab === 'lager') renderLager(); else if (WK.tab === 'schlange') renderSchlange(); else renderDrucker();
+  liveSteuern();
 }
 const filChips = (j) => (j.filamente || []).map((f) => `<span class="chip"><span class="swatch xs" style="background:${esc(f.farbe || '#ccc')}"></span>${esc(f.typ)} · ${gr(f.gramm * (j.anzahl || 1))}</span>`).join('');
 function laufInfo(j) {
@@ -1638,20 +1648,55 @@ function laufInfo(j) {
   const pct = total ? Math.min(100, Math.max(0, (Date.now() - start) / total * 100)) : 0;
   return { pct, text: total ? (Date.now() < ende ? `fertig ca. ${uhr(ende)} Uhr (noch ${dauer((ende - Date.now()) / 1000)})` : 'müsste fertig sein') : `seit ${uhr(start)} Uhr` };
 }
+/* --- Live-Daten der Druckerbrücke --- */
+const LIVE = { zeit: null, drucker: [], fehler: false, bilder: {} };
+let liveTimer = null, liveLaeuft = false;
+const liveVon = (d) => (LIVE.drucker || []).find((x) => x.id === d);
+const liveFrisch = () => LIVE.zeit && Date.now() - new Date(LIVE.zeit).getTime() < 120000;
+async function liveHolen() {
+  if (liveLaeuft || document.hidden || locked) return; liveLaeuft = true;
+  try {
+    const r = await apiGet('/api/intern/werkstatt'); LIVE.zeit = r.zeit; LIVE.drucker = r.drucker || []; LIVE.fehler = false;
+    await Promise.all(LIVE.drucker.filter((d) => d.kamera).map(async (d) => {
+      try { const b = await apiGet('/api/intern/werkstatt?kamera=' + encodeURIComponent(d.id)); if (b?.bild) LIVE.bilder[d.id] = { src: 'data:image/jpeg;base64,' + b.bild, zeit: b.zeit }; } catch {}
+    }));
+  } catch { LIVE.fehler = true; }
+  liveLaeuft = false;
+  if (view === 'werkstatt' && WK.tab === 'drucker' && !$('editDlg').open) renderDrucker();
+}
+function liveSteuern() {
+  const an = view === 'werkstatt' && WK.tab === 'drucker' && !locked;
+  if (an && !liveTimer) { liveHolen(); liveTimer = setInterval(liveHolen, 4000); }
+  if (!an && liveTimer) { clearInterval(liveTimer); liveTimer = null; }
+}
+const ZUSTAND_TXT = { frei: ['frei', 'ok'], druckt: ['druckt', 'cy'], pause: ['pausiert', 'warn'], fertig: ['fertig', 'ok'], fehler: ['Fehler', 'warn'], offline: ['offline', ''], vorbereitung: ['bereitet vor', 'cy'] };
 function renderDrucker() {
-  const box = $('wkBody'); const J = S.drucke || [];
-  box.innerHTML = `<div class="grid drk">${DRUCKER.map((d) => {
+  const box = $('wkBody'); if (!box) return; const J = S.drucke || [];
+  const namen = [...new Set([...DRUCKER, ...(LIVE.drucker || []).map((d) => d.id)])];
+  const verbunden = liveFrisch();
+  const hinweis = verbunden ? `<p class="note" style="margin:-4px 0 12px">Live verbunden · aktualisiert ${esc(uhr(new Date(LIVE.zeit)))} Uhr</p>`
+    : `<p class="note" style="margin:-4px 0 12px">${LIVE.zeit ? `Druckerbrücke seit ${esc(uhr(new Date(LIVE.zeit)))} Uhr ohne Meldung.` : 'Druckerbrücke noch nicht verbunden.'} Ohne Brücke zeigen die Karten nur, was im CRM eingetragen ist.</p>`;
+  box.innerHTML = hinweis + `<div class="grid drk">${namen.map((d) => {
+    const L = verbunden ? liveVon(d) : null;
     const lauf = J.find((j) => j.status === 'druckt' && j.drucker === d);
     const naechste = J.filter((j) => j.status === 'wartend' && j.drucker === d);
     const sp = (S.lager || []).filter((s) => s.ort === d);
+    const zs = L ? (ZUSTAND_TXT[L.zustand] || [L.zustand, '']) : [lauf ? 'druckt' : 'frei', lauf ? 'cy' : 'ok'];
     const li = lauf ? laufInfo(lauf) : null;
+    const pct = L && L.fortschritt != null ? L.fortschritt : li ? li.pct : null;
+    const restTxt = L && L.restMin != null && ['druckt', 'pause'].includes(L.zustand) ? `noch ${dauer(L.restMin * 60)} · fertig ca. ${uhr(new Date(Date.now() + L.restMin * 60000))} Uhr` : li ? li.text : '';
+    const bild = LIVE.bilder[d];
+    const ams = L && L.ams?.length ? L.ams.map((a) => `<div class="slot${a.aktiv ? ' on' : ''}" title="${esc([a.typ, a.farbe].filter(Boolean).join(' · '))}"><span class="swatch" style="background:${esc(a.farbe || 'var(--line-2)')}"></span><small>${esc(a.typ || 'leer')}</small><b>${a.rest != null ? a.rest + ' %' : esc(a.slot)}</b></div>`).join('') : '';
     return `<section class="panel drk-card">
-      <div class="drk-head"><div><h2>${esc(d)}</h2><small>Bambu Lab P1S · AMS</small></div><span class="chip ${lauf ? 'cy' : 'ok'}">${lauf ? 'druckt' : 'frei'}</span></div>
-      <div class="cam" aria-label="Kamera">${lauf?.bild ? `<img src="${esc(lauf.bild)}" alt="">` : ''}<span>Live-Kamera kommt mit der Druckerbrücke</span></div>
-      ${lauf ? `<div class="drk-job"><b>${esc(lauf.name)}</b><small>${esc(li.text)}</small><span class="fill wide"><i style="width:${li.pct.toFixed(0)}%"></i></span>
-        <div class="actions"><button class="btn sm" data-jf="${esc(lauf.id)}">Fertig melden</button><button class="btn ghost sm" data-jx="${esc(lauf.id)}">Abgebrochen</button></div></div>` : `<p class="note">${naechste.length ? `Als Nächstes: <b>${esc(naechste[0].name)}</b>` : 'Nichts eingeplant.'}</p>${naechste.length ? `<div class="actions"><button class="btn sm" data-js="${esc(naechste[0].id)}">Druck starten</button></div>` : ''}`}
-      <div class="ams">${sp.length ? sp.map((s) => `<button class="slot" data-sp="${esc(s.id)}" title="${esc([s.material, s.farbe, s.hersteller].filter(Boolean).join(' · '))}"><span class="swatch" style="background:${farbPunkt(s.farbe)}"></span><small>${esc(matTyp(s.material))}</small><b>${s.gramm == null || s.gramm === '' ? '–' : gr(s.gramm)}</b></button>`).join('') : '<p class="note">Keine Spule eingetragen. Im Lager den Ort auf diesen Drucker setzen.</p>'}</div>
-      ${naechste.length > 1 ? `<p class="note">${plural(naechste.length - 1, 'weiterer Druck', 'weitere Drucke')} eingeplant</p>` : ''}
+      <div class="drk-head"><div><h2>${esc(d)}</h2><small>${esc(L?.modell || MODELL[d] || 'Bambu Lab P1S · AMS')}${L && L.duese != null ? ` · Düse ${Math.round(L.duese)} °C · Bett ${Math.round(L.bett || 0)} °C` : ''}</small></div><span class="chip ${zs[1]}">${esc(zs[0])}</span></div>
+      <div class="cam">${bild ? `<img class="live" src="${bild.src}" alt="Kamera ${esc(d)}">` : lauf?.bild ? `<img src="${esc(lauf.bild)}" alt="">` : ''}<span>${bild ? `Kamera · ${esc(uhr(new Date(bild.zeit)))}` : L ? (L.kamera ? 'Kamerabild wird geladen …' : 'Keine Kamera verbunden') : 'Live-Kamera über die Druckerbrücke'}</span></div>
+      ${L?.fehler ? `<p class="warn-t">${esc(L.fehler)}</p>` : ''}
+      ${lauf || (L && ['druckt', 'pause'].includes(L.zustand)) ? `<div class="drk-job"><b>${esc(lauf?.name || L?.datei || 'Druck')}</b><small>${esc(restTxt)}${L && L.schicht != null && L.schichten ? ` · Schicht ${L.schicht}/${L.schichten}` : ''}</small><span class="fill wide"><i style="width:${(pct || 0).toFixed(0)}%"></i></span>
+        ${lauf ? `<div class="actions"><button class="btn sm" data-jf="${esc(lauf.id)}">Fertig melden</button><button class="btn ghost sm" data-jx="${esc(lauf.id)}">Abgebrochen</button></div>` : '<p class="note">Läuft ohne Auftrag aus der Warteschlange.</p>'}</div>`
+        : `<p class="note">${naechste.length ? `Als Nächstes: <b>${esc(naechste[0].name)}</b>` : 'Nichts eingeplant.'}</p>${naechste.length ? `<div class="actions"><button class="btn sm" data-js="${esc(naechste[0].id)}">Druck starten</button></div>` : ''}`}
+      ${ams ? `<div class="ams">${ams}</div><p class="note">Live aus dem ${d.includes('U1') ? 'Drucker' : 'AMS'}</p>` : ''}
+      ${sp.length ? `<div class="ams">${sp.map((s) => `<button class="slot" data-sp="${esc(s.id)}" title="${esc([s.material, s.farbe, s.hersteller].filter(Boolean).join(' · '))}"><span class="swatch" style="background:${farbPunkt(s.farbe)}"></span><small>${esc(matTyp(s.material))}</small><b>${s.gramm == null || s.gramm === '' ? '–' : gr(s.gramm)}</b></button>`).join('')}</div>` : '<p class="note">Keine Spule eingetragen. Im Lager den Ort auf diesen Drucker setzen.</p>'}
+      ${naechste.length > (lauf ? 0 : 1) ? `<p class="note">${plural(naechste.length - (lauf ? 0 : 1), 'weiterer Druck', 'weitere Drucke')} eingeplant</p>` : ''}
     </section>`;
   }).join('')}</div>`;
 }
@@ -2257,8 +2302,10 @@ async function startApp() {
   handleHash();
   loadHist();
   clearInterval(pollTimer);
-  pollTimer = setInterval(() => { if (!document.hidden && !locked) sync().catch(() => {}); }, 20000);
+  let takt = 0;
+  pollTimer = setInterval(() => { takt++; if (!document.hidden && !locked && (view === 'werkstatt' || takt % 4 === 0)) sync().catch(() => {}); }, 4000);
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden && !locked && S.loaded) sync().catch(() => {}); });
+window.addEventListener('focus', () => { if (!locked && S.loaded) sync().catch(() => {}); });
 checkSession();
 })();
