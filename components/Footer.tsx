@@ -18,14 +18,14 @@ const LINKS: { label: string; view: View }[] = [
 ];
 
 export const Footer: React.FC<FooterProps> = ({ setView }) => (
-  <footer className="border-t border-black/[.07] bg-surface pb-[env(safe-area-inset-bottom)]">
+  <footer className="border-t border-black/[.08] pb-[env(safe-area-inset-bottom)]">
     <div className="mx-auto flex max-w-7xl flex-col gap-8 px-5 py-10 md:flex-row md:items-center md:justify-between md:px-8">
-      <div className="flex flex-col gap-2 md:flex-row md:items-center md:gap-5">
+      <div className="flex shrink-0 flex-col gap-2">
         <BrandLogo size="sm" />
-        <span className="text-sm text-fg-subtle">© {new Date().getFullYear()} LayerForm, Bargteheide</span>
+        <span className="whitespace-nowrap text-sm text-fg-subtle">© {new Date().getFullYear()} LayerForm, Bargteheide</span>
       </div>
       <div className="flex flex-col gap-6 md:flex-row md:items-center md:gap-8">
-        <div className="flex gap-2">
+        <div className="flex shrink-0 gap-2">
           {SOCIALS.map(({ name, href, Icon }) => (
             <a
               key={name}

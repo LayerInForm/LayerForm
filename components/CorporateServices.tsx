@@ -1,41 +1,43 @@
 import React from 'react';
-import { SkeletonImage } from './interactions';
 import { ArrowUpRight } from '@phosphor-icons/react';
 import { Reveal } from './effects';
 
 interface CorporateServicesProps { onInquiryClick: () => void; }
 
+/* Wie ein Leistungsverzeichnis: links die Leistung, daneben in einem Satz, was Sie bekommen. */
 const SERVICES = [
-  { number: '01', title: '3D-Druck', description: 'Funktionsteile, Ersatzteile, Prototypen und Serien. Ich drucke in PLA, PETG, ASA, ABS oder TPU, je nachdem, was das Teil aushalten muss.', image: '/projects/kraemer-gehaeuse.webp', alt: '3D-gedruckte Gehäuse in Serie' },
-  { number: '02', title: 'CAD & Entwicklung', description: 'Aus einer bemaßten Skizze, einem Foto oder einem alten Teil zeichne ich ein 3D-Modell. Sie bekommen es auf Wunsch auch als STEP-Datei.', image: '/projects/cad-aussen.webp', alt: 'CAD-Konstruktion eines Bauteils' },
-  { number: '03', title: 'Kleinserien & Werbeartikel', description: 'Kleine Stückzahlen, Gehäuse mit Ihrem Logo und Giveaways für Messen oder Kunden.', image: '/projects/oktopus-anhaenger.webp', alt: '3D-gedruckte Schlüsselanhänger in Kleinserie' },
+  { title: '3D-Druck', description: 'Funktionsteile, Ersatzteile, Prototypen und Serien. Ich drucke in PLA, PETG, ASA, ABS oder TPU, je nachdem, was das Teil aushalten muss.', href: '/3d-druck', detail: 'Material, Größe, Stückzahl' },
+  { title: 'CAD-Konstruktion', description: 'Aus einer bemaßten Skizze, einem Foto oder einem alten Teil zeichne ich ein 3D-Modell. Auf Wunsch bekommen Sie es als STEP-Datei.', href: '/cad-konstruktion', detail: 'Skizze, Foto oder Muster' },
+  { title: 'Kleinserien und Werbeartikel', description: 'Kleine Stückzahlen, Gehäuse mit Ihrem Logo und Giveaways für Messen oder Kunden.', href: '/3d-druck', detail: 'Logo, Farbe, Stückzahl' },
 ];
 
 export const CorporateServices: React.FC<CorporateServicesProps> = ({ onInquiryClick }) => (
-  <section id="leistungen" className="relative border-y border-black/[.07] bg-surface">
-    <div className="mx-auto max-w-7xl px-5 py-20 md:px-8 md:py-24">
+  <section id="leistungen" className="relative">
+    <div className="mx-auto max-w-7xl px-5 py-20 md:px-8 md:py-28">
       <Reveal>
-        <div className="flex flex-wrap items-end justify-between gap-6 border-b border-black/[.1] pb-8">
-          <h2 className="text-[clamp(2rem,3.6vw,3rem)] font-semibold leading-tight tracking-[-.02em]">Was ich für Sie mache</h2>
-          <p className="max-w-[40ch] text-fg-muted">Sie haben einen Ansprechpartner, vom ersten Entwurf bis zum fertigen Teil.</p>
-        </div>
+        <h2 className="text-[clamp(2rem,3.6vw,3rem)] leading-tight">Was ich für Sie mache</h2>
+        <p className="mt-4 max-w-[52ch] text-lg leading-relaxed text-fg-muted">Ein Ansprechpartner vom ersten Entwurf bis zum fertigen Teil.</p>
       </Reveal>
-      <div className="divide-y divide-black/10">
-        {SERVICES.map((s) => (
-          <Reveal key={s.number}>
-            <article className="group grid items-center gap-7 py-9 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] md:gap-10 md:py-12">
-              
-              <div>
-                <h3 className="text-2xl font-semibold tracking-[-.015em] md:text-3xl">{s.title}</h3>
-                <p className="mt-5 max-w-[42ch] text-base leading-relaxed text-fg-muted md:text-lg">{s.description}</p>
-                <button onClick={onInquiryClick} className="link-arrow mt-6 text-[15px] text-cyan">Dazu anfragen <ArrowUpRight size={17} aria-hidden="true" /></button>
-              </div>
-              <div className="relative aspect-[16/10] overflow-hidden rounded-xl bg-surface">
-                <SkeletonImage src={s.image} alt={s.alt} width={1200} height={750} loading="lazy" className="relative h-full w-full object-cover transition-transform duration-700 group-hover:scale-[1.04]" />
+      <div className="mt-12">
+        {SERVICES.map((s, i) => (
+          <Reveal key={s.title} delay={i * 0.05}>
+            <article className="group grid gap-3 border-t border-black/[.12] py-8 md:grid-cols-12 md:gap-8 md:py-10">
+              <h3 className="text-2xl md:col-span-4 md:text-[1.75rem]">
+                <a href={s.href} className="transition-colors hover:text-cyan">{s.title}</a>
+              </h3>
+              <p className="max-w-[52ch] leading-relaxed text-fg-muted md:col-span-5 md:text-[17px]">{s.description}</p>
+              <div className="flex items-start justify-between gap-4 md:col-span-3 md:flex-col md:items-end">
+                <span className="spec text-fg-subtle">{s.detail}</span>
+                <a href={s.href} className="link-arrow text-[15px] text-cyan" aria-label={`Mehr zu ${s.title}`}>
+                  Mehr dazu <ArrowUpRight size={16} aria-hidden="true" />
+                </a>
               </div>
             </article>
           </Reveal>
         ))}
+        <div className="border-t border-black/[.12] pt-8">
+          <button onClick={onInquiryClick} className="link-arrow text-[15px]">Etwas anderes? Schreiben Sie mir <ArrowUpRight size={16} aria-hidden="true" /></button>
+        </div>
       </div>
     </div>
   </section>

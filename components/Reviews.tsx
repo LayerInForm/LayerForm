@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { ArrowUpRight, Star } from '@phosphor-icons/react';
-import { CountUp, Reveal } from './effects';
+import { Reveal } from './effects';
 
 /* ---------- Daten ---------- */
 
@@ -62,30 +62,19 @@ const Stars: React.FC<{ value: number; size?: number; className?: string }> = ({
 const ReviewCard: React.FC<{ review: GoogleReview; delay: number }> = ({ review, delay }) => {
   const [expanded, setExpanded] = useState(false);
   const long = review.text.length > 180;
-  const initials = review.author.replace(/\./g, '').split(' ').map((p) => p[0]).slice(0, 2).join('').toUpperCase();
-
   return (
-    <Reveal as="article" delay={delay} className="mb-4 break-inside-avoid rounded-panel bg-surface p-6 md:mb-5 md:p-7">
-      <Stars value={review.rating} size={15} className="text-cyan" />
-      <p className={`mt-4 leading-relaxed text-fg/90 ${!expanded && long ? 'line-clamp-4' : ''}`}>
+    <Reveal as="article" delay={delay} className="mb-8 break-inside-avoid border-t border-black/[.12] pt-5">
+      <Stars value={review.rating} size={13} className="text-cyan" />
+      <p className={`mt-3 text-[17px] leading-relaxed text-fg ${!expanded && long ? 'line-clamp-4' : ''}`}>
         „{review.text}“
       </p>
       {long && (
-        <button
-          onClick={() => setExpanded((e) => !e)}
-          className="mt-2 text-sm font-semibold text-cyan transition-colors hover:text-cyan-soft"
-        >
+        <button onClick={() => setExpanded((e) => !e)} className="mt-2 text-sm font-semibold text-cyan hover:underline">
           {expanded ? 'Weniger anzeigen' : 'Weiterlesen'}
         </button>
       )}
-      <footer className="mt-5 flex items-center gap-3">
-        <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-black/[.06] text-sm font-semibold text-fg-muted">
-          {initials}
-        </span>
-        <span>
-          <span className="block text-[15px] font-semibold">{review.author}</span>
-          <span className="block text-sm text-fg-subtle">Google-Rezension</span>
-        </span>
+      <footer className="mt-3 text-sm text-fg-subtle">
+        <span className="font-semibold text-fg">{review.author}</span>, Rezension bei Google
       </footer>
     </Reveal>
   );
@@ -97,9 +86,9 @@ export const Reviews: React.FC = () => (
   <section className="relative">
     <div className="mx-auto grid max-w-7xl gap-12 px-5 py-24 md:px-8 md:py-32 lg:grid-cols-12 lg:gap-10">
       <Reveal className="lg:sticky lg:top-28 lg:col-span-4 lg:self-start">
-        <h2 className="text-4xl font-semibold leading-[1.05] md:text-5xl">Was Kunden sagen</h2>
+        <h2 className="text-4xl leading-[1.05] md:text-5xl">Was Kunden sagen</h2>
         <div className="mt-8 flex items-end gap-4">
-          <CountUp to={RATING} className="text-7xl font-semibold leading-none tracking-tight tabular-nums" />
+          <span className="font-display text-7xl font-semibold leading-none tracking-tight tabular-nums">{formatRating()}</span>
           <div className="pb-1">
             <Stars value={RATING} size={18} className="text-cyan" />
             <p className="mt-1.5 text-[15px] text-fg-muted">{REVIEW_COUNT} Bewertungen bei Google</p>
@@ -110,7 +99,7 @@ export const Reviews: React.FC = () => (
         </a>
       </Reveal>
 
-      <div className="columns-1 gap-4 sm:columns-2 md:gap-5 lg:col-span-8">
+      <div className="columns-1 gap-10 sm:columns-2 lg:col-span-8">
         {REVIEWS.map((r, i) => (
           <ReviewCard key={`${r.author}-${i}`} review={r} delay={(i % 2) * 0.06} />
         ))}

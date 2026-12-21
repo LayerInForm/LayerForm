@@ -4,13 +4,13 @@ export default {
   theme: {
     extend: {
       colors: {
-        // Hell und ruhig: Papierton, dunkle Schrift, Petrol aus dem Logo nur als Akzent
-        bg: '#F6F4EF',          // Seitengrund (warmes Off-White)
-        surface: '#FFFFFF',     // Karten
-        'surface-2': '#EDEAE3', // abgesetzte Flächen
-        fg: '#1C1E20',          // Text
-        'fg-muted': '#4F555B',  // Nebentext
-        'fg-subtle': '#7A8188', // Hinweise, Labels
+        // Hell und sachlich wie eine Werkbank: kühles Steingrau, fast schwarze Schrift, Petrol aus dem Logo als einziger Akzent
+        bg: '#F1F2F0',          // Seitengrund
+        surface: '#FFFFFF',     // Flächen
+        'surface-2': '#E6E8E5', // abgesetzte Flächen (gleiche Farbfamilie, etwas dunkler)
+        fg: '#161A1D',          // Text
+        'fg-muted': '#4A5258',  // Nebentext
+        'fg-subtle': '#6E777E', // Hinweise, Labels
         cyan: '#0A7C95',        // Akzent (Petrol, lesbar auf Hell)
         'cyan-soft': '#DDF0F4',
         ink: '#FFFFFF',         // Text auf Akzent
@@ -19,12 +19,13 @@ export default {
       },
       fontFamily: {
         sans: ['"IBM Plex Sans"', 'system-ui', '-apple-system', 'Segoe UI', 'Roboto', 'Arial', 'sans-serif'],
+        display: ['"Archivo Variable"', '"IBM Plex Sans"', 'system-ui', 'sans-serif'],
         mono: ['"Geist Mono Variable"', 'ui-monospace', 'SFMono-Regular', 'Menlo', 'monospace'],
       },
-      // Radius-System: Flächen 24px, Medien 16px, Bedienelemente 12px
+      // Radius-System: Flächen und Bilder 10px, Bedienelemente 8px. Eher Werkzeug als Spielzeug.
       borderRadius: {
-        panel: '1.5rem',
-        media: '1rem',
+        panel: '10px',
+        media: '10px',
       },
       transitionTimingFunction: {
         out: 'cubic-bezier(0.23, 1, 0.32, 1)',

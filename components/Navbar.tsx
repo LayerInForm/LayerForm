@@ -4,7 +4,7 @@ import { ArrowUpRight, List, MagnifyingGlass, X } from '@phosphor-icons/react';
 import { ETSY_URL } from './links';
 import type { View } from '../App';
 import { PREISRECHNER_AKTIV } from '../src/features';
-import { IconSwap, Magnetic } from './interactions';
+import { IconSwap } from './interactions';
 
 interface NavbarProps {
   currentView: View;
@@ -37,7 +37,7 @@ const NAV_ITEMS: NavItem[] = [
 
 /** Suchziele der Website (Suche in der Navigation) */
 const SUCHE: NavItem[] = [
-  { label: 'Projekt anfragen', view: 'inquiry', hint: 'Anfrage mit Dateien senden', keys: 'anfrage angebot preis stl step datei upload kontaktformular' },
+  { label: 'Anfrage stellen', view: 'inquiry', hint: 'Anfrage mit Dateien senden', keys: 'anfrage angebot preis stl step datei upload kontaktformular' },
   { label: '3D-Druck', view: '3d-druck', hint: 'Leistung', keys: 'druck pla petg asa tpu ersatzteil prototyp serie filament material' },
   { label: 'CAD-Konstruktion', view: 'cad-konstruktion', hint: 'Leistung', keys: 'cad konstruktion modell fusion step zeichnung nachkonstruktion reverse' },
   { label: 'Automatisierung', view: 'automatisierung', hint: 'IT-Service & Automatisierung', keys: 'ki agent workflow it prozesse software' },
@@ -148,7 +148,7 @@ export const Navbar: React.FC<NavbarProps> = ({ currentView, setView }) => {
             {t.href ? <ArrowUpRight size={14} className="shrink-0 text-fg-subtle" aria-hidden="true" /> : <span aria-hidden="true" className="shrink-0 text-xs text-fg-subtle">↵</span>}
           </button>
         </li>
-      )) : <li className="px-3.5 py-3 text-sm text-fg-subtle">Nichts gefunden. Schreib uns einfach über „Projekt anfragen“.</li>}
+      )) : <li className="px-3.5 py-3 text-sm text-fg-subtle">Nichts gefunden. Schreiben Sie mir einfach über „Anfrage stellen“.</li>}
     </ul>
   );
 
@@ -243,11 +243,11 @@ export const Navbar: React.FC<NavbarProps> = ({ currentView, setView }) => {
               </AnimatePresence>
             </div>
 
-            <Magnetic className="ml-2">
+            <span className="ml-2">
               <button onClick={() => setView('inquiry')} className="btn-primary !min-h-11 !px-5 !py-2.5">
-                Projekt anfragen
+                Anfrage stellen
               </button>
-            </Magnetic>
+            </span>
           </div>
 
           <button
@@ -305,7 +305,7 @@ export const Navbar: React.FC<NavbarProps> = ({ currentView, setView }) => {
               </motion.ul>
             )}
             <button onClick={() => { setOpen(false); setView('inquiry'); }} className="btn-primary mt-2 w-full">
-              Projekt anfragen
+              Anfrage stellen
             </button>
           </motion.div>
         )}
@@ -318,8 +318,8 @@ export const Navbar: React.FC<NavbarProps> = ({ currentView, setView }) => {
             initial={reduce ? { opacity: 0 } : { opacity: 0, y: 40 }} animate={{ opacity: 1, y: 0 }} exit={reduce ? { opacity: 0 } : { opacity: 0, y: 40 }}
             transition={{ type: 'spring', stiffness: 420, damping: 34 }}
           >
-            <button onClick={() => setView('inquiry')} className="btn-primary h-14 w-full rounded-2xl text-base shadow-[0_12px_32px_-8px_rgba(10,124,149,.45)]">
-              Projekt anfragen <ArrowUpRight size={16} weight="bold" aria-hidden="true" />
+            <button onClick={() => setView('inquiry')} className="btn-primary h-14 w-full rounded-2xl text-base shadow-[0_12px_32px_-12px_rgba(22,26,29,.45)]">
+              Anfrage stellen <ArrowUpRight size={16} weight="bold" aria-hidden="true" />
             </button>
           </motion.div>
         )}

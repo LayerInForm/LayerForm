@@ -17,12 +17,11 @@ const CHANNELS = [
 const MAPS_URL = 'https://www.google.com/maps/search/?api=1&query=LayerForm+Bargteheide';
 
 export const ConsultationHub: React.FC<ConsultationHubProps> = ({ onInquiryClick }) => (
-  <section id="kontakt" className="px-3 py-16 md:px-6 md:py-24">
-    <Reveal className="relative mx-auto max-w-7xl overflow-hidden rounded-panel bg-surface shadow-[0_0_0_1px_rgba(28,30,32,.08)]">
-      <div className="layer-lines pointer-events-none absolute inset-0" aria-hidden="true" />
-      <div className="relative grid gap-14 px-6 py-14 md:px-12 md:py-20 lg:grid-cols-12 lg:gap-10">
+  <section id="kontakt" className="border-t border-black/[.08] bg-surface">
+    <Reveal className="relative mx-auto max-w-7xl">
+      <div className="relative grid gap-14 px-5 py-20 md:px-8 md:py-28 lg:grid-cols-12 lg:gap-10">
         <div className="lg:col-span-7">
-          <h2 className="max-w-[18ch] text-4xl font-semibold leading-[1.08] tracking-[-.02em] md:text-5xl">
+          <h2 className="max-w-[18ch] text-4xl leading-[1.08] md:text-5xl">
             Erzählen Sie mir, was Sie brauchen.
           </h2>
           <p className="mt-6 max-w-[44ch] text-lg leading-relaxed text-fg/75">
@@ -68,21 +67,13 @@ export const ConsultationHub: React.FC<ConsultationHubProps> = ({ onInquiryClick
             ))}
           </ul>
 
-          <div className="mt-8 flex flex-wrap gap-3">
+          <p className="mt-6 flex flex-wrap gap-x-6 gap-y-2 text-[15px] text-fg-muted">
             {SOCIALS.map(({ name, handle, href, Icon }) => (
-              <a
-                key={name}
-                href={href}
-                target="_blank"
-                rel="noopener noreferrer"
-                aria-label={`LayerForm auf ${name}`}
-                className="flex items-center gap-2 rounded-full border border-black/15 py-2 pl-3 pr-4 text-[15px] font-medium transition-colors hover:border-black/40 active:scale-[.97]"
-              >
-                <Icon size={19} className="text-cyan" aria-hidden="true" />
-                {handle}
+              <a key={name} href={href} target="_blank" rel="noopener noreferrer" aria-label={`LayerForm auf ${name}`} className="inline-flex items-center gap-2 transition-colors hover:text-fg">
+                <Icon size={18} aria-hidden="true" /> {handle}
               </a>
             ))}
-          </div>
+          </p>
         </div>
       </div>
     </Reveal>

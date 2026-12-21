@@ -48,10 +48,9 @@ export const CadShowcase: React.FC<CadShowcaseProps> = ({ onInquiry }) => {
 
   return (
     <section className="relative border-y border-black/[.07] bg-surface-2">
-      <div className="layer-lines pointer-events-none absolute inset-0 opacity-60" aria-hidden="true" />
       <div className="relative mx-auto grid max-w-7xl items-center gap-14 px-5 py-24 md:px-8 md:py-32 lg:grid-cols-12 lg:gap-10">
         <Reveal className="lg:col-span-5">
-          <h2 className="text-4xl font-semibold leading-[1.05] md:text-5xl">Vom CAD-Modell zum fertigen Teil</h2>
+          <h2 className="text-4xl leading-[1.05] md:text-5xl">Vom CAD-Modell zum fertigen Teil</h2>
           <p className="mt-5 max-w-[44ch] text-lg leading-relaxed text-fg-muted">
             Sie haben keine Datei? Dann konstruiere ich das Teil und drucke es im Anschluss. Hier ein Beispiel: eine Halterung mit Herz-Aussparung.
           </p>
@@ -90,14 +89,14 @@ export const CadShowcase: React.FC<CadShowcaseProps> = ({ onInquiry }) => {
             })}
           </div>
 
-          <button onClick={() => onInquiry('Anfrage: CAD-Konstruktion')} className="btn-primary mt-10">
+          <button onClick={() => onInquiry('Anfrage: CAD-Konstruktion')} className="btn-ghost mt-10">
             Konstruktion anfragen
           </button>
         </Reveal>
 
         <Reveal delay={0.08} className="lg:col-span-7">
           <figure>
-            <div className="relative aspect-[4/3] overflow-hidden rounded-panel bg-white shadow-[0_40px_80px_-40px_rgba(0,0,0,.6)]">
+            <div className="relative aspect-[4/3] overflow-hidden rounded-panel bg-white">
               <AnimatePresence initial={false}>
                 <motion.img
                   key={step.key}

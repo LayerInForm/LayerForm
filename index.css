@@ -3,6 +3,7 @@
 @import '@fontsource/ibm-plex-sans/latin-600.css';
 @import '@fontsource/ibm-plex-sans/latin-700.css';
 @import '@fontsource-variable/geist-mono';
+@import '@fontsource-variable/archivo/wdth.css';
 
 @tailwind base;
 @tailwind components;
@@ -13,25 +14,26 @@
     --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
     color-scheme: light;
   }
-  html { scroll-behavior: smooth; scroll-padding-top: 6rem; background: #F6F4EF; }
+  html { scroll-behavior: smooth; scroll-padding-top: 6rem; background: #F1F2F0; }
   body {
     @apply bg-bg font-sans text-fg antialiased;
     overflow-x: hidden;
     font-feature-settings: 'ss01';
     line-height: 1.6;
   }
-  h1, h2, h3 { letter-spacing: -0.035em; text-wrap: balance; }
+  h1, h2, h3 { @apply font-display; font-variation-settings: 'wdth' 108; font-weight: 640; letter-spacing: -0.022em; text-wrap: balance; }
+  h1 { font-weight: 680; }
   p { text-wrap: pretty; }
   button, a, input, select, textarea { -webkit-tap-highlight-color: transparent; }
   button:not(:disabled), a { touch-action: manipulation; }
-  ::selection { background: rgba(10, 124, 149, 0.18); color: #1C1E20; }
+  ::selection { background: rgba(10, 124, 149, 0.18); color: #161A1D; }
   :focus-visible { outline: 2px solid #0A7C95; outline-offset: 3px; border-radius: 6px; }
 }
 
 @layer components {
   /* Einheitliche Bedienelemente mit klaren Fokus- und Druckzuständen. */
   .btn-primary, .btn-ghost {
-    @apply inline-flex items-center justify-center gap-2 min-h-12 whitespace-nowrap rounded-xl px-6 py-3.5 text-[15px] font-semibold;
+    @apply inline-flex items-center justify-center gap-2 min-h-12 whitespace-nowrap rounded-lg px-6 py-3.5 text-[15px] font-semibold;
     transition: background-color 200ms ease, border-color 200ms ease, color 200ms ease, box-shadow 200ms ease, transform 160ms var(--ease-out);
   }
   .btn-primary { @apply bg-fg text-bg; box-shadow: none; }
@@ -39,7 +41,7 @@
   
   @media (hover: hover) and (pointer: fine) {
     .btn-primary:hover { background: #0A7C95; color: #fff; }
-    .btn-ghost:hover { border-color: rgba(28, 30, 32, 0.45); background: rgba(28, 30, 32, 0.03); }
+    .btn-ghost:hover { border-color: rgba(22, 26, 29, 0.45); background: rgba(22, 26, 29, 0.03); }
   }
 
   /* Textlink mit Pfeil */
@@ -53,10 +55,8 @@
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
 }
 
-/* Schichtlinien wie beim FDM-Druck, als leise Textur */
-.layer-lines {
-  background-image: repeating-linear-gradient(to bottom, rgba(28, 30, 32, 0.0) 0 1px, transparent 1px 7px);
-}
+/* Technische Beschriftung (Maße, Materialien): Monospace mit festen Ziffern */
+.spec { font-family: 'Geist Mono Variable', ui-monospace, monospace; font-size: 12.5px; letter-spacing: 0; font-variant-numeric: tabular-nums; }
 
 /* Bild wird Schicht für Schicht "gedruckt": von unten nach oben in Stufen */
 .print-in { clip-path: inset(100% 0 0 0); animation: print-in 1.9s steps(18, end) 0.35s forwards; }
@@ -78,7 +78,7 @@
 }
 
 /* Rechtstexte (LegalPages.tsx) an das dunkle Design anpassen, ohne die Datei zu ändern */
-.legal .text-slate-900 { color: #1C1E20; }
+.legal .text-slate-900 { color: #161A1D; }
 .legal .text-slate-800, .legal .text-slate-700 { color: #33383D; }
 .legal .text-slate-600 { color: #5B6168; }
 .legal .bg-white { background: #FFFFFF; }
@@ -129,7 +129,7 @@
   box-shadow: 0 0 0 1px rgba(28,30,32,.08), 0 10px 30px -14px rgba(28,30,32,.25);
 }
 header .liquid-glass:not(.is-compact):not(.is-open) {
-  background: rgba(246, 244, 239, .92);
+  background: rgba(241, 242, 240, .92);
   box-shadow: inset 0 -1px 0 rgba(28,30,32,.08);
 }
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
@@ -138,7 +138,7 @@ header .liquid-glass:not(.is-compact):not(.is-open) {
 
 /* ---------- Skeleton Handoff ---------- */
 .skeleton {
-  background: linear-gradient(100deg, rgba(28,30,32,.03) 20%, rgba(28,30,32,.07) 40%, rgba(28,30,32,.03) 60%) #EDEAE3;
+  background: linear-gradient(100deg, rgba(22,26,29,.03) 20%, rgba(22,26,29,.07) 40%, rgba(22,26,29,.03) 60%) #E6E8E5;
   background-size: 220% 100%;
   animation: skeleton-shimmer 1.4s linear infinite;
 }
