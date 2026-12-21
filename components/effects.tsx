@@ -3,24 +3,17 @@ import { animate, motion, useInView, useReducedMotion } from 'motion/react';
 
 export const EASE_OUT = [0.23, 1, 0.32, 1] as const;
 
-/** Blendet Inhalte beim Scrollen ein: kurzer Weg nach oben, weiches Ausklingen. */
+/** Blendet Inhalte beim Scrollen ein (CSS-Scroll-Timeline, siehe .reveal in index.css). delay staffelt in 50-ms-Schritten. */
 export const Reveal: React.FC<{
   children: React.ReactNode;
   delay?: number;
   className?: string;
   y?: number;
   as?: 'div' | 'li' | 'article';
-}> = ({ children, delay = 0, className, y = 20, as = 'div' }) => {
-  const reduce = useReducedMotion();
-  const Tag = motion[as];
+}> = ({ children, delay = 0, className, as = 'div' }) => {
+  const Tag = as;
   return (
-    <Tag
-      className={className}
-      initial={false}
-      whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, margin: '0px 0px -12% 0px' }}
-      transition={{ duration: 0.7, delay, ease: EASE_OUT }}
-    >
+    <Tag className={`reveal ${className ?? ''}`} style={{ ['--stagger' as string]: String(Math.round(delay * 20)) } as React.CSSProperties}>
       {children}
     </Tag>
   );

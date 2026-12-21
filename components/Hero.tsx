@@ -17,7 +17,7 @@ const FAKTEN = [
 
 export const Hero: React.FC<HeroProps> = ({ onInquiryClick, onCalculatorClick }) => {
   const reduce = useReducedMotion();
-  const ein = (d: number) => (reduce ? {} : { initial: { opacity: 0, y: 14 }, animate: { opacity: 1, y: 0 }, transition: { duration: 0.6, delay: d, ease: EASE_OUT } });
+  const ein = (d: number) => (reduce ? {} : { initial: { opacity: 0, transform: 'translateY(14px)' }, animate: { opacity: 1, transform: 'translateY(0px)' }, transition: { duration: 0.6, delay: d, ease: EASE_OUT } });
   return (
     <section className="border-b border-black/[.08]">
       <div className="mx-auto max-w-7xl px-5 pb-12 pt-28 md:px-8 md:pb-16 md:pt-32">
@@ -39,24 +39,21 @@ export const Hero: React.FC<HeroProps> = ({ onInquiryClick, onCalculatorClick })
 
           {/* Zwei echte Arbeiten, leicht versetzt übereinander */}
           <div className="relative lg:col-span-6">
-            <motion.figure
-              initial={reduce ? false : { opacity: 0, scale: 0.985 }}
-              animate={{ opacity: 1, scale: 1 }}
-              transition={{ duration: 0.8, ease: EASE_OUT }}
-              className="ml-auto w-full sm:w-[88%]"
-            >
-              <div className="aspect-[4/3] overflow-hidden rounded-media bg-surface-2">
-                <img src="/projects/kraemer-gehaeuse.webp" alt="Gehäuse-Serie mit eingeprägtem Firmenlogo, frisch vom Drucker" width={1600} height={1200} fetchPriority="high" className="h-full w-full object-cover" />
+            <figure className="ml-auto w-full sm:w-[88%]">
+              {/* Wird beim Laden Schicht für Schicht aufgebaut, wie auf dem Druckbett */}
+              <div className="relative aspect-[4/3] overflow-hidden rounded-media bg-surface-2 [container-type:size]">
+                <img src="/projects/kraemer-gehaeuse.webp" alt="Gehäuse-Serie mit eingeprägtem Firmenlogo, frisch vom Drucker" width={1600} height={1200} fetchPriority="high" className="hero-print h-full w-full object-cover" />
+                <span className="hero-nozzle" aria-hidden="true" />
               </div>
               <figcaption className="mt-2 text-right text-sm text-fg-subtle">Gehäuse-Serie für einen Firmenkunden</figcaption>
-            </motion.figure>
+            </figure>
             <motion.figure
-              initial={reduce ? false : { opacity: 0, y: 24 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.8, delay: 0.25, ease: EASE_OUT }}
+              initial={reduce ? false : { opacity: 0, transform: 'translateY(24px)' }}
+              animate={{ opacity: 1, transform: 'translateY(0px)' }}
+              transition={{ duration: 0.7, delay: 1.2, ease: EASE_OUT }}
               className="absolute -bottom-6 left-0 hidden w-[38%] sm:block"
             >
-              <div className="aspect-[4/5] overflow-hidden rounded-media border-[5px] border-bg bg-surface-2 shadow-[0_24px_48px_-24px_rgba(22,26,29,.45)]">
+              <div className="parallax-up aspect-[4/5] overflow-hidden rounded-media border-[5px] border-bg bg-surface-2 shadow-[0_24px_48px_-24px_rgba(22,26,29,.45)]">
                 <img src="/projects/stativ-adapter.webp" alt="Stativ-Adapter für ein Messgerät" width={1200} height={900} loading="eager" className="h-full w-full object-cover" />
               </div>
             </motion.figure>

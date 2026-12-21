@@ -241,18 +241,7 @@ export const PulseConfirm: React.FC<{ pulseKey: string | number; children: React
 };
 
 /* ---------- Reveal with Mask: Inhalt wird beim Scrollen von unten freigelegt ---------- */
-export const MaskReveal: React.FC<{ children: React.ReactNode; className?: string; delay?: number }> = ({ children, className, delay = 0 }) => {
-  const reduce = useReducedMotion();
-  if (reduce) return <div className={className}>{children}</div>;
-  return (
-    <motion.div
-      className={className}
-      initial={{ clipPath: 'inset(0% 0% 100% 0% round 1.25rem)' }}
-      whileInView={{ clipPath: 'inset(0% 0% 0% 0% round 0rem)' }}
-      viewport={{ once: true, margin: '0px 0px -10% 0px' }}
-      transition={{ duration: 0.9, delay, ease: [0.77, 0, 0.175, 1] }}
-    >
-      {children}
-    </motion.div>
-  );
-};
+/** Bild wird Schicht für Schicht "gedruckt", sobald es ins Bild scrollt (CSS, siehe .print-reveal). */
+export const MaskReveal: React.FC<{ children: React.ReactNode; className?: string; delay?: number }> = ({ children, className }) => (
+  <div className={`print-reveal ${className ?? ''}`}>{children}</div>
+);

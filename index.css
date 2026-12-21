@@ -150,3 +150,57 @@ header .liquid-glass:not(.is-compact):not(.is-open) {
 @keyframes intro-fallback { to { opacity: 0; visibility: hidden; pointer-events: none; } }
 @media (prefers-reduced-motion: reduce) { .intro-cover { animation-delay: 0s; animation-duration: .01s; } }
 html[data-intro] .lf-cm { display: none !important; }
+
+/* ---------- Bewegung (Emil-Kowalski-Regeln: transform/opacity/clip-path, starkes ease-out, reduzierte Bewegung respektiert) ----------
+   Scroll-Effekte laufen über CSS-Scroll-Timelines: kein JavaScript, kein Ruckeln, und ohne Unterstützung (z. B. ältere Safari)
+   steht der Inhalt einfach still da. Server-gerendertes HTML bleibt immer sichtbar. */
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    /* Inhalte gleiten beim Hineinscrollen ein, gestaffelt über --stagger (0, 1, 2 …) */
+    .reveal {
+      animation: reveal-up linear both;
+      animation-timeline: view();
+      animation-range: entry calc(4% + var(--stagger, 0) * 5%) entry calc(46% + var(--stagger, 0) * 5%);
+    }
+    /* Bilder werden Schicht für Schicht "gedruckt": Maske öffnet sich von unten nach oben in Stufen */
+    .print-reveal {
+      animation: print-layers steps(16, end) both;
+      animation-timeline: view();
+      animation-range: entry 8% entry 62%;
+    }
+    /* Leichte Tiefe: kleines Hero-Bild wandert beim Scrollen etwas schneller als das große */
+    .parallax-up {
+      animation: parallax-up linear both;
+      animation-timeline: view();
+      animation-range: cover 0% cover 100%;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .reveal { animation: fade-in linear both; animation-timeline: view(); animation-range: entry 0% entry 35%; }
+  }
+}
+@keyframes reveal-up { from { opacity: 0; transform: translateY(28px); } to { opacity: 1; transform: none; } }
+@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes print-layers { from { clip-path: inset(100% 0 0 0); } to { clip-path: inset(0 0 0 0); } }
+@keyframes parallax-up { from { transform: translateY(36px); } to { transform: translateY(-36px); } }
+
+/* Hero-Bild beim ersten Laden: in 20 Schichten aufgebaut, eine Düsenlinie fährt mit nach oben */
+.hero-print { clip-path: inset(100% 0 0 0); animation: print-layers 1.25s steps(20, end) 0.2s forwards; }
+.hero-nozzle { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; opacity: 0; pointer-events: none;
+  background: linear-gradient(90deg, transparent, rgba(10,124,149,.9) 20%, rgba(10,124,149,.9) 80%, transparent);
+  animation: nozzle-up 1.25s steps(20, end) 0.2s forwards, nozzle-out 0.3s cubic-bezier(0.23, 1, 0.32, 1) 1.45s forwards; }
+@keyframes nozzle-up { 0% { opacity: 1; transform: translateY(0); } 100% { opacity: 1; transform: translateY(-100cqh); } }
+@media (prefers-reduced-motion: reduce) {
+  .hero-print { animation: fade-in 0.4s ease-out forwards; clip-path: none; opacity: 0; }
+  .hero-nozzle { display: none; }
+}
+
+/* Pfeil in Textlinks rückt beim Überfahren ein Stück nach (nur echte Maus) */
+.link-arrow svg { transition: transform 200ms cubic-bezier(0.23, 1, 0.32, 1); }
+@media (hover: hover) and (pointer: fine) {
+  .link-arrow:hover svg { transform: translate(2px, -2px); }
+}
+
+/* Seitenwechsel: sanftes Überblenden über die View-Transition-API, wo der Browser sie kann */
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: 220ms; animation-timing-function: cubic-bezier(0.23, 1, 0.32, 1); }
+@media (prefers-reduced-motion: reduce) { ::view-transition-old(root), ::view-transition-new(root) { animation: none; } }

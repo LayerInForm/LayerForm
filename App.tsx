@@ -1,4 +1,5 @@
 import React, { Suspense, lazy, useState, useEffect } from 'react';
+import { flushSync } from 'react-dom';
 import { ServicePage, ServiceLinks } from './components/ServicePage';
 import { ContactPage } from './components/ContactPage';
 import { SERVICE_PAGES, PAGE_META, SITE_URL, structuredData } from './src/seo';
@@ -54,10 +55,16 @@ const App: React.FC<{ initialPath?: string }> = ({ initialPath = '/' }) => {
   const [inquiryCompleted, setInquiryCompleted] = useState(false);
   const [currentView, updateView] = useState<View>(() => typeof window === 'undefined' ? viewForPath(initialPath) : HASH_VIEW[window.location.hash] ?? viewForPath(window.location.pathname));
   const setCurrentView = (view: View) => {
-    setInquiryCompleted(false);
-    const path = VIEW_PATH[view] ?? '/';
-    history.pushState(null, '', path + (VIEW_HASH[view] ?? ''));
-    updateView(view);
+    const wechsel = () => {
+      setInquiryCompleted(false);
+      const path = VIEW_PATH[view] ?? '/';
+      history.pushState(null, '', path + (VIEW_HASH[view] ?? ''));
+      updateView(view);
+    };
+    // Sanftes Überblenden zwischen Seiten, wenn der Browser View Transitions kann
+    const doc = document as Document & { startViewTransition?: (cb: () => void) => unknown };
+    if (doc.startViewTransition && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) doc.startViewTransition(() => flushSync(wechsel));
+    else wechsel();
   };
   const [lastOrder, setLastOrder] = useState<OrderSummary | null>(() => typeof window !== 'undefined' && window.location.pathname === '/anfrage' ? { personalization: new URLSearchParams(window.location.search).get('thema') ?? '' } : null);
   const [analyticsAllowed, setAnalyticsAllowed] = useState<boolean>(() => {
