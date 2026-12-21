@@ -44,7 +44,7 @@ const SUCHE: NavItem[] = [
   { label: 'Projekte', anchor: 'projekte', hint: 'Referenzen', keys: 'referenzen beispiele giveaway firmenlogo gehäuse' },
   { label: 'Leistungen', anchor: 'leistungen', hint: 'Überblick', keys: 'unternehmen service' },
   ...(PREISRECHNER_AKTIV ? [{ label: 'Preisrechner', view: 'rechner' as View, hint: 'Preis sofort berechnen', keys: 'kosten preis kalkulation' }] : []),
-  { label: 'Kontakt', view: 'contact', hint: 'E-Mail, Telefon, Abholung', keys: 'telefon mail whatsapp adresse bargteheide abholung' },
+  { label: 'Kontakt', view: 'contact', hint: 'E-Mail, Telefon, Abholung', keys: 'telefon mail adresse bargteheide abholung' },
   { label: 'Etsy-Shop', href: ETSY_URL, hint: 'Fertige Produkte', keys: 'shop kaufen etsy ordooffice' },
   { label: 'Impressum', view: 'impressum', hint: 'Rechtliches', keys: 'anbieter' },
   { label: 'Datenschutz', view: 'datenschutz', hint: 'Rechtliches', keys: 'dsgvo cookies' },

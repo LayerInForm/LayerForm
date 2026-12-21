@@ -1,5 +1,5 @@
 import React from 'react';
-import { ArrowUpRight, EnvelopeSimple, MapPin, Phone, WhatsappLogo } from '@phosphor-icons/react';
+import { ArrowUpRight, EnvelopeSimple, MapPin } from '@phosphor-icons/react';
 import { Reveal } from './effects';
 import { SOCIALS } from './social';
 
@@ -8,9 +8,7 @@ interface ConsultationHubProps {
 }
 
 const CHANNELS = [
-  { icon: WhatsappLogo, label: 'WhatsApp', value: '+49 176 85922649', href: 'https://wa.me/4917685922649' },
   { icon: EnvelopeSimple, label: 'E-Mail', value: 'info@layer-form.de', href: 'mailto:info@layer-form.de' },
-  { icon: Phone, label: 'Telefon', value: '+49 176 85922649', href: 'tel:+4917685922649' },
 ];
 
 // Bei Bedarf durch den direkten Link zum Google-Unternehmensprofil ersetzen.

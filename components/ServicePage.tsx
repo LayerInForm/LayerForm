@@ -1,6 +1,6 @@
 import React from 'react';
 import { SERVICE_PAGES } from '../src/seo';
-import { CONTACT_EMAIL, CONTACT_PHONE, WHATSAPP_LINK } from '../src/constants';
+import { CONTACT_EMAIL } from '../src/constants';
 
 const MATERIALS = [
   ['PLA', 'Modelle, Deko und Anschauungsmuster', 'Steif und detailreich; bei Wärme und dauerhafter Belastung Grenzen beachten.'],
@@ -54,7 +54,7 @@ export function ServicePage({ page, onInquiry }: { page: typeof SERVICE_PAGES[nu
       <a href={page.path === '/3d-druck' ? '/cad-konstruktion' : '/3d-druck'} className="mt-4 inline-block font-semibold text-cyan underline underline-offset-4">{page.path === '/3d-druck' ? 'CAD-Konstruktion kennenlernen' : '3D-Druck und Materialwahl ansehen'}</a>
     </section>}
     <section className="mt-16 border-t border-black/10 pt-12"><h2 className="text-3xl font-semibold">Häufige Fragen zu {page.name}</h2><div className="mt-6 max-w-3xl divide-y divide-black/10">{page.faqs.map(([question, answer]) => <details key={question} className="py-5"><summary className="cursor-pointer text-lg font-semibold">{question}</summary><p className="mt-3 leading-relaxed text-fg-muted">{answer}</p></details>)}</div></section>
-    <section className="mt-14 border-t border-black/[.12] pt-10"><h2 className="text-2xl font-semibold">Erzählen Sie mir von Ihrem Vorhaben.</h2><p className="mt-3 max-w-2xl leading-relaxed text-fg-muted">Sie sprechen direkt mit mir, ohne Callcenter und ohne Weiterleitung. Beschreiben Sie, was Sie brauchen. Ich kläre Machbarkeit, Umfang und die nächsten Schritte.</p><div className="mt-6 flex flex-wrap gap-4"><button onClick={() => onInquiry(page.topic)} className="btn-primary">{page.topic === 'Automatisierung' ? 'Erstgespräch vereinbaren' : 'Anfrage stellen'}</button><a href={WHATSAPP_LINK} className="btn-ghost">WhatsApp</a><a href={'mailto:' + CONTACT_EMAIL} className="btn-ghost">{CONTACT_EMAIL}</a><a href="tel:+4917685922649" className="btn-ghost">{CONTACT_PHONE}</a></div></section>
+    <section className="mt-14 border-t border-black/[.12] pt-10"><h2 className="text-2xl font-semibold">Erzählen Sie mir von Ihrem Vorhaben.</h2><p className="mt-3 max-w-2xl leading-relaxed text-fg-muted">Sie sprechen direkt mit mir, ohne Callcenter und ohne Weiterleitung. Beschreiben Sie, was Sie brauchen. Ich kläre Machbarkeit, Umfang und die nächsten Schritte.</p><div className="mt-6 flex flex-wrap gap-4"><button onClick={() => onInquiry(page.topic)} className="btn-primary">{page.topic === 'Automatisierung' ? 'Erstgespräch vereinbaren' : 'Anfrage stellen'}</button><a href={'mailto:' + CONTACT_EMAIL} className="btn-ghost">{CONTACT_EMAIL}</a></div></section>
     <p className="mt-6 text-sm text-fg-muted"><a href="/kontakt" className="underline underline-offset-4 hover:text-cyan">Kontakt, Standort und Angaben für Ihre Anfrage</a></p>
     <ServiceLinks />
   </article>;

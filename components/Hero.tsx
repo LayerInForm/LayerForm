@@ -1,14 +1,12 @@
 import React from 'react';
 import { motion, useReducedMotion } from 'motion/react';
-import { ArrowRight, WhatsappLogo } from '@phosphor-icons/react';
+import { ArrowRight } from '@phosphor-icons/react';
 import { EASE_OUT } from './effects';
 
 interface HeroProps {
   onInquiryClick: () => void;
   onCalculatorClick?: () => void; // fehlt, wenn der Preisrechner ausgeschaltet ist
 }
-
-const WHATSAPP_URL = 'https://wa.me/4917685922649';
 
 const FAKTEN = [
   ['Material', 'PLA, PETG, ASA, ABS, TPU'],
@@ -35,9 +33,6 @@ export const Hero: React.FC<HeroProps> = ({ onInquiryClick, onCalculatorClick })
               <button onClick={onInquiryClick} className="btn-primary">
                 Anfrage stellen <ArrowRight size={16} weight="bold" aria-hidden="true" />
               </button>
-              <a href={WHATSAPP_URL} target="_blank" rel="noopener noreferrer" className="btn-ghost">
-                <WhatsappLogo size={18} aria-hidden="true" /> WhatsApp
-              </a>
               {onCalculatorClick && <button onClick={onCalculatorClick} className="link-arrow ml-1 text-[15px]">Preis selbst berechnen</button>}
             </motion.div>
           </div>

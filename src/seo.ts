@@ -69,7 +69,7 @@ export const PAGE_META: Record<string, { title: string; description: string }> =
   '/': { title: '3D-Druck & CAD in Bargteheide · deutschlandweit | LayerForm', description: '3D-Druck, CAD-Konstruktion und Kleinserien aus Bargteheide. Für Unternehmen und Privatkunden, mit Versand in Deutschland. Idee oder Datei senden und Angebot anfragen.' },
   ...Object.fromEntries(SERVICE_PAGES.map(page => [page.path, page])),
   '/anfrage': { title: 'Projekt anfragen: 3D-Druck, CAD & Automatisierung | LayerForm', description: 'Beschreiben Sie Ihr Vorhaben: 3D-Druck, CAD-Konstruktion oder Automatisierung. LayerForm prüft Ihre Angaben und bespricht mit Ihnen die nächsten Schritte.' },
-  '/kontakt': { title: 'Kontakt & Abholung in Bargteheide | LayerForm', description: 'LayerForm in Bargteheide: Kontakt für 3D-Druck, CAD und Automatisierung. E-Mail, Telefon, WhatsApp, Abholung nach Absprache und Versand in Deutschland.' },
+  '/kontakt': { title: 'Kontakt & Abholung in Bargteheide | LayerForm', description: 'LayerForm in Bargteheide: Kontakt für 3D-Druck, CAD und Automatisierung. Anfrage mit Dateien online stellen, Abholung nach Absprache und Versand in Deutschland.' },
   ...Object.fromEntries(['Impressum', 'AGB', 'Datenschutz', 'Widerruf'].map(name => ['/' + name.toLowerCase(), { title: name + ' | LayerForm', description: name + ' von LayerForm.' }]))
 };
 

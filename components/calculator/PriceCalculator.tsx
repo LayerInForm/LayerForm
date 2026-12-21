@@ -1,6 +1,6 @@
 import { useSpamProtection } from '../SpamProtection';
 import React, { useCallback, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, EnvelopeSimple, Trash, UploadSimple, WhatsappLogo, X } from '@phosphor-icons/react';
+import { ArrowLeft, EnvelopeSimple, Trash, UploadSimple, X } from '@phosphor-icons/react';
 import {
   DEFAULT_INFILL, DEFAULT_QUALITY, MATERIALS, MAX_FILE_MB, MAX_PART, QUALITIES, type Material,
 } from './pricing';
@@ -16,7 +16,6 @@ interface Props {
 }
 
 const EMAIL = 'auftrag@layer-form.de';
-const WHATSAPP = '4917685922649';
 const euro = (v: number) => v.toLocaleString('de-DE', { style: 'currency', currency: 'EUR' });
 const mm = (v: number) => v.toFixed(2).replace('.', ',');
 
@@ -240,7 +239,6 @@ export default function PriceCalculator({ onBack, onPrivacy }: Props) {
   };
 
   const mailto = `mailto:${EMAIL}?subject=${encodeURIComponent(`Druckanfrage von ${form.name}`)}&body=${encodeURIComponent(summaryText())}`;
-  const whatsapp = `https://wa.me/${WHATSAPP}?text=${encodeURIComponent(summaryText())}`;
 
   /* ---------- Ansicht: gesendet ---------- */
   if (send.kind === 'sent') {
@@ -253,8 +251,7 @@ export default function PriceCalculator({ onBack, onPrivacy }: Props) {
           </p>
           {filesMissing && (
             <p className="mt-4 max-w-[52ch] rounded-media border border-black/15 p-4 text-[15px] text-fg/85">
-              Ihre Dateien konnten gerade nicht hochgeladen werden. Bitte schicken Sie sie kurz per{' '}
-              <a href={`https://wa.me/${WHATSAPP}`} className="text-cyan underline">WhatsApp</a> oder an{' '}
+              Ihre Dateien konnten gerade nicht hochgeladen werden. Bitte schicken Sie sie kurz an{' '}
               <a href={`mailto:${EMAIL}`} className="text-cyan underline">{EMAIL}</a>.
             </p>
           )}
@@ -534,7 +531,6 @@ export default function PriceCalculator({ onBack, onPrivacy }: Props) {
                       <p className="text-[15px] text-fg/90">{send.text}</p>
                       <div className="mt-3 flex flex-wrap gap-2">
                         <a href={mailto} className="btn-ghost !px-4 !py-2 !text-sm"><EnvelopeSimple size={17} aria-hidden="true" /> Per E-Mail senden</a>
-                        <a href={whatsapp} target="_blank" rel="noopener noreferrer" className="btn-ghost !px-4 !py-2 !text-sm"><WhatsappLogo size={17} aria-hidden="true" /> Per WhatsApp senden</a>
                       </div>
                     </div>
                   )}
