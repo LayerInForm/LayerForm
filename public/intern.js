@@ -1254,7 +1254,7 @@ let edit = null; // { art: 'produkt'|'vorlage', id, neu }
 function openProdukt(id, preset) {
   const p = id ? S.produkte.find((x) => x.id === id) : { einheit: 'Stück', aktiv: true, ...(preset || {}) };
   if (!p) return;
-  edit = { art: 'produkt', id: id || uid('p'), neu: !id, dateien: JSON.parse(JSON.stringify(p.dateien || [])), laeuft: 0 };
+  edit = { art: 'produkt', id: id || uid('p'), neu: !id, dateien: JSON.parse(JSON.stringify(p.dateien || [])), laeuft: 0, kalk: p.kalk || null };
   $('editBox').innerHTML = `<div class="dlg-head"><div class="ttl"><h2>${id ? esc(p.name) : 'Neues Produkt'}</h2><p>Erscheint als Position in Aufträgen und in der Lexware-Rechnung</p></div><button class="icon-btn" data-a="close" aria-label="Schließen">${ICON.x}</button></div>
   <div class="dlg-body"><form class="form" id="eForm">
     <label class="fld full">Bezeichnung (wie auf der Rechnung)<input name="name" value="${esc(p.name)}" required autocomplete="off" placeholder="z. B. Box komplett (Box + Deckel)"></label>
@@ -1267,6 +1267,7 @@ function openProdukt(id, preset) {
     <div class="fld full"><span>3D-Dateien und Bilder</span><div id="pFiles" class="pfiles"></div>
       <label class="btn ghost sm pupl"><input type="file" id="pFileIn" multiple hidden accept=".stl,.3mf,.step,.stp,.obj,.f3d,.f3z,.iges,.igs,.blend,.scad,.gcode,.jpg,.jpeg,.png,.webp,.heic,.pdf,.dxf,.svg,.zip">${ICON.clip} Datei anhängen</label>
       <small class="note">STL, 3MF, STEP, OBJ, F3D, Bilder, PDF … bis 200 MB je Datei</small></div>
+    ${p.kalk ? `<div class="fld full"><span>Kalkulation</span><button type="button" class="btn ghost sm" data-a="pKalk" style="justify-self:start">${ICON.calc || ''} Im Kalkulator öffnen</button></div>` : ''}
     <label class="toggle"><input type="checkbox" name="aktiv" ${p.aktiv !== false ? 'checked' : ''}> aktiv (in Auswahllisten anzeigen)</label>
     <div class="full actions" style="justify-content:space-between">${id ? '<button type="button" class="btn danger" data-a="eDel">Löschen</button>' : '<span></span>'}<button class="btn" type="submit">${id ? 'Speichern' : 'Produkt anlegen'}</button></div>
   </form></div>`;
@@ -1324,6 +1325,7 @@ eBox.addEventListener('click', async (e) => {
   if (ins) { const ta = eBox.querySelector('textarea[name=text]'); const s = ta.selectionStart; ta.setRangeText(ins.dataset.ins, s, ta.selectionEnd, 'end'); ta.focus(); return; }
   const a = e.target.closest('[data-a]')?.dataset.a; if (!a) return;
   if (a === 'close') { $('editDlg').close(); return; }
+  if (a === 'pKalk' && edit?.kalk) { calc = { ...emptyCalc(), ...JSON.parse(JSON.stringify(edit.kalk)) }; kalkCtx = null; ui.label = ''; ui.details = false; $('editDlg').close(); go('kalk'); return; }
   if (a === 'eDel') {
     try {
       if (edit.art === 'produkt') { if (!confirm('Produkt löschen? Bestehende Aufträge behalten ihre Positionen.')) return; await remove('produkte', edit.id); }
@@ -1339,7 +1341,7 @@ eBox.addEventListener('submit', async (e) => {
     if (edit.art === 'kalkSend') { const btn = f.querySelector('[type=submit]'); btn.disabled = true; btn.textContent = 'Wird gesendet …'; try { if (await kalkSendSpeichern(f)) $('editDlg').close(); } finally { btn.disabled = false; btn.textContent = 'Angebot jetzt senden'; } return; }
     if (edit.art === 'produkt') {
       if (edit.laeuft) { toast('Bitte warten, bis alle Dateien hochgeladen sind.', true); return; }
-      const d = { dateien: edit.dateien, name: f.name.value.trim(), preis: parseNum(f.preis.value), einheit: f.einheit.value.trim() || 'Stück', artikelnr: f.artikelnr.value.trim(), material: f.material.value.trim(), beschreibung: f.beschreibung.value.trim(), notiz: f.notiz.value.trim(), aktiv: f.aktiv.checked };
+      const d = { dateien: edit.dateien, name: f.name.value.trim(), preis: parseNum(f.preis.value), einheit: f.einheit.value.trim() || 'Stück', artikelnr: f.artikelnr.value.trim(), material: f.material.value.trim(), beschreibung: f.beschreibung.value.trim(), notiz: f.notiz.value.trim(), aktiv: f.aktiv.checked, ...(edit.kalk ? { kalk: edit.kalk } : {}) };
       if (!d.name) { toast('Bitte eine Bezeichnung eintragen.', true); return; }
       const alt = S.produkte.find((x) => x.id === edit.id) || {};
       await put('produkte', edit.id, { ...alt, ...d, id: undefined, angelegt: alt.angelegt || new Date().toISOString() });
@@ -1443,13 +1445,24 @@ const P = {
     { id: 'versandtasche', name: 'Versandtasche', preis: 0.18 },
   ],
   mwst: 'Gemäß § 19 UStG wird keine Umsatzsteuer berechnet.',
+  // Sortiment: fertige Produkte, die du immer wieder verkaufst. Kein Aufwand pro Anfrage,
+  // die Druckerstunde kostet nur Strom und Verschleiß, dein Gewinn kommt pro Druckerstunde dazu.
+  sortiment: {
+    gewinnH: 2, gewinnMin: 2, absatz: 20,
+    // Etsy (Stand 12/2026): 6,5 % Transaktion + 4 % Zahlungsabwicklung auf Preis und Versand,
+    // dazu 0,30 € Zahlungsgebühr und 0,20 USD (ca. 0,18 €) Einstellgebühr pro Verkauf
+    etsy: { prozent: 10.5, fix: 0.48 },
+  },
 };
 const MATS = ['PLA', 'PETG', 'ABS', 'ASA', 'TPU'];
 const num = (x) => { let t = String(x ?? '').trim().replace(/\s/g, ''); if (!t) return 0; if (t.includes(',') && t.includes('.')) t = t.replace(/\./g, ''); const v = parseFloat(t.replace(',', '.')); return isFinite(v) && v >= 0 ? v : NaN; };
 const cent = (v) => Math.round(v * 100) / 100;
 const fmtN = (v) => String(Math.round(v * 100) / 100).replace('.', ',');
 const newPlate = (mat = 'PLA') => ({ mat1: mat, tpu1: '', g1: '', h: '', m: '', multi: false, mat2: 'PETG', tpu2: '', g2: '', purge: '', teile: 1, mal: 1 });
-const emptyCalc = () => ({ plates: [newPlate()], nach: '', cad: '', mm: String(P.margeStd), satz: '2', pausch: '3', handling: '0,5', minStk: '2', extras: {} });
+const emptyS = () => ({ gewinnH: String(P.sortiment.gewinnH), gewinnMin: String(P.sortiment.gewinnMin), design: '', absatz: String(P.sortiment.absatz), kanal: 'direkt', versandK: '', preis: '' });
+const emptyCalc = () => ({ modus: 'anfrage', s: emptyS(), plates: [newPlate()], nach: '', cad: '', mm: String(P.margeStd), satz: '2', pausch: '3', handling: '0,5', minStk: '2', extras: {} });
+const sOf = () => (calc.s = { ...emptyS(), ...(calc.s || {}) });
+const istSortiment = () => calc.modus === 'sortiment';
 let calc = emptyCalc();
 let extraStore = { items: null };      // eigene Zusatzpositionen (in der Datenbank, auf allen Geräten gleich)
 let kalkHist = [];
@@ -1537,6 +1550,41 @@ function compute() {
   };
 }
 
+/* Sortiment: Verkaufspreis für ein eigenes Produkt (ein Stück = alle Teile mit ihrer Anzahl) */
+const schoenerPreis = (v) => cent(Math.max(0.9, Math.ceil(cent(v) - 0.9 - 1e-9) + 0.9)); // auf ,90 aufrunden
+function computeSortiment() {
+  const basis = compute(); if (!basis) return null;
+  const s = sOf();
+  const n = { gH: num(s.gewinnH), gMin: num(s.gewinnMin), design: num(s.design), absatz: num(s.absatz), versandK: num(s.versandK), preis: num(s.preis), handling: num(calc.handling ?? P.handling) };
+  if (Object.values(n).some((x) => Number.isNaN(x))) return null;
+  const stunden = basis.stunden;
+  const material = basis.kosten.material;                      // Filament inkl. Ausschuss
+  const maschine = stunden * (P.strom + P.verschleiss);        // echte Kosten der Druckerstunde
+  const handling = n.handling * basis.teile;
+  const verpackung = basis.zusatz;
+  const design = n.design > 0 && n.absatz > 0 ? n.design / 60 * P.cad / n.absatz : 0;
+  const kosten = material + maschine + handling + verpackung + design;
+  const etsy = s.kanal === 'etsy';
+  const a = etsy ? P.sortiment.etsy.prozent / 100 : 0, fix = etsy ? P.sortiment.etsy.fix : 0;
+  const ziel = Math.max(n.gH * stunden, n.gMin);
+  // Preis so, dass nach Gebühren und Kosten genau der Zielgewinn übrig bleibt
+  const preisFuer = (g) => (kosten + g + a * n.versandK + fix) / (1 - a);
+  const untergrenze = Math.ceil(cent(preisFuer(0) * 100)) / 100;
+  const empfohlen = schoenerPreis(preisFuer(ziel));
+  const eigen = n.preis > 0;
+  const preis = eigen ? n.preis : empfohlen;
+  const gebuehren = a * (preis + n.versandK) + fix;
+  const gewinn = preis - kosten - gebuehren;
+  return {
+    basis, etsy, eigen, preis: cent(preis), empfohlen, untergrenze, ziel: cent(ziel), zielH: n.gH, zielMin: n.gMin,
+    stunden, gramm: basis.gramm, teile: basis.teile, versandK: n.versandK,
+    material: cent(material), maschine: cent(maschine), handling: cent(handling), handlingStk: n.handling, verpackung: cent(verpackung),
+    design: cent(design), designMin: n.design, absatz: n.absatz,
+    kosten: cent(kosten), gebuehren: cent(gebuehren), gewinn: cent(gewinn), proH: stunden > 0 ? cent(gewinn / stunden) : 0,
+    anfrage: basis.gesamt,
+  };
+}
+
 const positionsText = (r) => r.positionen.map((x, i) => `${i + 1}. ${x.name}${x.mats ? ` (${x.mats})` : ''}: ${x.menge} × ${euro(x.einzel)} = ${euro(x.summe)}`).join('\n') + `\nGesamt: ${euro(r.gesamt)} zzgl. Versand`;
 
 function offerText(r, name = '') {
@@ -1571,6 +1619,7 @@ function renderPositions(r) {
     <p class="note" style="margin-top:4px">${P.mwst}</p>`;
 }
 function renderResult() {
+  if (istSortiment()) return renderSortiment();
   const r = compute();
   renderPositions(r);
   const box = $('kalkRes'); if (!box) return;
@@ -1612,6 +1661,42 @@ function renderResult() {
   </div>`;
 }
 
+function renderSortiment() {
+  const r = computeSortiment();
+  const pi = document.querySelector('[data-k="s.preis"]');
+  if (pi) pi.placeholder = r ? `empfohlen ${r.empfohlen.toFixed(2).replace('.', ',')}` : 'optional';
+  const box = $('kalkRes'); if (!box) return;
+  const tile = (k, v, win, unit = '') => `<div class="tile${win ? ' win' : ''}"><p>${k}</p><b>${v != null ? esc(euro(v)) + unit : '–'}</b></div>`;
+  const row = (k, v, cls = '') => `<div class="r ${cls}"><span>${esc(k)}</span><span>${esc(v)}</span></div>`;
+  let status = '';
+  if (r) {
+    if (r.gewinn < 0) status = `<p class="warn-note">Unter deiner Preisuntergrenze von ${esc(euro(r.untergrenze))}: Du legst pro Stück ${esc(euro(-r.gewinn))} drauf.</p>`;
+    else if (r.gewinn + 0.005 < r.ziel) status = `<p class="warn-note">Weniger Gewinn als dein Ziel von ${esc(euro(r.ziel))} pro Stück. Empfohlen wären ${esc(euro(r.empfohlen))}. Günstiger wird es über weniger Druckzeit, nicht über weniger Gewinn.</p>`;
+    else status = `<p class="cyan-note">Preisuntergrenze ${esc(euro(r.untergrenze))}, darunter machst du Verlust.</p>`;
+  }
+  box.innerHTML = `<div class="res-card">
+    <div class="res-row"><div><small>${r?.eigen ? 'Dein Verkaufspreis' : 'Empfohlener Verkaufspreis'}${r && r.teile > 1 ? ` (${r.teile} Teile)` : ''}</small><div class="price">${r ? esc(euro(r.preis)) : '– €'}</div>${r ? `<div class="per">pro Stück, zzgl. Versand${r.etsy ? ', Etsy-Gebühren eingerechnet' : ''}</div>` : ''}</div>
+      <button class="copy" data-a="copyPrice" ${r ? '' : 'disabled'}>Preis kopieren</button></div>
+    <div class="tiles">${tile('Kosten', r?.kosten)}${tile(r?.etsy ? 'Etsy-Gebühren' : 'Gebühren', r?.gebuehren)}${tile('Gewinn', r?.gewinn, true)}${tile('pro Stunde', r?.proH, true)}</div>
+    ${status}
+    ${r ? `<p class="note" style="margin-top:6px">Als Einzelanfrage kämen für dasselbe Teil ${esc(euro(r.anfrage))} heraus.</p>` : ''}
+    <div class="two-btn" style="grid-template-columns:1fr"><button class="ghost2 cy" data-a="asProduct" ${r ? '' : 'disabled'}>Als Produkt speichern</button></div>
+    <button class="toggle-row" data-a="details" ${r ? '' : 'disabled'}>Aufschlüsselung <span>${ui.details ? '▲' : '▼'}</span></button>
+    ${ui.details && r ? `<div class="bd">
+      ${row(`Filament inkl. ${P.ausschuss * 100} % Ausschuss (${fmtN(r.gramm)} g)`, euro(r.material))}
+      ${row(`Drucker ${fmtN(r.stunden)} h × ${euro(P.strom + P.verschleiss)} (Strom und Verschleiß)`, euro(r.maschine))}
+      ${r.handling > 0 ? row(`Handling ${r.teile} × ${euro(r.handlingStk)}`, euro(r.handling)) : ''}
+      ${r.verpackung > 0 ? row('Verpackung', euro(r.verpackung)) : ''}
+      ${r.design > 0 ? row(`Design ${fmtN(r.designMin)} min verteilt auf ${fmtN(r.absatz)} Verkäufe`, euro(r.design)) : ''}
+      ${row('Deine Kosten pro Stück', euro(r.kosten), 's')}
+      ${r.etsy ? row(`Etsy: ${fmtN(P.sortiment.etsy.prozent)} % von ${euro(r.preis + r.versandK)} + ${euro(P.sortiment.etsy.fix)}`, '− ' + euro(r.gebuehren)) : ''}
+      ${row('Gewinn pro Stück', euro(r.gewinn), 's')}
+      ${row('Gewinn pro Druckerstunde', euro(r.proH), 'sub')}
+      ${row(`Ziel: ${euro(r.zielH)} pro Druckerstunde, mindestens ${euro(r.zielMin)}`, euro(r.ziel), 'sub')}
+      <p class="note" style="margin-top:6px">${P.mwst}</p></div>` : ''}
+  </div>`;
+}
+
 /* ---------- Eingaben ---------- */
 const field = (label, key, val, unit, mode = 'decimal', ph = '0', p = null) =>
   `<div><span class="lbl">${label}</span><label class="inp${Number.isNaN(num(val)) ? ' bad' : ''}"><input inputmode="${mode}" autocomplete="off" placeholder="${ph}" value="${esc(val)}" data-k="${key}"${p != null ? ` data-p="${p}"` : ''} aria-label="${esc(label.replace(/<[^>]+>/g, ''))}"><span>${unit}</span></label></div>`;
@@ -1624,9 +1709,14 @@ function renderKalk() {
   const exl = extraList();
   const ctxA = kalkCtx ? kunde(kalkCtx.auftragId) : null;
   if (kalkCtx && !ctxA) kalkCtx = null;
-  k.innerHTML = `${ctxA ? `<div class="ctxbar"><p>Kalkulation für <b>${esc(ctxA.name || ctxA.email || 'Auftrag')}</b>${ctxA.anliegen ? ' · ' + esc(ctxA.anliegen) : ''}${kalkCtx.kalkId ? ' · bearbeitet gespeicherte Kalkulation' : ''}</p><button class="btn ghost sm" data-a="toOrder">Zum Auftrag</button><button class="btn ghost sm" data-a="unbind">Lösen</button></div>` : ''}<div class="res" id="kalkRes"></div>
+  const sort = istSortiment(); const s = sOf();
+  if (sort) calc.plates.forEach((p) => { p.teile = 1; });
+  const modusUmschalter = `<div class="modus" role="radiogroup" aria-label="Art der Kalkulation">
+    <button role="radio" aria-checked="${!sort}" data-a="modus" data-v="anfrage"><b>Einzelanfrage</b><small>Angebot für einen Kunden</small></button>
+    <button role="radio" aria-checked="${sort}" data-a="modus" data-v="sortiment"><b>Sortiment</b><small>Verkaufspreis für dein Produkt</small></button></div>`;
+  k.innerHTML = `${modusUmschalter}${ctxA && !sort ? `<div class="ctxbar"><p>Kalkulation für <b>${esc(ctxA.name || ctxA.email || 'Auftrag')}</b>${ctxA.anliegen ? ' · ' + esc(ctxA.anliegen) : ''}${kalkCtx.kalkId ? ' · bearbeitet gespeicherte Kalkulation' : ''}</p><button class="btn ghost sm" data-a="toOrder">Zum Auftrag</button><button class="btn ghost sm" data-a="unbind">Lösen</button></div>` : ''}<div class="res" id="kalkRes"></div>
   ${calc.plates.map((p, i) => `<section class="plate${solo ? '' : ' boxed'}">
-    <div class="plate-h"><label class="inp name-inp" style="flex:1"><input class="txt" autocomplete="off" placeholder="Teil ${i + 1} benennen, z. B. Halterung" value="${esc(p.name || '')}" data-k="name" data-p="${i}" aria-label="Name von Teil ${i + 1}"></label>${solo ? '' : `<button class="icon-round" data-a="delPlate" data-p="${i}" aria-label="Teil ${i + 1} entfernen">✕</button>`}</div>
+    <div class="plate-h"><label class="inp name-inp" style="flex:1"><input class="txt" autocomplete="off" placeholder="${sort ? (solo ? 'Produkt benennen, z. B. Parfümhalter' : `Bestandteil ${i + 1}, z. B. Deckel`) : `Teil ${i + 1} benennen, z. B. Halterung`}" value="${esc(p.name || '')}" data-k="name" data-p="${i}" aria-label="Name von Teil ${i + 1}"></label>${solo ? '' : `<button class="icon-round" data-a="delPlate" data-p="${i}" aria-label="Teil ${i + 1} entfernen">✕</button>`}</div>
     <div><span class="lbl">Material</span>${matPicker(p.mat1, 'mat1', i)}</div>
     ${p.mat1 === 'TPU' ? field('TPU-Preis', 'tpu1', p.tpu1, '€ / kg', 'decimal', 'z. B. 30', i) : ''}
     ${field('Gewicht pro Stück (inkl. Stützen)', 'g1', p.g1, 'g', 'decimal', '0', i)}
@@ -1637,16 +1727,28 @@ function renderKalk() {
       ${p.mat2 === 'TPU' ? field('TPU-Preis', 'tpu2', p.tpu2, '€ / kg', 'decimal', 'z. B. 30', i) : ''}
       <div class="grid2">${field('Gewicht', 'g2', p.g2, 'g', 'decimal', '0', i)}${field('AMS-Spülung', 'purge', p.purge, 'g', 'decimal', '0', i)}</div>
       <p class="note">Spülmenge zum Durchschnittspreis beider Materialien.</p></div>`}
-    <div><span class="lbl">Menge</span><div class="step-ctl qty"><button data-a="dec" data-f="mal" data-p="${i}" aria-label="Weniger">−</button><input inputmode="numeric" value="${p.mal}" data-k="mal" data-p="${i}" aria-label="Menge"><button data-a="inc" data-f="mal" data-p="${i}" aria-label="Mehr">+</button></div>
+    <div><span class="lbl">${sort ? 'Anzahl pro Produkt' : 'Menge'}</span><div class="step-ctl qty"><button data-a="dec" data-f="mal" data-p="${i}" aria-label="Weniger">−</button><input inputmode="numeric" value="${p.mal}" data-k="mal" data-p="${i}" aria-label="Menge"><button data-a="inc" data-f="mal" data-p="${i}" aria-label="Mehr">+</button></div>
       ${p.teile > 1 ? `<p class="note" style="margin-top:6px">Ältere Eingabe: ${p.teile} Teile pro Platte, wird mitgerechnet.</p>` : ''}</div>
   </section>`).join('')}
-  <button class="dash cy" data-a="addPlate">+ Weiteres Teil hinzufügen</button>
-  <p class="note" style="margin-top:-8px">Gewicht und Zeit für ein Stück eintragen. Die Menge multipliziert Material, Druckzeit und Handling. Nacharbeit trägst du für den ganzen Auftrag ein. Ihre Kosten werden anteilig nach Positionskosten in die Stückpreise eingerechnet.</p>
+  <button class="dash cy" data-a="addPlate">${sort ? '+ Weiteren Bestandteil hinzufügen' : '+ Weiteres Teil hinzufügen'}</button>
+  ${sort ? `<p class="note" style="margin-top:-8px">Gewicht und Druckzeit für ein Stück eintragen. Druckst du mehrere auf einer Platte, teile die Plattenzeit durch die Stückzahl. Weniger Druckzeit ist der größte Hebel für einen fairen Preis.</p>
+  <section class="box">
+    <b>Verkauf</b>
+    <div style="display:flex;flex-direction:column;gap:12px;margin-top:12px">
+      <div><span class="lbl">Wo verkaufst du?</span><div class="chips2" role="radiogroup" aria-label="Verkaufskanal"><button role="radio" aria-checked="${s.kanal !== 'etsy'}" data-a="kanal" data-v="direkt">Direkt</button><button role="radio" aria-checked="${s.kanal === 'etsy'}" data-a="kanal" data-v="etsy">Etsy</button></div></div>
+      ${s.kanal === 'etsy' ? `${field('Versand, den der Käufer zahlt', 's.versandK', s.versandK, '€', 'decimal', '0')}<p class="note" style="margin-top:-8px">Etsy nimmt ${fmtN(P.sortiment.etsy.prozent)} % auf Preis und Versand plus ${euro(P.sortiment.etsy.fix)} pro Verkauf (Transaktion, Zahlung, Einstellgebühr).</p>` : ''}
+      <div class="grid2">${field('Gewinn pro Druckerstunde', 's.gewinnH', s.gewinnH, '€ / h')}${field('Mindestgewinn pro Stück', 's.gewinnMin', s.gewinnMin, '€')}</div>
+      <div class="grid2">${field('Design einmalig', 's.design', s.design, 'min', 'numeric')}${field('Erwartete Verkäufe', 's.absatz', s.absatz, 'Stk.', 'numeric')}</div>
+      ${field('Handling pro Teil', 'handling', calc.handling ?? '0,5', '€')}
+      ${field('Dein Verkaufspreis', 's.preis', s.preis, '€', 'decimal', 'optional')}
+      <p class="note" style="margin-top:-8px">Leer lassen für den empfohlenen Preis. Trag einen eigenen Preis ein, z. B. was vergleichbare Produkte auf Etsy kosten, um deinen Gewinn dabei zu sehen.</p>
+    </div>
+  </section>` : `<p class="note" style="margin-top:-8px">Gewicht und Zeit für ein Stück eintragen. Die Menge multipliziert Material, Druckzeit und Handling. Nacharbeit trägst du für den ganzen Auftrag ein. Ihre Kosten werden anteilig nach Positionskosten in die Stückpreise eingerechnet.</p>
   <section class="box" id="posBox"></section>
   <div class="grid2">${field('Nacharbeit gesamt', 'nach', calc.nach, 'min', 'numeric')}${field('CAD-Konstruktion', 'cad', calc.cad, 'min', 'numeric')}</div>
-  <p class="note" style="margin-top:-8px">CAD ${euro(P.cad)} pro Stunde. Mengenrabatt ab 25 Teilen 10 %, ab 100 Teilen 20 %.</p>
+  <p class="note" style="margin-top:-8px">CAD ${euro(P.cad)} pro Stunde. Mengenrabatt ab 25 Teilen 10 %, ab 100 Teilen 20 %.</p>`}
 
-  <section class="box">
+  ${sort ? '' : `<section class="box">
     <button class="box-h" data-a="rates"><span><b>Marge und Sätze</b><small class="${changed ? 'chg' : ''}">Material +${esc(calc.mm || 0)} % · Maschine ${esc(calc.satz || 0)} € / h · Pauschale ${esc(calc.pausch || 0)} € · Handling ${esc(calc.handling ?? '0,5')} € · min. ${esc(calc.minStk ?? '2')} € / Teil</small></span><span>${ui.rates ? '▲' : '▼'}</span></button>
     ${ui.rates ? `<div style="display:flex;flex-direction:column;gap:12px;margin-top:12px">
       <div class="chips4" role="radiogroup" aria-label="Materialmarge">${P.margeVorlagen.map((v) => `<button role="radio" aria-checked="${num(calc.mm) === v}" data-a="mm" data-v="${v}">${v} %</button>`).join('')}</div>
@@ -1655,10 +1757,10 @@ function renderKalk() {
       <div class="grid2">${field('Handling pro Teil', 'handling', calc.handling ?? '0,5', '€')}${field('Mindestpreis pro Teil', 'minStk', calc.minStk ?? '2', '€')}</div>
       ${field('Stundensatz Nacharbeit', 'arbeit', calc.arbeit ?? String(P.arbeit), '€ / h')}
       <button class="linkbtn" data-a="resetRates">Auf Standard zurücksetzen</button></div>` : ''}
-  </section>
+  </section>`}
 
   <section class="box">
-    <div class="box-h"><b>Versand und Verpackung <small style="display:inline">ohne Marge</small></b><button class="linkbtn" style="text-decoration:none;color:var(--cyan)" data-a="editEx">${ui.editEx ? 'Fertig' : 'Bearbeiten'}</button></div>
+    <div class="box-h"><b>${sort ? 'Verpackung pro Stück' : 'Versand und Verpackung'} <small style="display:inline">ohne Marge</small></b><button class="linkbtn" style="text-decoration:none;color:var(--cyan)" data-a="editEx">${ui.editEx ? 'Fertig' : 'Bearbeiten'}</button></div>
     ${!ui.editEx ? `<div style="margin-top:6px">${exl.map((e) => { const q = calc.extras[e.id] || 0; return `<div class="ex"><div class="nm"><b>${esc(e.name)}</b><small class="${e.preis > 0 ? '' : 'miss'}">${e.preis > 0 ? esc(euro(e.preis)) : 'Preis fehlt'}</small></div>
       <div class="step-ctl" style="height:42px;width:126px"><button data-a="exDec" data-id="${esc(e.id)}" aria-label="${esc(e.name)} weniger">−</button><b>${q}</b><button data-a="exInc" data-id="${esc(e.id)}" aria-label="${esc(e.name)} mehr">+</button></div></div>`; }).join('')}</div>`
     : `<div style="display:flex;flex-direction:column;gap:8px;margin-top:10px">${exl.map((e, i) => `<div class="ex-edit"><input value="${esc(e.name)}" data-ex="name" data-i="${i}" aria-label="Bezeichnung"><input value="${e.preis ? String(e.preis).replace('.', ',') : ''}" inputmode="decimal" placeholder="0 €" data-ex="preis" data-i="${i}" aria-label="Preis"><button class="icon-round" data-a="exDel" data-i="${i}" aria-label="Löschen">✕</button></div>`).join('')}
@@ -1691,6 +1793,7 @@ function onKalkInput(e) {
     renderResult(); return;
   }
   const k = t.dataset.k; if (!k) return;
+  if (k.startsWith('s.')) { sOf()[k.slice(2)] = t.value; t.closest('.inp')?.classList.toggle('bad', Number.isNaN(num(t.value))); renderResult(); return; }
   if (t.dataset.p != null) calc.plates[+t.dataset.p][k] = k === 'mal' ? Math.max(1, Math.floor(num(t.value) || 1)) : t.value; else calc[k] = t.value;
   if (k !== 'name') t.closest('.inp')?.classList.toggle('bad', Number.isNaN(num(t.value)));
   renderResult();
@@ -1700,8 +1803,11 @@ async function onKalkClick(e) {
   const p = b.dataset.p != null ? +b.dataset.p : null;
   if (b.dataset.mat) { calc.plates[p][b.dataset.k] = b.dataset.mat; return renderKalk(); }
   const r = compute();
+  const rs = istSortiment() ? computeSortiment() : null;
   switch (b.dataset.a) {
-    case 'copyPrice': if (r && await copyText(euro(r.gesamt))) flash(b, 'Kopiert'); return;
+    case 'modus': calc.modus = b.dataset.v === 'sortiment' ? 'sortiment' : 'anfrage'; ui.details = false; return renderKalk();
+    case 'kanal': sOf().kanal = b.dataset.v === 'etsy' ? 'etsy' : 'direkt'; return renderKalk();
+    case 'copyPrice': if (istSortiment()) { if (rs && await copyText(euro(rs.preis))) flash(b, 'Kopiert'); return; } if (r && await copyText(euro(r.gesamt))) flash(b, 'Kopiert'); return;
     case 'copyPos': if (r && await copyText(positionsText(r))) flash(b, 'Kopiert'); return;
     case 'copyOffer': if (r && await copyText(offerText(r))) flash(b, 'Kopiert'); return;
     case 'shareOffer': if (r) openKalkSend(r); return;
@@ -1711,7 +1817,14 @@ async function onKalkClick(e) {
       await kalkAmAuftragSpeichern(id, r, b); return;
     }
     case 'toOrder': if (kalkCtx) openAuftrag(kalkCtx.auftragId, 'kalk'); return;
-    case 'asProduct': if (r) { const n = Math.max(1, r.teile || 1); openProdukt(null, { preis: Math.round(r.gesamt / n * 100) / 100, material: [...new Set(calc.plates.map((p) => p.mat1).filter(Boolean))].join(', '), notiz: `Aus Kalkulation vom ${stamp()}: ${euro(r.gesamt)} für ${n} Teil${n === 1 ? '' : 'e'}` }); } return;
+    case 'asProduct': if (istSortiment()) {
+      if (!rs) return;
+      const mats = [...new Set(calc.plates.flatMap((q) => (q.multi ? [q.mat1, q.mat2] : [q.mat1])))].join(', ');
+      const name = calc.plates.length === 1 ? (calc.plates[0].name || '').trim() : '';
+      openProdukt(null, { name, preis: rs.preis, material: mats, kalk: JSON.parse(JSON.stringify(calc)),
+        notiz: `Sortimentspreis vom ${stamp()}${rs.etsy ? ' (Etsy)' : ''}: ${fmtN(rs.gramm)} g, ${fmtN(rs.stunden)} h Druck. Kosten ${euro(rs.kosten)}, Gewinn ${euro(rs.gewinn)} pro Stück (${euro(rs.proH)} pro Druckerstunde).` });
+      return;
+    } if (r) { const n = Math.max(1, r.teile || 1); openProdukt(null, { preis: Math.round(r.gesamt / n * 100) / 100, material: [...new Set(calc.plates.map((p) => p.mat1).filter(Boolean))].join(', '), notiz: `Aus Kalkulation vom ${stamp()}: ${euro(r.gesamt)} für ${n} Teil${n === 1 ? '' : 'e'}` }); } return;
     case 'unbind': kalkCtx = null; return renderKalk();
     case 'details': ui.details = !ui.details; return renderResult();
     case 'rates': ui.rates = !ui.rates; return renderKalk();
@@ -1733,10 +1846,10 @@ async function onKalkClick(e) {
     case 'save': {
       if (!r) { toast('Bitte erst Gewicht und Druckzeit eingeben.', true); return; }
       const mats = [...new Set(calc.plates.flatMap((q) => (q.multi ? [q.mat1, q.mat2] : [q.mat1])))].join(' + ');
-      const info = `${mats} · ${fmtN(r.gramm)} g · ${fmtN(r.stunden)} h${calc.plates.length > 1 ? ` · ${calc.plates.length} Teile-Arten` : ''}${r.teile > 1 ? ` · ${r.teile} Stk.` : ''}`;
+      const info = `${istSortiment() ? 'Sortiment · ' : ''}${mats} · ${fmtN(r.gramm)} g · ${fmtN(r.stunden)} h${calc.plates.length > 1 ? ` · ${calc.plates.length} Teile-Arten` : ''}${r.teile > 1 ? ` · ${r.teile} Stk.` : ''}`;
       const id = 'h' + Date.now().toString(36);
       try {
-        await api(DB, { op: 'set', path: 'kalkverlauf/' + id, data: { ts: Date.now(), label: ui.label.trim(), info, gesamt: r.gesamt, inputs: JSON.parse(JSON.stringify(calc)) } });
+        await api(DB, { op: 'set', path: 'kalkverlauf/' + id, data: { ts: Date.now(), label: ui.label.trim(), info, gesamt: istSortiment() && rs ? rs.preis : r.gesamt, inputs: JSON.parse(JSON.stringify(calc)) } });
         ui.label = ''; await loadHist();
         for (const old of kalkHist.slice(20)) await api(DB, { op: 'delete', path: 'kalkverlauf/' + old.id });
         if (kalkHist.length > 20) await loadHist();
@@ -1765,6 +1878,7 @@ function kalkFuerAuftrag(auftragId, kalkId) {
   kalkCtx = { auftragId, kalkId: kalkId || '' };
   const k = kalkId ? (a.kalkulationen || []).find((x) => x.id === kalkId) : null;
   calc = k?.inputs ? { ...emptyCalc(), ...JSON.parse(JSON.stringify(k.inputs)) } : emptyCalc();
+  calc.modus = 'anfrage';
   ui.label = k?.label || a.anliegen || '';
   if ($('auftragDlg').open) $('auftragDlg').close();
   go('kalk');

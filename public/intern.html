@@ -424,6 +424,16 @@ dialog.wide{width:min(1040px,calc(100% - 24px));height:min(860px,calc(100dvh - 2
 .box-h b{font-weight:600}
 .box-h small{display:block;font-size:.82rem;color:var(--subtle)}
 .box-h small.chg{color:var(--cyan)}
+.modus{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border-radius:18px;background:var(--surface-3)}
+.modus button{border:0;background:none;border-radius:14px;padding:9px 10px;text-align:left;display:flex;flex-direction:column;gap:1px;transition:background-color .18s var(--ease),box-shadow .18s var(--ease)}
+.modus button b{font-weight:600;font-size:.95rem}
+.modus button small{font-size:.76rem;color:var(--muted)}
+.modus button[aria-checked="true"]{background:var(--surface);box-shadow:var(--shadow)}
+.modus button[aria-checked="true"] b{color:var(--cyan)}
+.chips2{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+.chips2 button{height:46px;border-radius:14px;border:1px solid rgba(17,28,46,0.12);background:none;font-weight:600}
+.chips2 button[aria-checked="true"]{background:var(--cyan);border-color:var(--cyan);color:var(--ink)}
+.warn-note{font-size:.85rem;color:var(--warn);margin-top:8px}
 .chips4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
 .chips4 button{height:46px;border-radius:14px;border:1px solid rgba(17,28,46,0.12);background:none;font-weight:600}
 .chips4 button[aria-checked="true"]{background:var(--cyan);border-color:var(--cyan);color:var(--ink)}
