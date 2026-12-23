@@ -63,7 +63,7 @@ function druckerMit(material, farbe) {
 /* ===================== Hülle ===================== */
 function render() {
   const box = $('v-werkstatt'); if (!box) return;
-  const tabs = [['teile', 'Teile', teile().filter((t) => offen(t) > 0).length], ['platten', 'Platten', aktivePlatten().filter((p) => p.status !== 'druckt').length], ['drucker', 'Drucker', (W.live.drucker || []).filter((d) => d.zustand === 'druckt').length], ['filament', 'Filament', null]];
+  const tabs = [['teile', 'Teile', teile().filter((t) => offen(t) > 0).length], ['platten', 'Platten', aktivePlatten().filter((p) => p.status !== 'druckt').length], ['drucker', 'Drucker', (W.live.drucker || []).filter((d) => d.zustand === 'druckt').length], ['filament', 'Filament', null], ['verlosung', 'Verlosung', verlosungen().filter((v) => verlStand(v).offen).length]];
   box.innerHTML = `<div class="wk">
     <header class="wk-kopf"><h1>Werkstatt</h1>
       <nav class="wk-tabs" aria-label="Werkstatt">${tabs.map(([id, l, n], i) => `<button data-wtab="${id}" ${W.tab === id ? 'aria-current="page"' : ''}>${i < 3 ? `<i>${i + 1}</i>` : ''}${l}${n ? `<span>${n}</span>` : ''}</button>`).join('')}</nav>
@@ -76,6 +76,7 @@ function inhalt() {
   if (W.tab === 'teile') renderTeile(box);
   else if (W.tab === 'platten') renderPlatten(box);
   else if (W.tab === 'drucker') renderDrucker(box);
+  else if (W.tab === 'verlosung') renderVerlosung(box);
   else renderFilament(box);
   steuern();
 }
@@ -603,6 +604,128 @@ function steuern() {
 }
 document.addEventListener('visibilitychange', steuern);
 
+/* ===================== Verlosung (TikTok: Idee aus den Kommentaren drucken und verlosen) ===================== */
+const SEITE = 'https://www.layer-form.de';
+const ABSENDER = 'LayerForm · Benjamin Ridel · Ludwig-Bechstein-Weg 25a · 22941 Bargteheide';
+const VERPACKUNG = 0.3, FILAMENT_KG = 15; // € (wie im Kalkulator: PLA 15 € pro kg, 10 % Ausschuss)
+const verlosungen = () => [...(S.verlosungen || [])].sort((a, b) => String(b.angelegt || '').localeCompare(String(a.angelegt || '')));
+const euro = (v) => `${zahl(v, 2)} €`;
+const verlKosten = (v) => (Number(v.gramm) || 0) / 1000 * FILAMENT_KG * 1.1 + VERPACKUNG + (Number(v.versand) || 0);
+const neuerCode = () => { const z = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; const a = crypto.getRandomValues(new Uint8Array(8)); return [...a].map((n) => z[n % z.length]).join(''); };
+const gewinnLink = (v) => `${SEITE}/gewinn/${v.code}`;
+const dmText = (v) => `Glückwunsch, du hast ${v.titel ? `„${v.titel}“` : 'die Verlosung'} gewonnen! Trag hier bitte deine Versandadresse ein, dann schicke ich dir den Druck kostenlos zu: ${gewinnLink(v)}`;
+function verlStand(v) {
+  const a = v.auftragId ? S.kunden.find((x) => x.id === v.auftragId) : null;
+  const p = v.platte ? S.drucke.find((x) => x.id === v.platte) : null;
+  if (a && ['abgeschlossen'].includes(a.status)) return { text: 'versendet', cls: 'ok', schritt: 4, a, p, offen: false };
+  if (a) return { text: 'Adresse da, bitte versenden', cls: 'cy', schritt: 3, a, p, offen: true };
+  if (v.code) return { text: 'wartet auf Adresse', cls: '', schritt: 2, a, p, offen: true };
+  if (p?.status === 'druckt') return { text: 'druckt', cls: 'ok', schritt: 1, a, p, offen: true };
+  if (p?.status === 'fertig') return { text: 'gedruckt, Gewinner ziehen', cls: 'cy', schritt: 1, a, p, offen: true };
+  return { text: p ? 'geplant' : 'Idee ausgewählt', cls: '', schritt: 0, a, p, offen: true };
+}
+function renderVerlosung(box) {
+  const liste = verlosungen();
+  const monat = new Date().toISOString().slice(0, 7);
+  const imMonat = liste.filter((v) => String(v.angelegt || '').slice(0, 7) === monat);
+  const kostenMonat = imMonat.reduce((n, v) => n + verlKosten(v), 0);
+  const budget = Number(S.meta?.verlosung?.budget) || 30;
+  const karte = (v) => {
+    const st = verlStand(v);
+    const live = v.live ? `<span class="chip ${st.p?.status === 'druckt' ? 'ok' : 'cy'}">${st.p?.status === 'druckt' ? 'live auf /live' : 'auf /live angekündigt'}</span>` : '';
+    let schritt = '';
+    if (st.schritt <= 1) schritt = `<div class="wk-verl-ziehen">
+        <label class="fld">Kommentare im Video<input type="number" min="1" max="100000" data-vz="${esc(v.id)}" placeholder="z. B. 214"></label>
+        <button class="btn ghost sm" data-wv="zahl">Zufallszahl</button><b class="wk-zufall" data-zufall="${esc(v.id)}"></b>
+        <label class="fld">Gewinner auf TikTok<input data-vg="${esc(v.id)}" value="${esc(v.gewinner || '')}" placeholder="@name"></label>
+        <button class="btn sm" data-wv="link">Gewinner-Link erzeugen</button></div>`;
+    else if (st.schritt === 2) schritt = `<div class="wk-verl-link"><p>Schick ${v.gewinner ? `<b>${esc(v.gewinner)}</b>` : 'dem Gewinner'} diese Nachricht auf TikTok:</p>
+        <blockquote>${esc(dmText(v))}</blockquote>
+        <span class="actions"><button class="btn sm" data-wv="dm">Nachricht kopieren</button><button class="btn ghost sm" data-wv="neuLink">Anderer Gewinner</button></span></div>`;
+    else if (st.schritt === 3) schritt = `<div class="wk-verl-link"><p><b>${esc(st.a.name || '')}</b>, ${esc(st.a.adresse || '')}</p>
+        <span class="actions"><button class="btn sm" data-wv="etikett">Etikett drucken</button><button class="btn ghost sm" data-wv="auftrag">Zum Auftrag</button></span>
+        <p class="note">Nach dem Versand im Auftrag auf „Versendet“ klicken und die Sendungsnummer in die Versand-Mail eintragen.</p></div>`;
+    else schritt = `<p class="note">Versendet an ${esc(st.a?.name || '')}. <button class="linkbtn" data-wv="auftrag">Auftrag öffnen</button></p>`;
+    return `<article class="wk-verl" data-verl="${esc(v.id)}">
+      <div class="wk-verl-kopf"><div><h3>${esc(v.titel || 'Verlosung')}</h3><p class="note">${v.ideeVon ? `Idee von ${esc(v.ideeVon)} · ` : ''}${st.p ? esc(st.p.name || 'Platte') : 'keine Platte verknüpft'} · Kosten ≈ ${euro(verlKosten(v))}</p></div>
+        <span class="actions"><span class="chip ${st.cls}">${esc(st.text)}</span>${live}<button class="btn ghost sm" data-wv="bearbeiten">Bearbeiten</button></span></div>
+      ${schritt}
+    </article>`;
+  };
+  box.innerHTML = `
+    <div class="wk-leiste"><p class="wk-hinweis">Idee mit den meisten Likes auswählen, drucken, verlosen. Diesen Monat: ${imMonat.length} ${imMonat.length === 1 ? 'Verlosung' : 'Verlosungen'}, ≈ ${euro(kostenMonat)} von ${euro(budget)} Budget${kostenMonat > budget ? ' <b class="warn-t">Budget überschritten</b>' : ''}.</p>
+      <a class="btn ghost sm" href="/live" target="_blank" rel="noopener">Live-Seite</a><button class="btn sm" data-wv="neu">Neue Verlosung</button></div>
+    ${liste.length ? `<div class="wk-verls">${liste.map(karte).join('')}</div>` : '<p class="empty">Noch keine Verlosung. Wähl unter deinem letzten TikTok die Idee mit den meisten Likes aus und leg sie hier an. Die Teile dafür planst du wie immer unter Teile und Platten.</p>'}
+    <p class="wk-hinweis klein">Ist eine Verlosung als live markiert, zeigt layer-form.de/live während des Drucks das Kamerabild ihrer Platte. Den Gewinner-Link öffnet nur, wer ihn von dir bekommt.</p>`;
+}
+function verlosungDialog(id) {
+  const v = id ? S.verlosungen.find((x) => x.id === id) : { versand: 4, live: true };
+  if (!v) return;
+  const pl = platten().filter((p) => ['geplant', 'wartend', 'druckt'].includes(p.status) || p.id === v.platte).concat(platten().filter((p) => p.status === 'fertig' && p.id !== v.platte).slice(-8).reverse());
+  const budget = Number(S.meta?.verlosung?.budget) || 30;
+  $('wkBox').innerHTML = `<div class="dlg-head"><div class="ttl"><h2>${id ? esc(v.titel || 'Verlosung') : 'Neue Verlosung'}</h2><p>Idee aus den TikTok-Kommentaren</p></div><button class="icon-btn" data-wd="zu" aria-label="Schließen">${I.ICON.x}</button></div>
+  <div class="dlg-body"><form class="form" id="wkVerlForm">
+    <label class="fld full">Was wird gedruckt?<input name="titel" value="${esc(v.titel || '')}" required maxlength="80" placeholder="z. B. Kopfhörerhalter für den Schreibtisch"></label>
+    <label class="fld">Idee von<input name="ideeVon" value="${esc(v.ideeVon || '')}" maxlength="40" placeholder="@name auf TikTok"></label>
+    <label class="fld">Platte<select name="platte"><option value="">– später –</option>${pl.map((p) => `<option value="${esc(p.id)}" data-g="${Number(p.gramm) || 0}" ${p.id === v.platte ? 'selected' : ''}>${esc(p.name || 'Platte')} (${esc(p.status)})</option>`).join('')}</select></label>
+    <label class="fld">Filament für den Gewinn<input name="gramm" type="number" min="0" max="2000" step="1" value="${esc(v.gramm ?? '')}" placeholder="g"></label>
+    <label class="fld">Versandkosten<input name="versand" inputmode="decimal" value="${esc(String(v.versand ?? 4).replace('.', ','))}"></label>
+    <label class="toggle full"><input type="checkbox" name="live" ${v.live ? 'checked' : ''}> Auf layer-form.de/live zeigen (Kamerabild nur während diese Platte druckt)</label>
+    <label class="fld">Monatsbudget für alle Verlosungen<input name="budget" inputmode="decimal" value="${esc(String(budget).replace('.', ','))}"></label>
+    <div class="full actions" style="justify-content:space-between">${id ? '<button type="button" class="btn danger" data-wd="verlWeg">Löschen</button>' : '<span></span>'}<button class="btn">${id ? 'Speichern' : 'Anlegen'}</button></div>
+  </form></div>`;
+  W.offen = { art: 'verlosung', id: id || '' };
+  I.openDialog($('wkDlg'));
+}
+async function verlosungSpeichern(f) {
+  const n = (x) => Number(String(x || '').replace(',', '.')) || 0;
+  const d = { titel: f.titel.value.trim(), ideeVon: f.ideeVon.value.trim(), platte: f.platte.value, gramm: n(f.gramm.value), versand: n(f.versand.value), live: f.live.checked };
+  if (!d.titel) { toast('Bitte eintragen, was gedruckt wird.', true); return; }
+  const id = W.offen.id || uid('v');
+  // nur eine Verlosung zur Zeit auf der Live-Seite
+  if (d.live) for (const x of S.verlosungen.filter((y) => y.live && y.id !== id)) await patch('verlosungen', x.id, { live: false });
+  if (W.offen.id) await patch('verlosungen', id, d);
+  else await put('verlosungen', id, { ...d, status: 'offen', angelegt: new Date().toISOString() });
+  const b = n(f.budget.value); if (b > 0 && b !== (Number(S.meta?.verlosung?.budget) || 30)) await put('meta', 'verlosung', { budget: b });
+  const warNeu = !W.offen.id; $('wkDlg').close(); toast(warNeu ? 'Verlosung angelegt' : 'Gespeichert');
+}
+function etikettDrucken(a) {
+  const q = a.anfrage || {};
+  const zeilen = q.strasse ? [a.name, q.strasse, `${q.plz || ''} ${q.ort || ''}`.trim()] : [a.name, ...String(a.adresse || '').split(/,\s*/)];
+  const w = window.open('', '_blank', 'width=520,height=420');
+  if (!w) { toast('Bitte Pop-ups für das Etikett erlauben.', true); return; }
+  w.document.write(`<!DOCTYPE html><html lang="de"><head><meta charset="utf-8"><title>Etikett ${esc(a.name || '')}</title><style>
+    @page{size:100mm 62mm;margin:0}body{margin:0;font-family:Arial,Helvetica,sans-serif}
+    .e{width:100mm;height:62mm;box-sizing:border-box;padding:5mm 6mm;display:flex;flex-direction:column;justify-content:space-between}
+    .a{font-size:7pt;color:#333;border-bottom:.3mm solid #333;padding-bottom:1mm}.z{font-size:13pt;line-height:1.35}.z b{font-size:14pt}
+  </style></head><body><div class="e"><div class="a">${esc(ABSENDER)}</div><div class="z">${zeilen.filter(Boolean).map((z, i) => (i ? esc(z) : `<b>${esc(z)}</b>`)).join('<br>')}</div><div></div></div></body></html>`);
+  w.document.close(); w.focus(); setTimeout(() => w.print(), 200);
+}
+async function verlosungKlick(t) {
+  const wv = t.closest('[data-wv]')?.dataset.wv; if (!wv) return false;
+  if (wv === 'neu') { verlosungDialog(null); return true; }
+  const v = S.verlosungen.find((x) => x.id === t.closest('[data-verl]')?.dataset.verl); if (!v) return true;
+  const karte = t.closest('[data-verl]');
+  if (wv === 'bearbeiten') verlosungDialog(v.id);
+  else if (wv === 'zahl') {
+    const n = Math.floor(Number(karte.querySelector('[data-vz]').value) || 0);
+    if (n < 1) { toast('Erst eintragen, wie viele Kommentare das Video hat.', true); return true; }
+    const z = 1 + (crypto.getRandomValues(new Uint32Array(1))[0] % n);
+    karte.querySelector('[data-zufall]').textContent = `Kommentar Nr. ${z}`;
+  } else if (wv === 'link') {
+    const g = karte.querySelector('[data-vg]').value.trim();
+    if (!g) { toast('Bitte den TikTok-Namen des Gewinners eintragen.', true); return true; }
+    await patch('verlosungen', v.id, { gewinner: g, code: neuerCode(), status: 'gezogen', gezogen: new Date().toISOString() });
+    toast('Gewinner-Link erzeugt');
+  } else if (wv === 'neuLink') {
+    if (!confirm('Den alten Link ungültig machen und einen neuen Gewinner ziehen?')) return true;
+    await patch('verlosungen', v.id, { code: '', gewinner: '', status: 'offen' });
+  } else if (wv === 'dm') { if (await I.copyText(dmText(v))) toast('Nachricht kopiert. In TikTok einfügen.'); }
+  else if (wv === 'etikett') { const a = S.kunden.find((x) => x.id === v.auftragId); if (a) etikettDrucken(a); }
+  else if (wv === 'auftrag') { if (v.auftragId) I.openAuftrag(v.auftragId); }
+  return true;
+}
+
 /* ===================== Bedienung ===================== */
 const ansicht = $('v-werkstatt');
 ansicht.addEventListener('click', async (e) => {
@@ -611,6 +734,7 @@ ansicht.addEventListener('click', async (e) => {
   const wf = t.closest('[data-wf]'); if (wf) { W.filter = wf.dataset.wf; inhalt(); return; }
   const wft = t.closest('[data-wft]'); if (wft) { W.filTyp = wft.dataset.wft; inhalt(); return; }
   const sel = t.closest('[data-sel]'); if (sel) { if (sel.checked) W.auswahl.add(sel.dataset.sel); else W.auswahl.delete(sel.dataset.sel); inhalt(); return; }
+  try { if (await verlosungKlick(t)) return; } catch (err) { toast(errMsg(err), true); return; }
   const wa = t.closest('[data-wa]')?.dataset.wa;
   try {
     if (wa === 'alle') { const ids = [...ansicht.querySelectorAll('[data-sel]')].map((x) => x.dataset.sel); const an = t.checked; ids.forEach((id) => (an ? W.auswahl.add(id) : W.auswahl.delete(id))); inhalt(); return; }
@@ -681,6 +805,7 @@ async function teilLoeschen(id) {
 }
 
 const box = $('wkBox');
+box.addEventListener('change', (e) => { const f = e.target.form; if (f?.id === 'wkVerlForm' && e.target.name === 'platte' && !f.gramm.value) { const g = Number(e.target.selectedOptions[0]?.dataset.g) || 0; if (g) f.gramm.value = Math.round(g); } });
 box.addEventListener('click', async (e) => {
   const t = e.target;
   const fb = t.closest('[data-fb]'); if (fb) { const [typ, farbe] = fb.dataset.fb.split('|'); const f = $('wkTeilForm'); f.material.value = typ; f.farbe.value = farbe.toLowerCase(); box.querySelectorAll('.wk-fb').forEach((b) => b.classList.toggle('an', b === fb)); return; }
@@ -690,13 +815,14 @@ box.addEventListener('click', async (e) => {
     if (a === 'zu') $('wkDlg').close();
     else if (a === 'teilWeg') { if (confirm('Teil löschen?')) { await teilLoeschen(W.offen.id); $('wkDlg').close(); toast('Gelöscht'); } }
     else if (a === 'auftrag') { const id = S.teile.find((x) => x.id === W.offen.id)?.auftragId; $('wkDlg').close(); if (id) setTimeout(() => I.openAuftrag(id), 50); }
+    else if (a === 'verlWeg') { if (confirm('Verlosung löschen? Ein schon verschickter Gewinner-Link wird ungültig.')) { await remove('verlosungen', W.offen.id); $('wkDlg').close(); toast('Gelöscht'); } }
     else if (a === 'neuAnordnen') neuAnordnen();
     else if (a === 'plattenSpeichern') await plattenSpeichern();
   } catch (err) { toast(errMsg(err), true); }
 });
 box.addEventListener('submit', async (e) => {
   e.preventDefault(); const f = e.target; const btn = f.querySelector('button:not([type=button])'); if (btn) btn.disabled = true;
-  try { if (f.id === 'wkTeilForm') await teilSpeichern(f); else if (f.id === 'wkFertigForm') await fertigSpeichern(f); }
+  try { if (f.id === 'wkTeilForm') await teilSpeichern(f); else if (f.id === 'wkFertigForm') await fertigSpeichern(f); else if (f.id === 'wkVerlForm') await verlosungSpeichern(f); }
   catch (err) { toast(errMsg(err), true); } finally { if (btn) btn.disabled = false; }
 });
 $('wkDlg').addEventListener('close', () => { W.offen = null; if (I.aktuelleAnsicht() === 'werkstatt') inhalt(); });
@@ -704,7 +830,7 @@ $('wkDlg').addEventListener('close', () => { W.offen = null; if (I.aktuelleAnsic
 /* ===================== Anbindung an intern.js ===================== */
 window.LFWerkstatt = {
   render() { if (!$('wkInhalt')) render(); else if (!$('wkDlg').open) { const ae = document.activeElement; if (!(ae && $('v-werkstatt').contains(ae) && /INPUT|TEXTAREA/.test(ae.tagName) && ae.type !== 'checkbox')) render(); } },
-  geaendert(cols) { if (cols.includes('drucke')) fertigeAnrechnen(); },
+  geaendert(cols) { if (cols.includes('drucke')) fertigeAnrechnen(); if (I.aktuelleAnsicht() === 'werkstatt' && W.tab === 'verlosung' && cols.some((c) => ['verlosungen', 'kunden', 'drucke'].includes(c)) && !$('wkDlg').open) { const ae = document.activeElement; if (!(ae && /INPUT/.test(ae.tagName) && $('v-werkstatt').contains(ae))) inhalt(); } },
   sichtbar() { steuern(); if (I.aktuelleAnsicht() === 'werkstatt') liveHolen(); },
 };
 if (I.aktuelleAnsicht() === 'werkstatt' && S.loaded) { render(); liveHolen(); }

@@ -95,7 +95,7 @@ async function apiGet(path) {
 }
 function setOnline(ok) { const d = $('syncDot'); if (!d) return; d.classList.toggle('off', !ok); d.title = ok ? 'Verbunden' : 'Keine Verbindung'; }
 const DB = '/api/intern/db';
-const S = { kunden: [], kontakte: [], aufgaben: [], produkte: [], teile: [], drucke: [], meta: {}, kalkverlauf: [], rev: null, loaded: false };
+const S = { kunden: [], kontakte: [], aufgaben: [], produkte: [], teile: [], drucke: [], verlosungen: [], meta: {}, kalkverlauf: [], rev: null, loaded: false };
 async function loadCol(col) { const r = await api(DB, { op: 'list', path: col }); return (r.docs || []).map((d) => ({ ...d.data, id: d.id })); }
 function migrate(list) {
   for (const c of list) if (LEGACY[c.status]) c.status = LEGACY[c.status];
@@ -106,7 +106,7 @@ async function sync(force = false) {
   if (syncing) return syncing;
   syncing = (async () => {
     const { rev } = await api(DB, { op: 'rev' });
-    const cols = ['kunden', 'kontakte', 'aufgaben', 'produkte', 'teile', 'drucke', 'meta'];
+    const cols = ['kunden', 'kontakte', 'aufgaben', 'produkte', 'teile', 'drucke', 'verlosungen', 'meta'];
     const changed = cols.filter((c) => force || !S.rev || String(rev[c] ?? '0') !== String(S.rev[c] ?? '0'));
     if (!changed.length && S.loaded) return false;
     const results = await Promise.all(changed.map(loadCol));
@@ -274,7 +274,7 @@ $('menu').onclick = async (e) => {
 };
 async function exportData() {
   const sammlungen = {};
-  for (const c of ['kunden', 'kontakte', 'aufgaben', 'produkte', 'lager', 'teile', 'drucke', 'kalkverlauf', 'meta']) sammlungen[c] = (await loadCol(c)).map(({ id, ...data }) => ({ id, data }));
+  for (const c of ['kunden', 'kontakte', 'aufgaben', 'produkte', 'lager', 'teile', 'drucke', 'verlosungen', 'kalkverlauf', 'meta']) sammlungen[c] = (await loadCol(c)).map(({ id, ...data }) => ({ id, data }));
   const blob = new Blob([JSON.stringify({ quelle: 'LayerForm intern', erstellt: new Date().toISOString(), sammlungen }, null, 1)], { type: 'application/json' });
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
   a.download = `layerform-intern-${todayStr()}.json`; document.body.append(a); a.click(); a.remove();
@@ -283,7 +283,7 @@ async function exportData() {
 $('importFile').onchange = async (e) => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;
   let j; try { j = JSON.parse(await f.text()); } catch { toast('Die Datei ist kein gültiges JSON.', true); return; }
-  const cols = j.sammlungen || j; const allowed = ['kunden', 'kontakte', 'aufgaben', 'produkte', 'lager', 'teile', 'drucke', 'kalkverlauf', 'meta', 'posteingang'];
+  const cols = j.sammlungen || j; const allowed = ['kunden', 'kontakte', 'aufgaben', 'produkte', 'lager', 'teile', 'drucke', 'verlosungen', 'kalkverlauf', 'meta', 'posteingang'];
   const items = allowed.flatMap((c) => (Array.isArray(cols[c]) ? cols[c] : []).map((x) => ({ c, ...x }))).filter((x) => x.id && x.data);
   if (!items.length) { toast('In der Datei wurden keine Daten gefunden.', true); return; }
   if (!confirm(`${items.length} Einträge importieren? Vorhandene Einträge mit gleicher ID werden überschrieben.`)) return;
@@ -1952,7 +1952,7 @@ async function kalkSendSpeichern(f) {
 }
 
 /* Schnittstelle für /werkstatt.js */
-window.LFI = { S, esc, toast, errMsg, uid, put, patch, remove, api, apiGet, sync, norm, parseNum, dmyhm, ICON, openDialog, ladeBlob, openAuftrag, aktuelleAnsicht: () => view };
+window.LFI = { S, esc, toast, copyText, errMsg, uid, put, patch, remove, api, apiGet, sync, norm, parseNum, dmyhm, ICON, openDialog, ladeBlob, openAuftrag, aktuelleAnsicht: () => view };
 
 /* ===================== Start ===================== */
 let pollTimer = null;

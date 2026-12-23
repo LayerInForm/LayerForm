@@ -1,4 +1,5 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
+import { LIVE, ZUSCHAUER, camKey } from '../_lib/live.js';
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { db, fail, requireAuth, sameOrigin } from '../_lib/intern.js';
 import { alle, holen, speichern } from '../_lib/crm.js';
@@ -15,8 +16,7 @@ import { BambuFehler, ROH, anmelden, kontoHolen, lagerZuBambu, mitCode, neuerCod
  *             { aktion:'abzug', jobId?, drucker, posten:[{spule|slot, gramm}] }
  *  GET  (CRM) → { zeit, drucker, filament }   ?kamera=<id> → { bild, zeit }
  */
-const LIVE = 'lf:live:status', ZUSCHAUER = 'lf:live:viewer', FILAMENT = 'lf:live:filament', AUFTRAEGE = 'lf:live:auftraege', JETZT = 'lf:live:filamentJetzt', ANGELEGT = 'lf:bambu:lagerAngelegt';
-const camKey = (id: string) => 'lf:live:cam:' + createHash('sha1').update(id).digest('hex').slice(0, 16);
+const FILAMENT = 'lf:live:filament', AUFTRAEGE = 'lf:live:auftraege', JETZT = 'lf:live:filamentJetzt', ANGELEGT = 'lf:bambu:lagerAngelegt';
 const ZUSTAENDE = new Set(['frei', 'druckt', 'pause', 'fertig', 'fehler', 'offline', 'vorbereitung']);
 
 type Posten = { slot?: string; uuid?: string; spule?: string; typ?: string; farbe?: string; gramm: number };
