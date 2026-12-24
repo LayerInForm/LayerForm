@@ -5,7 +5,8 @@
  * und den Filamentbestand aus dem Bambu-Filamentmanager ans CRM. Nach einem Druck zieht sie dort das Gewicht ab.
  *
  *  Bambu Lab (P1S, P1P, A1, X1):  lokale Druckerverbindung (MQTT, Port 8883, nur lesend) + Kamera (Port 6000)
- *  Klipper/Moonraker (Snapmaker U1 u. a.):  HTTP-Schnittstelle von Moonraker + Webcam-Schnappschuss
+ *  Klipper/Moonraker (Snapmaker U1 u. a.):  HTTP-Schnittstelle von Moonraker, vier Werkzeugköpfe mit RFID-Filament,
+ *                                           Kamera (U1: camera.start_monitor + monitor.jpg). Ohne IP wird der U1 im Netz gesucht.
  *  Bambu-Filamentmanager:  Das CRM ist mit dem Bambu-Konto verbunden, Cloudflare sperrt aber Anfragen vom Webserver.
  *                          Die Brücke stellt diese Anfragen deshalb aus dem Heimnetz (Schlüssel und Aufträge kommen vom CRM).
  *
@@ -15,12 +16,14 @@
  */
 import fs from 'node:fs';
 import tls from 'node:tls';
+import net from 'node:net';
+import os from 'node:os';
 import crypto from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import mqtt from 'mqtt';
 
-const VERSION = '2.1.0';
+const VERSION = '2.2.0';
 const EINMAL = process.argv.includes('--einmal');
 const DIR = new URL('./', import.meta.url);
 const CONFIG = new URL('./config.json', DIR);
@@ -123,40 +126,129 @@ class Bambu {
 
 /* ---------------- Klipper / Moonraker (Snapmaker U1) ---------------- */
 const MR_ZUSTAND = { standby: 'frei', printing: 'druckt', paused: 'pause', complete: 'fertig', error: 'fehler', cancelled: 'frei' };
+const EXTRUDER = ['extruder', 'extruder1', 'extruder2', 'extruder3'];
+/** Farbe aus den RFID-Daten des U1: Zahl (RGB) oder Text ("FF00AE42" mit Alpha, "00AE42", "#00AE42", "0x00AE42"). */
+function farbeAus(v) {
+  if (v == null || v === '') return '';
+  if (typeof v === 'number' && Number.isFinite(v)) return '#' + (v & 0xffffff).toString(16).padStart(6, '0').toUpperCase();
+  let t = String(v).trim().replace(/^#|^0x/i, '');
+  if (/^\d+$/.test(t) && t.length > 8) return farbeAus(Number(t));
+  if (/^[0-9a-f]{8}$/i.test(t)) t = t.slice(2);
+  return /^[0-9a-f]{6}$/i.test(t) ? '#' + t.toUpperCase() : '';
+}
+const leerTyp = (t) => !t || /^(none|null|unknown|-)$/i.test(String(t).trim());
+/** Minimaler Websocket-Aufruf (JSON-RPC an Moonraker), ohne Zusatzpaket. */
+function wsAufruf(basis, methode, params) {
+  return new Promise((ok, fehl) => {
+    const u = new URL(basis); const port = Number(u.port) || 80;
+    const sock = net.createConnection({ host: u.hostname, port }); let puffer = Buffer.alloc(0); let offen = false;
+    const ende = (e) => { clearTimeout(t); sock.destroy(); e ? fehl(e) : ok(); };
+    const t = setTimeout(() => ende(new Error('Websocket: keine Antwort')), 5000);
+    sock.on('error', (e) => ende(e));
+    sock.on('connect', () => sock.write(`GET /websocket HTTP/1.1\r\nHost: ${u.host}\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: ${crypto.randomBytes(16).toString('base64')}\r\nSec-WebSocket-Version: 13\r\n\r\n`));
+    sock.on('data', (d) => {
+      puffer = Buffer.concat([puffer, d]);
+      if (!offen) {
+        const i = puffer.indexOf('\r\n\r\n'); if (i < 0) return;
+        if (!/^HTTP\/1\.1 101/.test(puffer.subarray(0, i).toString())) return ende(new Error('Websocket abgelehnt'));
+        offen = true; puffer = puffer.subarray(i + 4);
+        const msg = Buffer.from(JSON.stringify({ jsonrpc: '2.0', method: methode, params, id: 1 }));
+        const maske = crypto.randomBytes(4);
+        const kopf = msg.length < 126 ? Buffer.from([0x81, 0x80 | msg.length]) : Buffer.concat([Buffer.from([0x81, 0x80 | 126]), Buffer.from([msg.length >> 8, msg.length & 255])]);
+        sock.write(Buffer.concat([kopf, maske, Buffer.from(msg.map((b, j) => b ^ maske[j % 4]))]));
+      }
+      // Antwort mit id 1 abwarten (Benachrichtigungen dazwischen ignorieren)
+      if (/"id"\s*:\s*1[,}]/.test(puffer.toString('latin1'))) {
+        const fehler = /"error"\s*:\s*\{[^}]*"message"\s*:\s*"([^"]*)"/.exec(puffer.toString('latin1'));
+        ende(fehler ? new Error(`${methode}: ${fehler[1]}`) : null);
+      }
+    });
+  });
+}
+const istJpeg = (b) => b.length > 4 && b[0] === 0xff && b[1] === 0xd8 && b[b.length - 2] === 0xff && b[b.length - 1] === 0xd9;
+
 class Moonraker {
-  constructor(d) { this.d = d; this.basis = String(d.url).replace(/\/+$/, ''); this.letzterStatus = null; this.meta = {}; this.kameraUrl = null; }
+  constructor(d) { this.d = d; this.basis = String(d.url || '').replace(/\/+$/, ''); this.letzterStatus = null; this.meta = {}; this.kameraUrl = null; this.objekte = null; this.u1 = false; this.geweckt = 0; this.offlineSeit = 0; this.u1Kamera = null; }
+  setzeUrl(url) { this.basis = String(url).replace(/\/+$/, ''); this.objekte = null; this.kameraUrl = null; this.offlineSeit = 0; this.u1Kamera = null; this.geweckt = 0; }
   async holen(pfad, art = 'json') {
     const r = await fetch(this.basis + pfad, { headers: this.d.apiKey ? { 'X-Api-Key': this.d.apiKey } : {}, signal: AbortSignal.timeout(8000) });
     if (!r.ok) throw new Error(`HTTP ${r.status}`);
     return art === 'json' ? r.json() : Buffer.from(await r.arrayBuffer());
   }
+  async objekteLaden() {
+    const liste = (await this.holen('/printer/objects/list')).result?.objects || [];
+    this.u1 = liste.includes('filament_detect');
+    const gewuenscht = ['print_stats', 'virtual_sdcard', 'display_status', 'heater_bed', 'toolhead', ...EXTRUDER, 'filament_detect', ...[0, 1, 2, 3].map((i) => `filament_motion_sensor e${i}_filament`)];
+    this.objekte = gewuenscht.filter((o) => liste.includes(o));
+    if (!this.objekte.length) this.objekte = ['print_stats', 'virtual_sdcard', 'extruder', 'heater_bed'];
+  }
+  faecher(st) {
+    if (!this.u1 && !st.extruder1) return [];
+    const info = Array.isArray(st.filament_detect?.info) ? st.filament_detect.info : [];
+    const aktivName = st.toolhead?.extruder || 'extruder';
+    return EXTRUDER.map((ex, i) => {
+      if (!st[ex] && !info[i]) return null;
+      const f = info[i] || {}; const sensor = st[`filament_motion_sensor e${i}_filament`];
+      const vorhanden = !leerTyp(f.MAIN_TYPE) || sensor?.filament_detected === true;
+      const typ = !leerTyp(f.MAIN_TYPE) ? String(f.MAIN_TYPE).trim() : vorhanden ? 'unbekannt' : '';
+      const name = [f.VENDOR || f.MANUFACTURER, leerTyp(f.SUB_TYPE) ? '' : f.SUB_TYPE].filter((x) => x && !leerTyp(x)).join(' ');
+      return { slot: `T${i + 1}`, typ, farbe: farbeAus(f.RGB_1 ?? f.ARGB_COLOR), rest: null, aktiv: aktivName === ex, name, uuid: f.CARD_UID || f.UID || undefined,
+        duese: st[ex]?.temperature ?? null, rfid: !leerTyp(f.MAIN_TYPE) };
+    }).filter(Boolean);
+  }
   async aktualisieren() {
+    if (!this.basis) { this.offline(new Error('keine Adresse')); return; }
     try {
-      const j = await this.holen('/printer/objects/query?print_stats&virtual_sdcard&display_status&extruder&heater_bed');
+      if (!this.objekte) await this.objekteLaden();
+      const q = this.objekte.map((o) => encodeURIComponent(o)).join('&');
+      const j = await this.holen('/printer/objects/query?' + q);
       const st = j.result?.status || {}; const ps = st.print_stats || {};
       let restMin = null;
       const prog = Number(st.virtual_sdcard?.progress ?? st.display_status?.progress ?? 0);
-      if (ps.filename && ps.state === 'printing') {
+      if (ps.filename && ['printing', 'paused'].includes(ps.state)) {
         if (!(ps.filename in this.meta)) { try { this.meta[ps.filename] = (await this.holen('/server/files/metadata?filename=' + encodeURIComponent(ps.filename))).result || {}; } catch { this.meta[ps.filename] = {}; } }
         const est = Number(this.meta[ps.filename].estimated_time) || 0; const dauerBisher = Number(ps.print_duration) || 0;
         restMin = est ? Math.max(0, Math.round((est - dauerBisher) / 60)) : prog > 0.02 ? Math.round((dauerBisher / prog - dauerBisher) / 60) : null;
       }
+      const ams = this.faecher(st);
+      const aktiv = ams.find((a) => a.aktiv);
       this.letzterStatus = {
-        id: this.d.id, name: this.d.id, modell: this.d.modell || 'Snapmaker U1', online: true,
+        id: this.d.id, name: this.d.id, modell: this.d.modell || (this.u1 ? 'Snapmaker U1' : 'Klipper'), online: true,
         zustand: MR_ZUSTAND[ps.state] || 'frei', fortschritt: Math.round(prog * 1000) / 10, restMin,
         datei: ps.filename || '', schicht: ps.info?.current_layer ?? null, schichten: ps.info?.total_layer ?? null,
-        duese: st.extruder?.temperature ?? null, bett: st.heater_bed?.temperature ?? null,
-        fehler: ps.state === 'error' ? String(ps.message || 'Fehler am Drucker').slice(0, 200) : '', ams: [], kamera: this.d.kamera !== false,
+        duese: aktiv?.duese ?? st.extruder?.temperature ?? null, bett: st.heater_bed?.temperature ?? null,
+        fehler: ps.state === 'error' ? String(ps.message || 'Fehler am Drucker').slice(0, 200) : '',
+        ams: ams.map(({ duese, rfid, ...a }) => a), kamera: this.d.kamera !== false,
       };
-    } catch (e) {
-      this.letzterStatus = { id: this.d.id, name: this.d.id, modell: this.d.modell || 'Snapmaker U1', online: false, zustand: 'offline', fehler: '', ams: [], kamera: false };
-      if (!this.fehlerGemeldet) { log(`${this.d.id}: ${e.message}`); this.fehlerGemeldet = true; }
-      return;
-    }
+      this.offlineSeit = 0;
+    } catch (e) { this.offline(e); return; }
     this.fehlerGemeldet = false;
   }
+  offline(e) {
+    this.objekte = null; if (!this.offlineSeit) this.offlineSeit = Date.now();
+    this.letzterStatus = { id: this.d.id, name: this.d.id, modell: this.d.modell || 'Snapmaker U1', online: false, zustand: 'offline', fehler: '', ams: [], kamera: false };
+    if (!this.fehlerGemeldet) { log(`${this.d.id}: ${e.message}`); this.fehlerGemeldet = true; }
+  }
   status() { return this.letzterStatus || { id: this.d.id, name: this.d.id, online: false, zustand: 'offline', ams: [] }; }
+  async u1Bild() {
+    // Der U1 schreibt camera/monitor.jpg nur, solange jemand zuschaut: alle 20 s wecken
+    const frisch = Date.now() - this.geweckt > 20_000;
+    if (frisch) { try { await wsAufruf(this.basis, 'camera.start_monitor', { domain: 'lan', interval: 0 }); this.geweckt = Date.now(); } catch (e) { if (!this.weckFehler) log(`${this.d.id} Kamera wecken: ${e.message}`); this.weckFehler = true; } }
+    if (this.geweckt === 0) throw new Error('Kamera lässt sich nicht wecken');
+    if (frisch) await new Promise((ok) => setTimeout(ok, 1200));
+    for (let i = 0; i < 4; i++) {
+      const b = await this.holen(`/server/files/camera/monitor.jpg?t=${Date.now()}`, 'bin');
+      if (istJpeg(b)) { this.weckFehler = false; return b; }
+      await new Promise((ok) => setTimeout(ok, 300));
+    }
+    throw new Error('Kamerabild unvollständig');
+  }
   async kamerabild() {
+    // U1: eigene Kamera über monitor.jpg; andere Klipper-Drucker: Webcam aus Moonraker
+    if (this.u1 && this.u1Kamera !== false) {
+      try { const bild = await this.u1Bild(); this.u1Kamera = true; return bild; }
+      catch (e) { if (this.u1Kamera === true) throw e; this.u1Kamera = false; log(`${this.d.id}: U1-Kamera nicht erreichbar (${e.message}), versuche Webcam`); }
+    }
     if (!this.kameraUrl) {
       try { const w = (await this.holen('/server/webcams/list')).result?.webcams?.find((x) => x.enabled !== false); this.kameraUrl = w?.snapshot_url || '/webcam/?action=snapshot'; }
       catch { this.kameraUrl = '/webcam/?action=snapshot'; }
@@ -165,6 +257,63 @@ class Moonraker {
     const r = await fetch(url, { signal: AbortSignal.timeout(8000) });
     if (!r.ok) throw new Error(`Kamera HTTP ${r.status}`);
     return Buffer.from(await r.arrayBuffer());
+  }
+}
+
+/* ---------------- Snapmaker im Netz finden (ohne IP in der config.json) ---------------- */
+async function moonrakerPruefen(url) {
+  try {
+    const r = await fetch(url + '/server/info', { signal: AbortSignal.timeout(1500) });
+    if (!r.ok) return null; const j = await r.json(); if (!j?.result?.klippy_state && !j?.result?.moonraker_version) return null;
+    let u1 = false; try { const o = await (await fetch(url + '/printer/objects/list', { signal: AbortSignal.timeout(2000) })).json(); u1 = (o?.result?.objects || []).includes('filament_detect'); } catch { /* egal */ }
+    return { url, u1 };
+  } catch { return null; }
+}
+async function moonrakerSuchen() {
+  const netze = new Set();
+  for (const liste of Object.values(os.networkInterfaces())) for (const a of liste || []) {
+    if (a.family !== 'IPv4' && a.family !== 4) continue; if (a.internal) continue;
+    if (!/^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(a.address)) continue;
+    netze.add(a.address.split('.').slice(0, 3).join('.'));
+  }
+  for (const n of String(process.env.LF_SUCHNETZE || '').split(',').filter(Boolean)) netze.add(n.trim()); // für Tests
+  const ziele = []; for (const n of netze) for (let i = 1; i < 255; i++) for (const port of ['', ':7125']) ziele.push(`http://${n}.${i}${port}`);
+  const funde = []; let pos = 0;
+  await Promise.all(Array.from({ length: 48 }, async () => { while (pos < ziele.length) { const z = ziele[pos++]; const f = await moonrakerPruefen(z); if (f) funde.push(f); } }));
+  return funde.sort((a, b) => Number(b.u1) - Number(a.u1));
+}
+function configSchreiben() {
+  try {
+    const tmp = new URL('./config.json.neu', DIR);
+    fs.writeFileSync(tmp, JSON.stringify(cfg, null, 2) + '\n', { mode: 0o600 });
+    fs.renameSync(tmp, CONFIG);
+  } catch (e) { log(`config.json konnte nicht gespeichert werden (${e.message}), gilt bis zum Neustart`); }
+}
+let letzteSuche = 0;
+async function snapmakerAutomatisch() {
+  const mr = drucker.filter((d) => d instanceof Moonraker);
+  const fehlt = mr.length === 0 && cfg.snapmakerSuchen !== false;
+  const verloren = mr.filter((d) => !d.basis || (d.offlineSeit && Date.now() - d.offlineSeit > 3 * 60_000));
+  if (!fehlt && !verloren.length) return;
+  if (Date.now() - letzteSuche < (fehlt ? 6 * 60 * 60_000 : 30 * 60_000)) return;
+  letzteSuche = Date.now();
+  const funde = await moonrakerSuchen();
+  const vergeben = new Set(mr.filter((d) => !verloren.includes(d)).map((d) => d.basis));
+  const frei = funde.filter((f) => !vergeben.has(f.url));
+  if (!frei.length) { if (verloren.length) log(`Snapmaker nicht im Netz gefunden (${verloren.map((d) => d.d.id).join(', ')})`); return; }
+  if (fehlt) {
+    const f = frei[0]; const eintrag = { id: 'Snapmaker U1', typ: 'moonraker', url: f.url, kamera: true };
+    if (!f.u1) eintrag.id = 'Klipper-Drucker';
+    cfg.drucker = [...(cfg.drucker || []), eintrag]; configSchreiben();
+    drucker.push(new Moonraker(eintrag)); log(`${eintrag.id} automatisch gefunden: ${f.url} (in config.json eingetragen)`);
+    return;
+  }
+  for (const d of verloren) {
+    const f = frei.shift(); if (!f) break;
+    log(`${d.d.id}: neue Adresse ${f.url} (vorher ${d.basis || 'keine'}), in config.json gespeichert`);
+    d.d.url = f.url; d.setzeUrl(f.url);
+    const e = (cfg.drucker || []).find((x) => x.id === d.d.id); if (e) e.url = f.url;
+    configSchreiben();
   }
 }
 
@@ -224,6 +373,7 @@ async function filamentRunde(erzwingen) {
 }
 
 async function runde() {
+  if (!EINMAL) snapmakerAutomatisch().catch((e) => log('Snapmaker-Suche:', e.message));
   await Promise.all(drucker.filter((d) => d instanceof Moonraker).map((d) => d.aktualisieren()));
   const liste = drucker.map((d) => d.status());
   // Bei Druckstart und -ende den Bestand frisch mitschicken (das CRM erkennt daran, ob Bambu schon abgezogen hat)

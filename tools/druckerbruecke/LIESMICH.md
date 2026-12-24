@@ -10,7 +10,10 @@ Für jeden Bambu-Drucker (am Drucker unter Einstellungen → WLAN bzw. Netzwerk)
 - **zugangscode**: „Access Code“ / Zugangscode (Einstellungen → WLAN)
 - **id**: genau so, wie der Drucker im CRM heißt (Drucker 1.0, Drucker 1.1, Drucker 1.2)
 
-Für den Snapmaker U1: **url** = `http://<IP des U1>` (dieselbe Adresse, unter der Fluidd im Browser läuft).
+Für den Snapmaker U1 musst du nichts eintragen: Ab Version 2.2 sucht die Brücke ihn selbst im Netz und trägt ihn als „Snapmaker U1“ in die config.json ein. Ändert sich seine IP, findet sie ihn nach drei Minuten neu.
+Wer die Adresse lieber festlegt: `{ "id": "Snapmaker U1", "typ": "moonraker", "url": "http://<IP des U1>", "kamera": true }`. Suche abschalten: `"snapmakerSuchen": false`.
+Die Brücke meldet die vier Werkzeugköpfe T1–T4 mit Material und Farbe (aus dem RFID-Chip der Spule) und weckt die U1-Kamera, solange jemand zuschaut.
+Spulen für den U1 im Bambu-Filamentmanager: als „nicht im Drucker“ führen; das CRM ordnet sie über Material und Farbe zu. Eine Notiz wie „U1 T2“ an der Spule macht die Zuordnung eindeutig.
 
 Das Feld **geheimnis** ist schon eingetragen und passt zum CRM. Nicht weitergeben.
 

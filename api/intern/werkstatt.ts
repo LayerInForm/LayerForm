@@ -93,6 +93,16 @@ function zuordnen(roh: RohSpule[], live: Live[]) {
     return { s, slot, treffer };
   }).sort((a, b) => (a.treffer[0]?.dist ?? 999) - (b.treffer[0]?.dist ?? 999));
   for (const k of kand) { const t = k.treffer.find((x) => x.dist < 120 && !belegt.has(`${x.d}|${k.slot}`)); if (t) { belegt.add(`${t.d}|${k.slot}`); out.set(String(k.s.id), { drucker: t.d, slot: k.slot }); } }
+  // Snapmaker U1 & Co. (Fächer T1–T4): Spulen stehen im Filamentmanager nicht „im Drucker“.
+  // Passende Spule über Material und Farbe; eine Notiz mit dem Druckernamen, „U1“ oder „Snapmaker“ hat Vorrang.
+  for (const d of live) for (const a of (d.ams || []).filter((x) => /^T\d$/.test(x.slot) && x.typ && x.typ !== 'unbekannt')) {
+    if (belegt.has(`${d.id}|${a.slot}`)) continue;
+    const notizPasst = (sp: RohSpule) => { const n = String(sp.note || '').toLowerCase(); return n.includes(d.id.toLowerCase()) || /\bu1\b|snapmaker/.test(n) ? (n.includes(a.slot.toLowerCase()) ? -120 : -60) : 0; };
+    const best = roh.filter((sp) => !imDrucker(sp) && !(sp.depleted === true || sp.depleted === 1) && !out.has(String(sp.id)) && matTyp(sp.filamentType) === matTyp(a.typ))
+      .map((sp) => ({ sp, dist: abstand(a.farbe, hex('#' + String(sp.color || '').replace('#', '').slice(0, 6))) + notizPasst(sp) }))
+      .sort((x, y) => x.dist - y.dist)[0];
+    if (best && best.dist < 90) { belegt.add(`${d.id}|${a.slot}`); out.set(String(best.sp.id), { drucker: d.id, slot: a.slot }); }
+  }
   return out;
 }
 function fuerCrm(roh: RohSpule[], live: Live[]) {
@@ -100,7 +110,7 @@ function fuerCrm(roh: RohSpule[], live: Live[]) {
   return roh.map((s) => spuleBereinigen({
     id: String(s.id), typ: s.filamentType, name: s.filamentName, hersteller: s.filamentVendor, farbe: '#' + String(s.color || '').replace('#', '').slice(0, 6),
     farben: Array.isArray(s.colors) ? s.colors.map((c) => '#' + String(c).replace('#', '').slice(0, 6)) : [], rest: s.netWeight != null ? Number(s.netWeight) : null, gesamt: s.totalNetWeight != null ? Number(s.totalNetWeight) : null,
-    imDrucker: imDrucker(s), leer: s.depleted === true || s.depleted === 1, drucker: z.get(String(s.id))?.drucker || '', slot: imDrucker(s) && s.amsId != null ? slotName(s.amsId, s.slotId) : '', rfid: Boolean(s.RFID), notiz: s.note,
+    imDrucker: imDrucker(s), leer: s.depleted === true || s.depleted === 1, drucker: z.get(String(s.id))?.drucker || '', slot: imDrucker(s) && s.amsId != null ? slotName(s.amsId, s.slotId) : (z.get(String(s.id))?.slot || ''), rfid: Boolean(s.RFID), notiz: s.note,
   }));
 }
 const neuerAls = (a: string, b: string) => { const x = a.split('.').map(Number), y = b.split('.').map(Number); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); return false; };
