@@ -47,7 +47,6 @@ const LEGACY = { neu: 'anfrage', klaerung: 'anfrage', austausch: 'anfrage', zuge
 const DONE = new Set(['abgeschlossen', 'abgesagt']);
 const BEZAHLT_AB = new Set(['bezahlt', 'druck', 'versandbereit', 'abgeschlossen']);
 const KANAELE = ['Website', 'Preisrechner', 'E-Mail', 'Kleinanzeigen', 'Etsy', 'WhatsApp', 'Telefon', 'Persönlich', 'Sonstiges'];
-const LEXWARE_URL = 'https://app.lexware.de/';
 const GOOGLE_BEWERTUNG = 'https://www.google.com/maps/search/?api=1&query=LayerForm+3D+Druck+Service+Bargteheide';
 const MWST = 'Gemäß § 19 UStG wird keine Umsatzsteuer berechnet.';
 const SIGNATUR = 'Viele Grüße\nBenjamin Ridel\nLayerForm · www.layer-form.de';
@@ -95,7 +94,7 @@ async function apiGet(path) {
 }
 function setOnline(ok) { const d = $('syncDot'); if (!d) return; d.classList.toggle('off', !ok); d.title = ok ? 'Verbunden' : 'Keine Verbindung'; }
 const DB = '/api/intern/db';
-const S = { kunden: [], kontakte: [], aufgaben: [], produkte: [], teile: [], drucke: [], verlosungen: [], meta: {}, kalkverlauf: [], rev: null, loaded: false };
+const S = { kunden: [], kontakte: [], aufgaben: [], produkte: [], drucke: [], rechnungen: [], meta: {}, kalkverlauf: [], rev: null, loaded: false };
 async function loadCol(col) { const r = await api(DB, { op: 'list', path: col }); return (r.docs || []).map((d) => ({ ...d.data, id: d.id })); }
 function migrate(list) {
   for (const c of list) if (LEGACY[c.status]) c.status = LEGACY[c.status];
@@ -106,7 +105,7 @@ async function sync(force = false) {
   if (syncing) return syncing;
   syncing = (async () => {
     const { rev } = await api(DB, { op: 'rev' });
-    const cols = ['kunden', 'kontakte', 'aufgaben', 'produkte', 'teile', 'drucke', 'verlosungen', 'meta'];
+    const cols = ['kunden', 'kontakte', 'aufgaben', 'produkte', 'drucke', 'rechnungen', 'meta'];
     const changed = cols.filter((c) => force || !S.rev || String(rev[c] ?? '0') !== String(S.rev[c] ?? '0'));
     if (!changed.length && S.loaded) return false;
     const results = await Promise.all(changed.map(loadCol));
@@ -203,6 +202,7 @@ const VIEWS = [
   { id: 'start', label: 'Übersicht', short: 'Start', icon: 'home' },
   { id: 'anfragen', label: 'Anfragen', short: 'Anfragen', icon: 'inbox' },
   { id: 'auftraege', label: 'Aufträge', short: 'Aufträge', icon: 'board' },
+  { id: 'rechnungen', label: 'Rechnungen', short: 'Rechnung', icon: 'note' },
   { id: 'kunden', label: 'Kunden', short: 'Kunden', icon: 'users' },
   { id: 'aufgaben', label: 'Aufgaben', short: 'Aufgaben', icon: 'check' },
   { id: 'kalk', label: 'Kalkulator', short: 'Kalk', icon: 'calc' },
@@ -231,6 +231,7 @@ function renderView() {
   if (view === 'start') renderStart();
   else if (view === 'anfragen') renderAnfragen();
   else if (view === 'auftraege') renderAuftraege();
+  else if (view === 'rechnungen') renderRechnungen();
   else if (view === 'kunden') renderKunden();
   else if (view === 'aufgaben') renderAufgaben();
   else if (view === 'kalk') renderKalk();
@@ -274,7 +275,7 @@ $('menu').onclick = async (e) => {
 };
 async function exportData() {
   const sammlungen = {};
-  for (const c of ['kunden', 'kontakte', 'aufgaben', 'produkte', 'lager', 'teile', 'drucke', 'verlosungen', 'kalkverlauf', 'meta']) sammlungen[c] = (await loadCol(c)).map(({ id, ...data }) => ({ id, data }));
+  for (const c of ['kunden', 'kontakte', 'aufgaben', 'produkte', 'lager', 'drucke', 'rechnungen', 'kalkverlauf', 'meta']) sammlungen[c] = (await loadCol(c)).map(({ id, ...data }) => ({ id, data }));
   const blob = new Blob([JSON.stringify({ quelle: 'LayerForm intern', erstellt: new Date().toISOString(), sammlungen }, null, 1)], { type: 'application/json' });
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
   a.download = `layerform-intern-${todayStr()}.json`; document.body.append(a); a.click(); a.remove();
@@ -283,7 +284,7 @@ async function exportData() {
 $('importFile').onchange = async (e) => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;
   let j; try { j = JSON.parse(await f.text()); } catch { toast('Die Datei ist kein gültiges JSON.', true); return; }
-  const cols = j.sammlungen || j; const allowed = ['kunden', 'kontakte', 'aufgaben', 'produkte', 'lager', 'teile', 'drucke', 'verlosungen', 'kalkverlauf', 'meta', 'posteingang'];
+  const cols = j.sammlungen || j; const allowed = ['kunden', 'kontakte', 'aufgaben', 'produkte', 'lager', 'drucke', 'kalkverlauf', 'meta', 'posteingang']; // Rechnungen sind festgeschrieben und werden nicht zurückgespielt
   const items = allowed.flatMap((c) => (Array.isArray(cols[c]) ? cols[c] : []).map((x) => ({ c, ...x }))).filter((x) => x.id && x.data);
   if (!items.length) { toast('In der Datei wurden keine Daten gefunden.', true); return; }
   if (!confirm(`${items.length} Einträge importieren? Vorhandene Einträge mit gleicher ID werden überschrieben.`)) return;
@@ -659,7 +660,7 @@ const FOLGE = {
   anfrage: { naechster: '', wv: 0 },
 };
 const FOLGE_LIEFERUNG = {
-  druck: { naechster: 'Drucken', wv: 0 }, versandbereit: { naechster: 'Liefern, dann Rechnung in Lexware schreiben', wv: 0 },
+  druck: { naechster: 'Drucken', wv: 0 }, versandbereit: { naechster: 'Liefern, dann Rechnung schreiben', wv: 0 },
   rechnung: { naechster: 'Zahlungseingang prüfen', wv: 10 }, bezahlt: { naechster: 'Abschließen', wv: 0 },
 };
 async function setStatus(c, status, extra = {}) {
@@ -671,6 +672,7 @@ async function setStatus(c, status, extra = {}) {
     verlauf: [...(c.verlauf || []), `${stamp()}: Status „${SL(status).label}“`].slice(-40), ...extra,
   };
   if (BEZAHLT_AB.has(status) && !c.bezahltAm && (!c.zahlungNachLieferung || status === 'bezahlt' || status === 'abgeschlossen')) data.bezahltAm = new Date().toISOString();
+  if (data.bezahltAm && c.rechnungId && !rechnungVon(c.rechnungId)?.bezahltAm) { try { await api(RE_API, { aktion: 'bezahlt', id: c.rechnungId }); } catch (e) { toast('Rechnung konnte nicht als bezahlt markiert werden: ' + errMsg(e), true); } }
   if (c.zahlungNachLieferung && FOLGE_LIEFERUNG[status]) { data.naechster = FOLGE_LIEFERUNG[status].naechster; data.wiedervorlage = FOLGE_LIEFERUNG[status].wv ? plusDays(FOLGE_LIEFERUNG[status].wv) : ''; }
   await patch('kunden', c.id, data);
 }
@@ -689,7 +691,7 @@ function renderKunden() {
   const items = list.slice((KQ.page - 1) * per, KQ.page * per);
   const mitAuftrag = enriched.filter((x) => x.n).length;
   box.innerHTML = `<div class="view-head"><div><h1>Kunden</h1><p>${plural(S.kontakte.length, 'Kontakt', 'Kontakte')} · ${mitAuftrag} mit Auftrag · entsteht automatisch aus jeder Anfrage</p></div>
-    <div class="actions"><button class="btn ghost sm" data-a="csv">CSV für Lexware</button><button class="btn sm" data-a="new">+ Kunde</button></div></div>
+    <div class="actions"><button class="btn ghost sm" data-a="csv">Kunden als CSV</button><button class="btn sm" data-a="new">+ Kunde</button></div></div>
     <div class="toolbar"><input class="search" id="kqSearch" type="search" placeholder="Name, Firma, E-Mail, Ort, Kundennummer …" value="${esc(KQ.q)}" aria-label="Kunden durchsuchen"><label class="toggle"><input type="checkbox" id="kqOnly" ${KQ.nurAuftraege ? 'checked' : ''}> nur mit Auftrag</label></div>
     <section class="panel" style="padding:4px 12px"><div class="rows">${items.length ? items.map(({ k, n, u }) => `<button class="row" data-k="${esc(k.id)}">
       <span class="main"><b><span>${esc(k.name || k.email || 'Ohne Namen')}</span>${k.firma ? `<span class="note">${esc(k.firma)}</span>` : ''}</b><small>${esc([k.kundennr, k.email, k.telefon, k.ort].filter(Boolean).join(' · ') || '–')}</small></span>
@@ -702,7 +704,7 @@ vK.addEventListener('change', (e) => { if (e.target.id === 'kqOnly') { KQ.nurAuf
 vK.addEventListener('click', (e) => {
   const p = e.target.closest('[data-pager] [data-p]'); if (p && !p.disabled) { KQ.page = +p.dataset.p; renderKunden(); window.scrollTo({ top: 0 }); return; }
   if (e.target.closest('[data-a="new"]')) { openKunde(null); return; }
-  if (e.target.closest('[data-a="csv"]')) { lexwareCsv(); return; }
+  if (e.target.closest('[data-a="csv"]')) { kundenCsv(); return; }
   const r = e.target.closest('[data-k]'); if (r) openKunde(r.dataset.k);
 });
 function csvCell(v) { let s = String(v ?? ''); if (/^[=@\t\r]/.test(s)) s = "'" + s; return /[;"\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; }
@@ -715,16 +717,16 @@ function addrParts(k) {
   const m = String(k.adresse || '').match(/^(.*?),\s*(\d{4,5})\s+(.+)$/);
   return m ? [m[1], m[2], m[3]] : [k.adresse || '', '', ''];
 }
-function lexwareCsv() {
+function kundenCsv() {
   const head = ['Kundennummer', 'Firmenname', 'Vorname', 'Nachname', 'Straße', 'PLZ', 'Ort', 'Land', 'E-Mail', 'Telefon'];
-  const rows = S.kontakte.filter((k) => auftraegeVon(k).length || k.quelle !== 'hubspot').map((k) => {
+  const rows = S.kontakte.filter((k) => auftraegeVon(k).length || k.email || k.telefon).map((k) => {
     const [vn, nn] = splitName(k); const [st, plz, ort] = addrParts(k);
     return [k.kundennr, k.firma, vn, nn, st, plz, ort, 'Deutschland', k.email, k.telefon].map(csvCell).join(';');
   });
   const blob = new Blob(['﻿' + [head.join(';'), ...rows].join('\r\n')], { type: 'text/csv;charset=utf-8' });
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `layerform-kunden-${todayStr()}.csv`; document.body.append(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
-  toast(`${rows.length} Kunden exportiert. In Lexware unter Kontakte → Importieren hochladen und die Spalten zuordnen.`);
+  toast(`${rows.length} Kunden exportiert`);
 }
 
 /* ===================== Aufgaben ===================== */
@@ -778,7 +780,7 @@ function openDialog(d) {
   const show = () => { if (!history.state?.dlg) history.pushState({ dlg: 1 }, ''); if (!d.open) d.showModal(); };
   if (backPending) afterBack = show; else show();
 }
-['auftragDlg', 'kundeDlg', 'editDlg', 'drDlg'].forEach((id) => $(id).addEventListener('close', () => {
+['auftragDlg', 'kundeDlg', 'editDlg', 'drDlg', 'firmaDlg'].forEach((id) => $(id).addEventListener('close', () => {
   if (id === 'auftragDlg') { openId = null; aDirty = false; }
   if (id === 'kundeDlg') openKundeId = null;
   if (id === 'editDlg') edit = null;
@@ -844,7 +846,7 @@ function refreshAuftrag() {
   const active = document.activeElement;
   const typing = active && $('auftragBox').contains(active) && /INPUT|TEXTAREA|SELECT/.test(active.tagName);
   if (aTab === 'nachrichten' && $('aThread')) { $('aHead').innerHTML = headHtml(a); $('aTabs').innerHTML = tabsHtml(a); $('aThread').innerHTML = threadHtml(a); return; }
-  if (typing || (aTab === 'daten' && aDirty)) { $('aHead').innerHTML = headHtml(a); return; }
+  if (typing || (aTab === 'daten' && aDirty) || (aTab === 'rechnung' && $('reName') && !a.rechnungId)) { $('aHead').innerHTML = headHtml(a); return; }
   renderAuftrag();
 }
 function headHtml(a) {
@@ -881,8 +883,8 @@ function renderATab(a) {
 }
 const NEXT = {
   anfrage: { text: 'Anfrage prüfen, Rückfragen klären oder direkt kalkulieren.', btns: [['kalk', 'Angebot kalkulieren'], ['reply', 'Antworten']] },
-  angebot: { text: 'Wartet auf Zusage. Bei Zusage die Rechnung in Lexware schreiben.', btns: [['zusage', 'Zusage erhalten → Rechnung'], ['tpl:nachfassen', 'Nachfassen']] },
-  rechnung: { text: 'Rechnung ist raus. Sobald das Geld da ist, auf „Bezahlt“.', btns: [['status:bezahlt', 'Zahlung eingegangen'], ['tpl:erinnerung', 'Zahlungserinnerung']] },
+  angebot: { text: 'Wartet auf Zusage. Bei Zusage die Rechnung schreiben.', btns: [['zusage', 'Zusage erhalten → Rechnung'], ['tpl:nachfassen', 'Nachfassen']] },
+  rechnung: { text: 'Rechnung ist raus. Sobald das Geld da ist, auf „Bezahlt“.', btns: [['status:bezahlt', 'Zahlung eingegangen'], ['zusage', 'Rechnung und Erinnerung']] },
   bezahlt: { text: 'Bezahlt. Druck starten.', btns: [['status:druck', 'Druck gestartet'], ['tpl:zahlung', 'Zahlung bestätigen']] },
   druck: { text: 'Im Druck. Wenn fertig und verpackt: versandbereit.', btns: [['status:versandbereit', 'Fertig – versandbereit']] },
   versandbereit: { text: 'Versenden oder Abholung vereinbaren.', btns: [['versendet', 'Versendet / übergeben'], ['tpl:abholung', 'Abholung anbieten']] },
@@ -891,7 +893,7 @@ const NEXT = {
 };
 const NEXT_LIEFERUNG = {
   druck: { text: 'Lieferung auf Rechnung: drucken. Bezahlt wird nach Lieferung.', btns: [['status:versandbereit', 'Fertig – liefern']] },
-  versandbereit: { text: 'Liefern und danach die Rechnung in Lexware schreiben.', btns: [['zusage', 'Rechnung schreiben']] },
+  versandbereit: { text: 'Liefern und danach die Rechnung schreiben.', btns: [['zusage', 'Rechnung schreiben']] },
   bezahlt: { text: 'Bezahlt. Auftrag abschließen.', btns: [['status:abgeschlossen', 'Abschließen']] },
 };
 function ueberblickHtml(a) {
@@ -957,26 +959,6 @@ function kundenBlock(a) {
   const [st, plz, ort] = addrParts(k.strasse || k.plz || k.adresse ? k : { adresse: a.adresse });
   return [k.firma || a.firma, k.name || a.name, st, [plz, ort].filter(Boolean).join(' '), k.email || a.email].filter(Boolean).join('\n');
 }
-function rechnungHtml(a) {
-  const pos = positionenVon(a);
-  const summe = pos.reduce((s, p) => s + (Number(p.summe) || 0), 0);
-  const block = kundenBlock(a);
-  const ohneAdresse = !/\d{4,5}/.test(block);
-  const erstellt = ['rechnung', 'bezahlt', 'druck', 'versandbereit', 'abgeschlossen'].includes(a.status) && a.rechnungsnr;
-  return `<p class="note">Die Rechnung schreibst du in Lexware Office. Hier hast du alles zum Kopieren; danach trägst du die Rechnungsnummer ein. Der Auftrag springt dann auf „Rechnung“ und erinnert dich nach 10 Tagen an den Zahlungseingang.</p>
-  <div class="steps">
-    <div class="step"><h3>Kunde in Lexware</h3>${ohneAdresse ? '<p class="chip warn" style="margin-bottom:6px">Adresse fehlt noch – beim Kunden erfragen (Vorlage „Angebot“ fragt danach).</p>' : ''}
-      <div class="copybox">${esc(block || '–')}</div><div class="actions"><button class="btn ghost sm" data-copy="kunde">Kundendaten kopieren</button>${(kontaktVon(a)?.kundennr || a.kundennr) ? `<span class="note">Kundennummer im CRM: ${esc(kontaktVon(a)?.kundennr || a.kundennr)}</span>` : ''}</div></div>
-    <div class="step"><h3>Positionen</h3>${posEditorHtml(a)}
-      ${pos.length ? `<div class="actions" style="margin-top:8px"><button class="btn ghost sm" data-copy="pos">Positionen für Lexware kopieren</button><span class="note">${esc(MWST)}</span></div>` : ''}</div>
-    <div class="step"><h3>Rechnung erstellen und eintragen</h3>
-      <div class="actions" style="margin-bottom:10px"><a class="btn ghost sm" href="${LEXWARE_URL}" target="_blank" rel="noopener noreferrer">Lexware öffnen ↗</a></div>
-      ${erstellt ? `<p>Rechnung <b>${esc(a.rechnungsnr)}</b> über ${esc(euro(a.betrag))} ist eingetragen.</p>${a.status === 'rechnung' ? '<div class="actions" style="margin-top:8px"><button class="btn sm" data-a="status:bezahlt">Zahlung eingegangen</button><button class="btn ghost sm" data-a="tpl:erinnerung">Zahlungserinnerung</button></div>' : ''}`
-      : `<div class="form"><label class="fld">Rechnungsnummer aus Lexware<input id="rNr" placeholder="z. B. RE-2026-0012" value="${esc(a.rechnungsnr || '')}" autocomplete="off"></label><label class="fld">Rechnungsbetrag €<input id="rBetrag" inputmode="decimal" value="${esc(a.betrag != null ? String(a.betrag).replace('.', ',') : (summe ? String(summe).replace('.', ',') : ''))}"></label></div>
-        <div class="actions" style="margin-top:10px"><button class="btn" data-a="rechnung">Rechnung erstellt</button></div>`}
-    </div>
-  </div>`;
-}
 function aufgabenTabHtml(a) {
   const list = S.aufgaben.filter((x) => x.kundeId === a.id).sort((x, y) => (x.erledigt - y.erledigt) || String(x.faellig || '9999').localeCompare(String(y.faellig || '9999')));
   return `<form class="form" id="atForm"><label class="fld full">Neue Aufgabe zu diesem Auftrag<input name="titel" required autocomplete="off" placeholder="z. B. Maße nachfragen"></label><label class="fld">Fällig am<input name="faellig" type="date"></label><div style="display:flex;align-items:flex-end"><button class="btn" type="submit">Hinzufügen</button></div></form>
@@ -1014,6 +996,7 @@ async function kontaktFuer(data) {
 
 const aBox = $('auftragBox');
 aBox.addEventListener('input', (e) => {
+  if (reEntwurf && ['reAn', 'reBetreff', 'reText'].includes(e.target.id)) { reEntwurf[{ reAn: 'an', reBetreff: 'betreff', reText: 'text' }[e.target.id]] = e.target.value; if (e.target.id === 'reAn') { const b = aBox.querySelector('[data-a="reSenden"]'); if (b) b.disabled = !e.target.value.trim(); } return; }
   if (e.target.closest('#aForm')) aDirty = true;
   if (comp && e.target.id === 'cText') comp.text = e.target.value;
   if (comp && e.target.id === 'cBetreff') comp.betreff = e.target.value;
@@ -1068,12 +1051,10 @@ aBox.addEventListener('click', async (e) => {
   const more = e.target.closest('[data-more]'); if (more) { $(more.dataset.more)?.classList.remove('clamp'); more.remove(); return; }
   const tplBtn = e.target.closest('[data-tpl]'); if (tplBtn) { const a = kunde(openId); const an = comp?.an; setComposer(a, tplBtn.dataset.tpl); if (an) comp.an = an; renderComposer(a); return; }
   if (await taskAction(e)) return;
-  const copyBtn = e.target.closest('[data-copy]');
-  if (copyBtn) {
-    const a = kunde(openId);
-    const txt = copyBtn.dataset.copy === 'kunde' ? kundenBlock(a) : positionenVon(a).map((p) => `${p.name}${p.mats ? ` (${p.mats})` : ''}\t${p.menge}\t${String(Number(p.einzel).toFixed(2)).replace('.', ',')}`).join('\n');
-    if (await copyText(txt)) toast('Kopiert – in Lexware einfügen'); return;
-  }
+  const reArt = e.target.closest('[data-reart]');
+  if (reArt && reEntwurf) { const a = kunde(openId); const re = rechnungVon(reEntwurf.id); if (a && re) { Object.assign(reEntwurf, reMail(re, a, reArt.dataset.reart)); renderATab(a); } return; }
+  const beleg = e.target.closest('.re-belege [data-re]');
+  if (beleg) { reAnsicht = beleg.dataset.re; reEntwurf = null; renderATab(kunde(openId)); return; }
   const actEl = e.target.closest('[data-a]'); if (!actEl) return;
   const act = actEl.dataset.a;
   if (act === 'close') { $('auftragDlg').close(); return; }
@@ -1081,6 +1062,10 @@ aBox.addEventListener('click', async (e) => {
   const a = kunde(openId); if (!a) return;
   try {
     if (act.startsWith('status:')) { const st = act.slice(7); if (st === 'abgesagt' && !confirm('Auftrag als abgesagt markieren?')) return; await setStatus(a, st); toast(`Status: ${SL(st).label}`); return; }
+    if (['rePdf', 'rePdfLaden', 'reBezahlt', 'reOffen', 'reStorno', 'reSenden'].includes(act)) { await reAktion(act, a, actEl); return; }
+    if (act === 'reErstellen') { await reErstellen(a, actEl); return; }
+    if (act === 'firma') { firmaDialog(); return; }
+    if (act === 'reZurueck') { reAnsicht = null; renderATab(a); return; }
     if (act.startsWith('tpl:')) { aTab = 'nachrichten'; setComposer(a, act.slice(4)); $('aTabs').innerHTML = tabsHtml(a); renderATab(a); return; }
     switch (act) {
       case 'kunde': { const k = kontaktVon(a); if (k) openKunde(k.id); return; }
@@ -1092,12 +1077,6 @@ aBox.addEventListener('click', async (e) => {
       case 'kalk': kalkFuerAuftrag(a.id); return;
       case 'zusage': aTab = 'rechnung'; $('aTabs').innerHTML = tabsHtml(a); renderATab(a); return;
       case 'versendet': await setStatus(a, 'abgeschlossen', { naechster: 'Bewertung anfragen', wiedervorlage: plusDays(5) }); aTab = 'nachrichten'; setComposer(kunde(a.id), 'versand'); $('aTabs').innerHTML = tabsHtml(kunde(a.id)); renderATab(kunde(a.id)); return;
-      case 'rechnung': {
-        const nr = $('rNr').value.trim(), betrag = parseNum($('rBetrag').value);
-        if (!nr) { toast('Bitte die Rechnungsnummer aus Lexware eintragen.', true); $('rNr').focus(); return; }
-        await setStatus(a.status === 'rechnung' ? { ...a, status: '_' } : a, 'rechnung', { rechnungsnr: nr, ...(betrag != null ? { betrag } : {}) });
-        toast('Rechnung eingetragen. Erinnerung an Zahlungseingang in 10 Tagen.'); return;
-      }
       case 'send': {
         const an = (comp.an || '').trim(), betreff = (comp.betreff || '').trim(), text = (comp.text || '').trim();
         if (!/^\S+@\S+\.\S+$/.test(an)) { toast('Bitte eine gültige E-Mail-Adresse eintragen.', true); return; }
@@ -1132,6 +1111,255 @@ aBox.addEventListener('click', async (e) => {
   } catch (err) { toast(errMsg(err), true); if (act === 'send') { actEl.disabled = false; actEl.textContent = 'Senden'; } }
 });
 
+/* ===================== Rechnungen (eigene, ohne Lexware) ===================== */
+const RE_API = '/api/intern/rechnung';
+const ZAHLARTEN = ['Überweisung', 'PayPal', 'Bar', 'Etsy', 'Karte'];
+const rechnungen = () => S.rechnungen || [];
+const rechnungVon = (id) => rechnungen().find((r) => r.id === id);
+const firmaDaten = () => S.meta.firma || {};
+const FIRMA_VORGABE = { name: 'LayerForm', inhaber: 'Benjamin Ridel', strasse: 'Ludwig-Bechstein-Weg 25a', plz: '22941', ort: 'Bargteheide', email: 'info@layer-form.de', telefon: '+49 176 85922649', web: 'www.layer-form.de', praefix: 'RE', zahlungsziel: 14, kleinunternehmer: true };
+function firmaFehlt() { const f = firmaDaten(); return [!f.strasse && 'Straße', !f.plz && 'PLZ', !f.ort && 'Ort', !f.steuernummer && !f.ustid && 'Steuernummer'].filter(Boolean); }
+function reStatus(r) {
+  if (r.typ === 'storno') return { t: 'Storno', c: '', k: 'storno' };
+  if (r.storniertDurch) return { t: 'Storniert', c: '', k: 'storniert' };
+  if (r.bezahltAm) return { t: `Bezahlt ${dmy(r.bezahltAm)}`, c: 'ok', k: 'bezahlt' };
+  if (r.faellig && r.faellig < todayStr()) return { t: `Überfällig seit ${dmy(r.faellig)}`, c: 'warn', k: 'ueberfaellig' };
+  return { t: r.faellig ? `Offen, fällig ${dmy(r.faellig)}` : 'Offen', c: 'cy', k: 'offen' };
+}
+const reName = (r) => r.empfaenger?.firma || r.empfaenger?.name || 'Ohne Namen';
+async function rePdf(id, laden) {
+  const r = rechnungVon(id);
+  const w = laden ? null : window.open('', '_blank');
+  try {
+    const res = await fetch(`${RE_API}?pdf=${encodeURIComponent(id)}`, { credentials: 'same-origin', headers: { 'X-LF-Intern': '1' } });
+    if (!res.ok) { let m = ''; try { m = (await res.json()).error; } catch {} throw new Error(m || 'PDF nicht verfügbar'); }
+    const url = URL.createObjectURL(await res.blob());
+    if (w) w.location.href = url;
+    else { const a = document.createElement('a'); a.href = url; a.download = `${r?.typ === 'storno' ? 'Stornorechnung' : 'Rechnung'}-${r?.nummer || id}.pdf`; document.body.append(a); a.click(); a.remove(); }
+    setTimeout(() => URL.revokeObjectURL(url), 120000);
+  } catch (e) { w?.close(); toast(errMsg(e), true); }
+}
+function reZeile(r, mitKunde) {
+  const st = reStatus(r);
+  return `<button class="row" data-re="${esc(r.id)}"><span class="main"><b class="re-nr"><span>${esc(r.typ === 'storno' ? 'Storno ' : '')}${esc(r.nummer)}</span>${mitKunde ? `<span class="note">${esc(reName(r))}</span>` : ''}</b><small>${esc(dmy(r.datum))}${r.typ === 'storno' && r.bezug ? ` · zu ${esc(r.bezug.nummer)}` : ''}${r.versendetAm ? ' · per E-Mail versendet' : ''}</small></span>
+    <span class="side"><b class="num">${esc(euro(r.summe))}</b><span class="chip ${st.c}">${esc(st.t)}</span></span></button>`;
+}
+
+/* ---- Reiter „Rechnung“ im Auftrag ---- */
+let reEntwurf = null, reAnsicht = null;
+function reMail(re, a, art) {
+  const c = { ...a, rechnungsnr: re.nummer, betrag: re.summe };
+  const zahlung = re.bezahltAm ? 'Der Betrag ist bereits bezahlt, vielen Dank!' : re.faellig ? `Bitte überweisen Sie den Betrag bis zum ${dmy(re.faellig)} mit dem Verwendungszweck ${re.nummer}. Die Bankverbindung steht auf der Rechnung.` : '';
+  if (art === 'erinnerung') return { art, betreff: `Zahlungserinnerung: Rechnung ${re.nummer}`, text: fuelleVorlage(`{anrede}\n\nich wollte kurz an die Rechnung ${re.nummer} vom ${dmy(re.datum)} über ${euro(re.summe)} erinnern${re.faellig ? `, die am ${dmy(re.faellig)} fällig war` : ''}. Die Rechnung hängt noch einmal an.\n\nFalls Sie bereits überwiesen haben, betrachten Sie diese Nachricht einfach als erledigt.\n\n{signatur}`, c) };
+  if (art === 'storno') return { art, betreff: `Stornorechnung ${re.nummer}`, text: fuelleVorlage(`{anrede}\n\nanbei die Stornorechnung ${re.nummer} zur Rechnung ${re.bezug?.nummer || ''}. ${re.bezahltAm ? 'Den bereits gezahlten Betrag erstatte ich Ihnen.' : 'Sie müssen nichts bezahlen.'}\n\n{signatur}`, c) };
+  return { art: 'rechnung', betreff: `Ihre Rechnung ${re.nummer} von LayerForm`, text: fuelleVorlage(`{anrede}\n\nvielen Dank für Ihren Auftrag! Im Anhang finden Sie die Rechnung ${re.nummer} über ${euro(re.summe)}.\n\n${zahlung}\n\n{signatur}`, c).replace(/\n{3,}/g, '\n\n') };
+}
+function reSendenHtml(re, a) {
+  const ueber = !re.bezahltAm && re.faellig && re.faellig < todayStr();
+  const vorgabe = re.typ === 'storno' ? 'storno' : ueber && re.versendetAm ? 'erinnerung' : 'rechnung';
+  if (!reEntwurf || reEntwurf.id !== re.id) reEntwurf = { id: re.id, an: re.empfaenger?.email || mailOf(a) || '', ...reMail(re, a, vorgabe) };
+  const E = reEntwurf;
+  return `<div class="re-senden"><div class="re-senden-kopf"><h3>Per E-Mail senden</h3>${re.typ === 'storno' ? '' : `<div class="tpl-chips"><button type="button" data-reart="rechnung" aria-pressed="${E.art === 'rechnung'}">Rechnung</button><button type="button" data-reart="erinnerung" aria-pressed="${E.art === 'erinnerung'}">Zahlungserinnerung</button></div>`}</div>
+    <div class="form"><label class="fld">An<input id="reAn" type="email" value="${esc(E.an)}" placeholder="E-Mail des Kunden" autocomplete="off"></label><label class="fld">Betreff<input id="reBetreff" value="${esc(E.betreff)}" autocomplete="off"></label>
+    <label class="fld full">Nachricht<textarea id="reText" rows="8">${esc(E.text)}</textarea></label></div>
+    <div class="actions"><button class="btn" data-a="reSenden" ${E.an ? '' : 'disabled'}>Mit PDF senden</button><span class="note">${re.typ === 'storno' ? 'Stornorechnung' : 'Rechnung'}-${esc(re.nummer)}.pdf hängt an.</span></div></div>`;
+}
+function reKarteHtml(re, a) {
+  const st = reStatus(re);
+  return `<div class="re-karte">
+    <div class="re-kopf"><div><span class="re-typ">${re.typ === 'storno' ? 'Stornorechnung' : 'Rechnung'}</span><h3 class="num">${esc(re.nummer)}</h3></div><span class="chip ${st.c}">${esc(st.t)}</span></div>
+    <div class="fields">
+      <div class="field"><span>Betrag</span><b class="num">${esc(euro(re.summe))}</b></div>
+      <div class="field"><span>Rechnungsdatum</span><b>${esc(dmy(re.datum))}</b></div>
+      <div class="field"><span>An</span><b>${esc(reName(re))}</b></div>
+      <div class="field"><span>Versendet</span><b>${re.versendetAm ? esc(dmyhm(re.versendetAm)) : 'noch nicht'}</b></div>
+    </div>
+    <div class="actions"><button class="btn ghost sm" data-a="rePdf" data-id="${esc(re.id)}">PDF ansehen</button><button class="btn ghost sm" data-a="rePdfLaden" data-id="${esc(re.id)}">Herunterladen</button>
+      ${re.typ !== 'storno' && !re.storniertDurch && !re.bezahltAm ? `<button class="btn sm" data-a="reBezahlt" data-id="${esc(re.id)}">Zahlung eingegangen</button>` : ''}
+      ${re.typ !== 'storno' && re.bezahltAm ? `<button class="link-btn" data-a="reOffen" data-id="${esc(re.id)}">Doch nicht bezahlt</button>` : ''}
+      ${re.typ !== 'storno' && !re.storniertDurch ? `<button class="btn danger sm" data-a="reStorno" data-id="${esc(re.id)}">Stornieren</button>` : ''}</div>
+  </div>`;
+}
+function rechnungHtml(a) {
+  const re = a.rechnungId ? rechnungVon(a.rechnungId) : null;
+  const frueher = rechnungen().filter((r) => r.auftragId === a.id && r.id !== a.rechnungId).sort((x, y) => String(y.erstellt).localeCompare(String(x.erstellt)));
+  const belege = frueher.length ? `<div><span class="lbl">Frühere Belege zu diesem Auftrag</span><div class="rows re-belege">${frueher.map((r) => reZeile(r, false)).join('')}</div></div>` : '';
+  const ansicht = reAnsicht ? rechnungVon(reAnsicht) : null;
+  if (ansicht && ansicht.auftragId === a.id && ansicht.id !== a.rechnungId) return `<div class="actions"><button class="link-btn" data-a="reZurueck">← Zurück zur aktuellen Rechnung</button></div>` + reKarteHtml(ansicht, a) + reSendenHtml(ansicht, a);
+  if (a.rechnungId && !re) return '<p class="empty">Rechnung wird geladen …</p>';
+  if (re) return reKarteHtml(re, a) + reSendenHtml(re, a) + belege;
+  const fehlt = firmaFehlt();
+  if (fehlt.length) return `<div class="re-hinweis"><b>Einmal die Firmendaten eintragen</b><p>Damit die Rechnung alle Pflichtangaben hat, fehlen noch: ${esc(fehlt.join(', '))}.</p><div class="actions"><button class="btn sm" data-a="firma">Firmendaten eintragen</button></div></div>` + belege;
+  const k = kontaktVon(a) || {};
+  const [st, plz, ort] = addrParts(k.strasse || k.plz || k.adresse ? k : { adresse: a.adresse });
+  const F = firmaDaten();
+  const alt = a.rechnungsnr && !a.rechnungId ? `<p class="note re-alt">Eingetragen ist noch die Rechnung ${esc(a.rechnungsnr)} aus Lexware. Du kannst hier eine neue Rechnung erstellen, falls nötig.</p>` : '';
+  return `${alt}<div class="steps">
+    <div class="step"><h3>Rechnung an</h3><div class="form">
+      <label class="fld">Name<input id="reName" value="${esc(k.name || a.name || '')}" autocomplete="off"></label>
+      <label class="fld">Firma<input id="reFirma" value="${esc(k.firma || a.firma || '')}" placeholder="optional" autocomplete="off"></label>
+      <label class="fld full">Straße und Hausnummer<input id="reStrasse" value="${esc(st || '')}" autocomplete="off"></label>
+      <label class="fld">PLZ<input id="rePlz" value="${esc(plz || '')}" inputmode="numeric" autocomplete="off"></label>
+      <label class="fld">Ort<input id="reOrt" value="${esc(ort || '')}" autocomplete="off"></label>
+      <label class="fld full">E-Mail für den Versand<input id="reMail" type="email" value="${esc(k.email || a.email || '')}" autocomplete="off"></label>
+    </div><p class="note">Bis 250 € reicht der Name (Kleinbetragsrechnung), darüber braucht es die volle Anschrift.</p></div>
+    <div class="step"><h3>Positionen</h3>${posEditorHtml(a)}</div>
+    <div class="step"><h3>Datum und Zahlung</h3><div class="form">
+      <label class="fld">Rechnungsdatum<input id="reDatum" type="date" value="${todayStr()}" max="${todayStr()}"></label>
+      <label class="fld">Leistungsdatum<input id="reLeistung" type="date" value="${esc(/^\d{4}-\d{2}-\d{2}$/.test(a.lieferdatum || '') && a.lieferdatum <= todayStr() ? a.lieferdatum : todayStr())}"></label>
+      <label class="fld">Zahlungsziel in Tagen<input id="reZiel" inputmode="numeric" value="${esc(String(F.zahlungsziel ?? 14))}"></label>
+      <label class="fld">Zahlart<select id="reZahlart">${ZAHLARTEN.map((z) => `<option>${z}</option>`).join('')}</select></label>
+      <label class="toggle full"><input type="checkbox" id="reBez" ${BEZAHLT_AB.has(a.status) || a.bezahltAm ? 'checked' : ''}> Ist schon bezahlt (z. B. über PayPal oder Etsy)</label>
+      <label class="fld full">Hinweis auf der Rechnung<input id="reBem" placeholder="optional, z. B. Abholung in Bargteheide" autocomplete="off"></label>
+    </div></div>
+  </div>
+  <div class="re-fuss"><button class="btn" data-a="reErstellen">Rechnung erstellen</button><span class="note">Bekommt die nächste Rechnungsnummer und ist danach festgeschrieben. Korrekturen gehen per Storno.</span></div>${belege}`;
+}
+async function reErstellen(a, btn) {
+  const list = posDraft && posDraft.id === a.id ? posDraft.list : positionenVon(a);
+  const pos = list.filter((p) => String(p.name || '').trim()).map((p) => ({ name: String(p.name).trim(), beschreibung: String(p.mats || '').trim(), menge: Number(p.menge) || 0, einzel: Number(p.einzel) || 0 }));
+  if (!pos.length) { toast('Bitte mindestens eine Position mit Bezeichnung und Preis anlegen.', true); return; }
+  if (pos.some((p) => p.menge <= 0)) { toast('Jede Position braucht eine Menge über 0.', true); return; }
+  const summe = Math.round(pos.reduce((n, p) => n + p.menge * p.einzel, 0) * 100) / 100;
+  if (summe <= 0) { toast('Der Rechnungsbetrag muss größer als 0 sein.', true); return; }
+  const v = (id) => ($(id)?.value || '').trim();
+  const emp = { name: v('reName'), firma: v('reFirma'), strasse: v('reStrasse'), plz: v('rePlz'), ort: v('reOrt'), email: v('reMail'), kundennr: kontaktVon(a)?.kundennr || a.kundennr || '' };
+  if (!emp.name && !emp.firma) { toast('Bitte den Namen des Kunden eintragen.', true); $('reName').focus(); return; }
+  if (summe > 250 && (!emp.strasse || !emp.plz || !emp.ort)) { toast('Ab 250 € braucht die Rechnung die volle Anschrift.', true); $('reStrasse').focus(); return; }
+  const bez = $('reBez').checked;
+  if (!confirm(`Rechnung über ${euro(summe)} an ${emp.firma || emp.name} erstellen?\n\nSie bekommt die nächste Rechnungsnummer und ist danach festgeschrieben. Korrekturen gehen nur per Storno.`)) return;
+  btn.disabled = true; btn.textContent = 'Wird erstellt …';
+  try {
+    if (posDraft?.dirty && posDraft.id === a.id) await ppSpeichern(a);
+    const j = await api(RE_API, { aktion: 'erstellen', auftragId: a.id, empfaenger: emp, positionen: pos, datum: v('reDatum'), leistungsdatum: v('reLeistung'), zahlungsziel: Number(v('reZiel')) || 0, bezahltAm: bez ? todayStr() : '', zahlart: bez ? v('reZahlart') : '', bemerkung: v('reBem') });
+    reEntwurf = null; await sync();
+    const neu = kunde(a.id) || a; const re = j.rechnung;
+    const vorRechnung = ['anfrage', 'angebot'].includes(neu.status) || (neu.zahlungNachLieferung && neu.status === 'versandbereit');
+    if (bez && (vorRechnung || neu.status === 'rechnung')) await setStatus(neu, 'bezahlt', { bezahltAm: new Date().toISOString() });
+    else if (!bez && vorRechnung) await setStatus(neu, 'rechnung', re.faellig ? { wiedervorlage: re.faellig } : {});
+    if (emp.email && !neu.email) await patch('kunden', a.id, { email: emp.email });
+    toast(`Rechnung ${re.nummer} erstellt${emp.email ? '. Jetzt noch per E-Mail senden.' : ''}`);
+  } catch (e) { toast(errMsg(e), true); btn.disabled = false; btn.textContent = 'Rechnung erstellen'; }
+}
+async function reAktion(act, a, el) {
+  const id = el.dataset.id || a?.rechnungId; const re = rechnungVon(id);
+  if (act === 'rePdf' || act === 'rePdfLaden') { rePdf(id, act === 'rePdfLaden'); return true; }
+  if (!re) return false;
+  if (act === 'reBezahlt') {
+    await api(RE_API, { aktion: 'bezahlt', id }); re.bezahltAm = todayStr();
+    if (a && !BEZAHLT_AB.has(a.status)) await setStatus(a, 'bezahlt', { bezahltAm: new Date().toISOString() });
+    else if (a && !a.bezahltAm) await patch('kunden', a.id, { bezahltAm: new Date().toISOString() });
+    await sync(); toast(`Rechnung ${re.nummer} ist bezahlt`); return true;
+  }
+  if (act === 'reOffen') { if (!confirm(`Rechnung ${re.nummer} wieder als offen markieren?`)) return true; await api(RE_API, { aktion: 'bezahlt', id, am: null }); await sync(); return true; }
+  if (act === 'reStorno') {
+    const grund = prompt(`Rechnung ${re.nummer} über ${euro(re.summe)} stornieren?\n\nEs entsteht eine Stornorechnung mit eigener Nummer. Danach kannst du eine neue Rechnung schreiben.\n\nGrund (optional):`, '');
+    if (grund === null) return true;
+    const j = await api(RE_API, { aktion: 'storno', id, grund });
+    reEntwurf = null; await sync();
+    toast(`Storniert mit ${j.rechnung.nummer}. Die Stornorechnung kannst du unter „Frühere Belege“ senden.`); return true;
+  }
+  if (act === 'reSenden') {
+    const E = reEntwurf || {}; const an = ($('reAn')?.value || '').trim(), betreff = ($('reBetreff')?.value || '').trim(), text = ($('reText')?.value || '').trim();
+    if (!/^\S+@\S+\.\S+$/.test(an)) { toast('Bitte eine gültige E-Mail-Adresse eintragen.', true); return true; }
+    if (!betreff || text.length < 5) { toast('Betreff und Nachricht dürfen nicht leer sein.', true); return true; }
+    if (!confirm(`${E.art === 'erinnerung' ? 'Zahlungserinnerung' : re.typ === 'storno' ? 'Stornorechnung' : 'Rechnung'} ${re.nummer} jetzt an ${an} senden?`)) return true;
+    el.disabled = true; el.textContent = 'Sendet …';
+    try { await api(RE_API, { aktion: 'senden', id, an, betreff, text, vorlage: E.art === 'erinnerung' ? 'Zahlungserinnerung' : 'Rechnung' }); }
+    catch (e) { el.disabled = false; el.textContent = 'Mit PDF senden'; throw e; }
+    reEntwurf = null; await sync(); if ($('auftragDlg').open && openId) refreshAuftrag(); toast(`An ${an} gesendet`); return true;
+  }
+  return false;
+}
+
+/* ---- Übersicht „Rechnungen“ ---- */
+const RF = { status: 'alle', jahr: String(new Date().getFullYear()), q: '' };
+function renderRechnungen() {
+  const box = $('v-rechnungen');
+  const alleRe = rechnungen();
+  const jahre = [...new Set([String(new Date().getFullYear()), ...alleRe.map((r) => String(r.jahr || String(r.datum).slice(0, 4)))])].sort().reverse();
+  const imJahr = alleRe.filter((r) => RF.jahr === 'alle' || String(r.datum).startsWith(RF.jahr));
+  const echt = imJahr.filter((r) => r.typ !== 'storno' && !r.storniertDurch);
+  const summe = (l) => l.reduce((n, r) => n + (Number(r.summe) || 0), 0);
+  const bezahlt = echt.filter((r) => r.bezahltAm), offen = echt.filter((r) => !r.bezahltAm), ueber = offen.filter((r) => r.faellig && r.faellig < todayStr());
+  const q = norm(RF.q);
+  const liste = imJahr.filter((r) => RF.status === 'alle' || reStatus(r).k === RF.status || (RF.status === 'offen' && reStatus(r).k === 'ueberfaellig') || (RF.status === 'storniert' && reStatus(r).k === 'storno'))
+    .filter((r) => !q || [r.nummer, r.empfaenger?.name, r.empfaenger?.firma, r.empfaenger?.kundennr].some((x) => norm(x).includes(q)))
+    .sort((x, y) => String(y.datum).localeCompare(String(x.datum)) || (y.lfd || 0) - (x.lfd || 0));
+  const fehlt = firmaFehlt();
+  const filter = [['alle', 'Alle'], ['offen', 'Offen'], ['ueberfaellig', 'Überfällig'], ['bezahlt', 'Bezahlt'], ['storniert', 'Storniert']];
+  box.innerHTML = `<div class="view-head"><div><h1>Rechnungen</h1><p>${plural(echt.length, 'Rechnung', 'Rechnungen')} ${RF.jahr === 'alle' ? 'insgesamt' : RF.jahr} · Kleinunternehmer nach § 19 UStG</p></div>
+      <div class="actions"><button class="btn ghost sm" data-a="firma">Firmendaten</button><button class="btn ghost sm" data-a="reCsv" ${imJahr.length ? '' : 'disabled'}>CSV für die Steuer</button></div></div>
+    ${fehlt.length ? `<div class="re-hinweis"><b>Bevor du die erste Rechnung schreibst</b><p>Trag einmal deine Firmendaten ein. Es fehlen noch: ${esc(fehlt.join(', '))}.</p><div class="actions"><button class="btn sm" data-a="firma">Firmendaten eintragen</button></div></div>` : ''}
+    <div class="grid g-kpi re-kpis">
+      <div class="kpi hero"><p>Bezahlt ${RF.jahr === 'alle' ? '' : RF.jahr}</p><b class="num">${esc(euro(summe(bezahlt)) || '0,00 €')}</b><small>${plural(bezahlt.length, 'Rechnung', 'Rechnungen')}</small></div>
+      <div class="kpi"><p>Offen</p><b class="num">${esc(euro(summe(offen)) || '0,00 €')}</b><small>${plural(offen.length, 'Rechnung', 'Rechnungen')}</small></div>
+      <div class="kpi"><p>Überfällig</p><b class="num" ${ueber.length ? 'style="color:var(--warn)"' : ''}>${esc(euro(summe(ueber)) || '0,00 €')}</b><small>${ueber.length ? plural(ueber.length, 'Rechnung', 'Rechnungen') + ' nachfassen' : 'nichts überfällig'}</small></div>
+      <div class="kpi"><p>Nächste Nummer</p><b class="num re-naechste">${esc(reNaechsteVorschau())}</b><small>fortlaufend je Jahr</small></div>
+    </div>
+    <div class="toolbar"><input class="search" id="rfSearch" type="search" placeholder="Nummer, Kunde, Kundennummer …" value="${esc(RF.q)}" aria-label="Rechnungen durchsuchen">
+      <div class="filters">${filter.map(([k, l]) => `<button data-rf="${k}" aria-pressed="${RF.status === k}">${l}</button>`).join('')}</div>
+      <select id="rfJahr" class="status-sel" aria-label="Jahr">${['alle', ...jahre].map((j) => `<option value="${j}" ${RF.jahr === j ? 'selected' : ''}>${j === 'alle' ? 'Alle Jahre' : j}</option>`).join('')}</select></div>
+    <section class="panel" style="padding:4px 12px"><div class="rows">${liste.length ? liste.map((r) => reZeile(r, true)).join('') : `<p class="empty" style="padding:14px 4px">${alleRe.length ? 'Keine Rechnung passt zum Filter.' : 'Noch keine Rechnung. Rechnungen schreibst du im Auftrag im Reiter „Rechnung“.'}</p>`}</div></section>`;
+}
+function reNaechsteVorschau() {
+  const F = firmaDaten(); const jahr = new Date().getFullYear(); const praefix = String(F.praefix || 'RE').replace(/[^A-Za-z0-9]/g, '') || 'RE';
+  const hoechste = Math.max(0, ...rechnungen().filter((r) => Number(r.jahr) === jahr).map((r) => Number(r.lfd) || 0));
+  return `${praefix}-${jahr}-${String(Math.max(hoechste + 1, Number(F.naechsteNummer) || 1)).padStart(4, '0')}`;
+}
+function reCsv() {
+  const list = rechnungen().filter((r) => RF.jahr === 'alle' || String(r.datum).startsWith(RF.jahr)).sort((x, y) => String(x.datum).localeCompare(String(y.datum)) || (x.lfd || 0) - (y.lfd || 0));
+  const zahl = (n) => (Number(n) || 0).toFixed(2).replace('.', ',');
+  const head = ['Rechnungsnummer', 'Art', 'Rechnungsdatum', 'Leistungsdatum', 'Kunde', 'Firma', 'Kundennummer', 'Betrag EUR', 'Fällig', 'Bezahlt am', 'Zahlart', 'Status', 'Bezug'];
+  const rows = list.map((r) => [r.nummer, r.typ === 'storno' ? 'Storno' : 'Rechnung', dmy(r.datum), /^\d{4}-\d{2}-\d{2}$/.test(r.leistungsdatum) ? dmy(r.leistungsdatum) : r.leistungsdatum, r.empfaenger?.name, r.empfaenger?.firma, r.empfaenger?.kundennr, zahl(r.summe), dmy(r.faellig), dmy(r.bezahltAm), r.zahlart, reStatus(r).t, r.bezug?.nummer || (r.storniertDurch ? rechnungVon(r.storniertDurch)?.nummer : '')].map(csvCell).join(';'));
+  const blob = new Blob(['\uFEFF' + [head.join(';'), ...rows].join('\r\n')], { type: 'text/csv;charset=utf-8' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `layerform-rechnungen-${RF.jahr}.csv`; document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  toast(`${rows.length} Belege exportiert`);
+}
+const vR = $('v-rechnungen');
+vR.addEventListener('input', (e) => { if (e.target.id === 'rfSearch') { RF.q = e.target.value; const pos = e.target.selectionStart; renderRechnungen(); const s = $('rfSearch'); s.focus(); s.setSelectionRange(pos, pos); } });
+vR.addEventListener('change', (e) => { if (e.target.id === 'rfJahr') { RF.jahr = e.target.value; renderRechnungen(); } });
+vR.addEventListener('click', (e) => {
+  const f = e.target.closest('[data-rf]'); if (f) { RF.status = f.dataset.rf; renderRechnungen(); return; }
+  const z = e.target.closest('[data-re]'); if (z) { const r = rechnungVon(z.dataset.re); if (r?.auftragId && kunde(r.auftragId)) openAuftrag(r.auftragId, 'rechnung'); else rePdf(z.dataset.re); return; }
+  const a = e.target.closest('[data-a]')?.dataset.a;
+  if (a === 'firma') firmaDialog(); else if (a === 'reCsv') reCsv();
+});
+
+/* ---- Firmendaten ---- */
+function firmaDialog() {
+  const F = { ...FIRMA_VORGABE, ...firmaDaten() };
+  const fld = (n, l, o = {}) => `<label class="fld ${o.full ? 'full' : ''}">${l}<input name="${n}" value="${esc(F[n] ?? '')}" ${o.ph ? `placeholder="${esc(o.ph)}"` : ''} ${o.mode ? `inputmode="${o.mode}"` : ''} autocomplete="off"></label>`;
+  $('firmaBox').innerHTML = `<div class="dlg-head"><div class="ttl"><h2>Firmendaten für Rechnungen</h2><p>Stehen im Kopf und Fuß jeder Rechnung. Änderungen gelten nur für neue Rechnungen.</p></div><button class="icon-btn" data-a="close" aria-label="Schließen">${ICON.x}</button></div>
+    <form class="dlg-body" id="firmaForm"><div class="form">
+      ${fld('name', 'Firmenname')}${fld('inhaber', 'Inhaber')}
+      ${fld('strasse', 'Straße und Hausnummer', { full: true })}${fld('plz', 'PLZ', { mode: 'numeric' })}${fld('ort', 'Ort')}
+      ${fld('email', 'E-Mail')}${fld('telefon', 'Telefon')}${fld('web', 'Website', { full: true })}
+      ${fld('steuernummer', 'Steuernummer', { ph: 'vom Finanzamt, z. B. 30/123/45678' })}${fld('ustid', 'USt-IdNr. oder Kleinunternehmer-ID', { ph: 'optional' })}
+      ${fld('bank', 'Bank', { ph: 'z. B. N26' })}${fld('kontoinhaber', 'Kontoinhaber', { ph: 'optional' })}
+      ${fld('iban', 'IBAN', { full: true, ph: 'DE..' })}${fld('bic', 'BIC', { ph: 'optional' })}
+      ${fld('zahlungsziel', 'Zahlungsziel in Tagen', { mode: 'numeric' })}
+      ${fld('praefix', 'Kürzel vor der Nummer', { ph: 'RE' })}${fld('naechsteNummer', 'Nächste Rechnungsnummer', { mode: 'numeric', ph: '1' })}
+      <p class="note full">Hast du dieses Jahr schon Rechnungen in Lexware geschrieben? Dann trag hier die nächste freie Nummer ein, z. B. 13. Weiter geht es dann mit ${esc(String(F.praefix || 'RE'))}-${new Date().getFullYear()}-0013. Niedriger als bereits vergebene Nummern geht nicht.</p>
+      <label class="toggle full"><input type="checkbox" name="kleinunternehmer" ${F.kleinunternehmer !== false ? 'checked' : ''}> Kleinunternehmer nach § 19 UStG (keine Umsatzsteuer auf der Rechnung)</label>
+      <label class="fld full">Zusatztext unten auf der Rechnung<input name="fusstext" value="${esc(F.fusstext || '')}" placeholder="optional" autocomplete="off"></label>
+    </div><div class="actions"><button class="btn" type="submit">Speichern</button></div></form>`;
+  openDialog($('firmaDlg'));
+}
+$('firmaBox').addEventListener('click', (e) => { if (e.target.closest('[data-a="close"]')) $('firmaDlg').close(); });
+$('firmaBox').addEventListener('submit', async (e) => {
+  e.preventDefault(); const f = e.target; const d = Object.fromEntries(new FormData(f));
+  d.kleinunternehmer = f.kleinunternehmer.checked;
+  d.zahlungsziel = Math.min(90, Math.max(0, parseInt(d.zahlungsziel, 10) || 14));
+  d.naechsteNummer = Math.max(1, parseInt(d.naechsteNummer, 10) || 1);
+  d.iban = String(d.iban || '').replace(/\s+/g, '').toUpperCase().replace(/(.{4})/g, '$1 ').trim();
+  d.bic = String(d.bic || '').trim().toUpperCase();
+  if (d.iban && !/^[A-Z]{2}\d{2}[A-Z0-9 ]{10,40}$/.test(d.iban)) { toast('Die IBAN sieht nicht richtig aus.', true); return; }
+  if (!d.steuernummer && !d.ustid) { toast('Bitte die Steuernummer eintragen. Sie muss auf jeder Rechnung stehen.', true); f.steuernummer.focus(); return; }
+  try { await put('meta', 'firma', d); $('firmaDlg').close(); toast('Firmendaten gespeichert'); if ($('auftragDlg').open && openId) refreshAuftrag(); } catch (err) { toast(errMsg(err), true); }
+});
+
 /* ===================== Kunde (Kundenkarte) ===================== */
 let openKundeId = null;
 function openKunde(id) {
@@ -1156,7 +1384,7 @@ function renderKundeDlg() {
   $('kundeBox').innerHTML = `<div class="dlg-head"><div class="ttl"><h2 id="kTitle">${esc(neu ? 'Neuer Kunde' : (k.name || k.email || 'Kunde'))}${k.kundennr ? ` <span class="chip cy">${esc(k.kundennr)}</span>` : ''}</h2><p>${neu ? 'Kundenstamm' : esc([k.firma, k.quelle ? 'Quelle: ' + k.quelle : '', k.angelegt ? 'seit ' + dmy(k.angelegt) : ''].filter(Boolean).join(' · '))}</p></div><button class="icon-btn" data-a="close" aria-label="Schließen">${ICON.x}</button></div>
   <div class="dlg-body">
     ${neu ? '' : `<div class="fields"><div class="field"><span>Aufträge</span><b>${au.length}</b></div><div class="field"><span>Umsatz (bezahlt)</span><b>${esc(euro(ums) || '0,00 €')}</b></div><div class="field"><span>Letzte Anfrage</span><b>${esc(dmy(k.letzteAnfrage) || '–')}</b></div></div>
-    <div class="actions"><button class="btn sm" data-a="neuerAuftrag">+ Auftrag für diesen Kunden</button><button class="btn ghost sm" data-a="lex">Für Lexware kopieren</button>${k.email ? `<a class="btn ghost sm" href="mailto:${esc(k.email)}">Mail-App</a>` : ''}${intlPhone(k.telefon) ? `<a class="btn ghost sm" href="tel:+${esc(intlPhone(k.telefon))}">Anrufen</a>` : ''}</div>`}
+    <div class="actions"><button class="btn sm" data-a="neuerAuftrag">+ Auftrag für diesen Kunden</button><button class="btn ghost sm" data-a="lex">Adresse kopieren</button>${k.email ? `<a class="btn ghost sm" href="mailto:${esc(k.email)}">Mail-App</a>` : ''}${intlPhone(k.telefon) ? `<a class="btn ghost sm" href="tel:+${esc(intlPhone(k.telefon))}">Anrufen</a>` : ''}</div>`}
     <form class="form" id="kForm">
       <label class="fld full">Name<input name="name" value="${esc(k.name)}" autocomplete="off"></label>
       <label class="fld">Firma<input name="firma" value="${esc(k.firma)}" autocomplete="off"></label>
@@ -1216,7 +1444,7 @@ const PLATZHALTER = [
 function renderKatalog() {
   const box = $('v-katalog');
   const q = norm(KAT.q);
-  const head = `<div class="view-head"><div><h1>Produkte &amp; Vorlagen</h1><p>Produkte landen mit einem Klick als Position im Auftrag und in der Lexware-Rechnung. Vorlagen nutzt du beim Antworten.</p></div>
+  const head = `<div class="view-head"><div><h1>Produkte &amp; Vorlagen</h1><p>Produkte landen mit einem Klick als Position im Auftrag und auf der Rechnung. Vorlagen nutzt du beim Antworten.</p></div>
     <div class="actions">${KAT.tab === 'produkte' ? '<button class="btn sm" data-a="pNew">+ Produkt</button>' : '<button class="btn sm" data-a="vNew">+ Vorlage</button>'}</div></div>
     <div class="filters" style="margin-bottom:12px"><button data-kt="produkte" aria-pressed="${KAT.tab === 'produkte'}">Produkte <span class="note">${S.produkte.length}</span></button><button data-kt="vorlagen" aria-pressed="${KAT.tab === 'vorlagen'}">E-Mail-Vorlagen <span class="note">${vorlagen().length}</span></button></div>`;
   if (KAT.tab === 'produkte') {
@@ -1255,12 +1483,12 @@ function openProdukt(id, preset) {
   const p = id ? S.produkte.find((x) => x.id === id) : { einheit: 'Stück', aktiv: true, ...(preset || {}) };
   if (!p) return;
   edit = { art: 'produkt', id: id || uid('p'), neu: !id, dateien: JSON.parse(JSON.stringify(p.dateien || [])), laeuft: 0, kalk: p.kalk || null };
-  $('editBox').innerHTML = `<div class="dlg-head"><div class="ttl"><h2>${id ? esc(p.name) : 'Neues Produkt'}</h2><p>Erscheint als Position in Aufträgen und in der Lexware-Rechnung</p></div><button class="icon-btn" data-a="close" aria-label="Schließen">${ICON.x}</button></div>
+  $('editBox').innerHTML = `<div class="dlg-head"><div class="ttl"><h2>${id ? esc(p.name) : 'Neues Produkt'}</h2><p>Erscheint als Position in Aufträgen und auf der Rechnung</p></div><button class="icon-btn" data-a="close" aria-label="Schließen">${ICON.x}</button></div>
   <div class="dlg-body"><form class="form" id="eForm">
     <label class="fld full">Bezeichnung (wie auf der Rechnung)<input name="name" value="${esc(p.name)}" required autocomplete="off" placeholder="z. B. Box komplett (Box + Deckel)"></label>
     <label class="fld">Preis je Einheit €<input name="preis" inputmode="decimal" value="${esc(p.preis != null ? String(p.preis).replace('.', ',') : '')}" autocomplete="off"></label>
     <label class="fld">Einheit<input name="einheit" value="${esc(p.einheit || 'Stück')}" autocomplete="off"></label>
-    <label class="fld">Artikelnummer<input name="artikelnr" value="${esc(p.artikelnr)}" autocomplete="off" placeholder="optional, wie in Lexware"></label>
+    <label class="fld">Artikelnummer<input name="artikelnr" value="${esc(p.artikelnr)}" autocomplete="off" placeholder="optional"></label>
     <label class="fld">Material / Farbe<input name="material" value="${esc(p.material)}" autocomplete="off" placeholder="z. B. PETG schwarz"></label>
     <label class="fld full">Beschreibung (zweite Zeile auf der Rechnung)<input name="beschreibung" value="${esc(p.beschreibung)}" autocomplete="off"></label>
     <label class="fld full">Interne Notiz<textarea name="notiz" rows="3" placeholder="Druckzeit, Gewicht, Druckprofil …">${esc(p.notiz)}</textarea></label>

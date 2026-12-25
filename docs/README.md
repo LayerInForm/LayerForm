@@ -1,5 +1,8 @@
 # LayerForm – zentrale Wissensbasis
 
+> **Stand 25.12.2026:** HubSpot und Lexware werden nicht mehr genutzt. Anfragen, Kunden, Aufträge und Rechnungen laufen vollständig im eigenen CRM unter `layer-form.de/intern` (Rechnungen: `api/intern/rechnung.ts`, Drucker: `public/drucker.js` + Druckerbrücke). Ältere Abschnitte in diesen Dokumenten, die HubSpot oder Lexware beschreiben, sind historisch.
+
+
 > **Stand:** 2026-11-09 · **Zugriff:** Dieses Repository ist **öffentlich**. Keine personenbezogenen Auftragsdetails, Finanzkennzahlen, Secrets oder internen Sicherheitsinformationen veröffentlichen.
 
 Diese Dateien beschreiben LayerForm übergreifend. Für operative Vorgänge ist **immer das jeweilige Live-System** maßgeblich: HubSpot für CRM, GitHub für Website-Code, Vercel für Deployments, Lexware Office für Buchhaltung und DHL für Versand. **Die GitHub-Dokumentation ist die zentrale, versionierte Wissensbasis für alle Chats.**
@@ -11,7 +14,7 @@ Diese Dateien beschreiben LayerForm übergreifend. Für operative Vorgänge ist 
 | [Unternehmen & Leistungen](unternehmen.md) | Firma, Kunden, Leistungen, Produktion, Strategie | Unternehmensdokumentation |
 | [System- und Domain-Landkarte](systeme.md) | Plattformen, Projekte, Websites, Server, Datenhaltung | GitHub / Vercel / weitere |
 | [Integrationen](integrations.md) | Bestehende technische Detaildokumentation; Website ↔ CRM, Fehlerfälle, Consent | Code + Integrationsbetreiber |
-| [HubSpot & Kundenprozesse](hubspot.md) | Deal-Stufen, Felder, Lead-Prozess, offene Ansichten | HubSpot |
+| Eigenes CRM (`/intern`) | Anfragen, Aufträge, Kunden, Rechnungen, Drucker | ersetzt HubSpot und Lexware |
 | [Prozesse & Automatisierungen](prozesse.md) | Angebots-, Produktions-, Rechnungs- und Versandfluss | HubSpot / Lexware / DHL |
 | [Projekte & Roadmap](projekte.md) | Umgesetzte, geplante und noch zu prüfende Vorhaben | Je Projekt |
 | [Regeln für alle Chats](regeln.md) | Einheitliche Lesereihenfolge, Freigaben, Sicherheit, Pflege | Alle Chats |

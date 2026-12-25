@@ -7,7 +7,7 @@ import type { Redis } from '@upstash/redis';
  * "lf:rev" (Hash) zählt Änderungen je Sammlung, damit die Oberfläche nur bei Änderungen neu lädt.
  * "lf:idx:mail:<hash>" / "lf:idx:tel:<hash>" verweisen auf Kontakte (Kundenstamm).
  */
-export const SAMMLUNGEN = ['kunden', 'kontakte', 'aufgaben', 'posteingang', 'kalkverlauf', 'meta', 'dauerauftraege', 'produkte', 'archiv', 'lager', 'drucke', 'teile', 'verlosungen'] as const;
+export const SAMMLUNGEN = ['kunden', 'kontakte', 'aufgaben', 'posteingang', 'kalkverlauf', 'meta', 'dauerauftraege', 'produkte', 'archiv', 'lager', 'drucke', 'teile', 'rechnungen'] as const;
 
 /** Status der Aufträge, Reihenfolge = Spalten im Kanban. */
 export const STATUS = ['anfrage', 'angebot', 'rechnung', 'bezahlt', 'druck', 'versandbereit', 'abgeschlossen', 'abgesagt'] as const;
@@ -192,7 +192,7 @@ export async function dauerauftraegeAusfuehren(r: Redis, stichtag = tagIso(), op
         status: 'druck', name: da.name || da.firma || 'Dauerauftrag', email: da.email || '', telefon: da.telefon || '', firma: da.firma || '',
         adresse: da.adresse || '', kanal: 'Dauerauftrag', kundentyp: 'unternehmen', anliegen: `${da.bezeichnung || 'Dauerauftrag'} (Lieferung ${da.naechste.split('-').reverse().join('.')})`,
         betrag, positionen: pos, kontaktId: da.kontaktId || '', kundennr: da.kundennr || '', dauerauftragId: da.id, zahlungNachLieferung: true,
-        lieferdatum: da.naechste, naechster: 'Drucken, liefern, dann Rechnung in Lexware', wiedervorlage: da.naechste, notiz: da.notiz || '',
+        lieferdatum: da.naechste, naechster: 'Drucken, liefern, dann Rechnung schreiben', wiedervorlage: da.naechste, notiz: da.notiz || '',
         anfrage: { quelle: 'Dauerauftrag', betreff: da.bezeichnung || '', wunschtermin: da.naechste.split('-').reverse().join('.'), eingang: jetzt },
         statusSeit: jetzt, letzteAktivitaet: jetzt, neu: true, quelle: 'dauerauftrag',
         verlauf: [`${heute()}: automatisch aus Dauerauftrag „${da.bezeichnung || ''}“ erstellt (Lieferung ${da.naechste.split('-').reverse().join('.')})`],

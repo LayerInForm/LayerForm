@@ -58,7 +58,7 @@ export async function inquiryGuard(req: VercelRequest, res: VercelResponse) {
   } catch (error) { deliveryError(res, error); return false; }
 }
 
-// Never expire an uncertain write: a timeout may mean HubSpot committed it.
+// Never expire an uncertain write: a timeout may mean the CRM write went through.
 // Store only fingerprints/IDs, no inquiry text or email addresses.
 export async function deliverOnce<T extends { dealId: string }>(id: string, fingerprint: string, create: (beforeWrite: () => Promise<void>) => Promise<T>) {
   const store = inquiryStore();
@@ -79,7 +79,7 @@ export async function deliverOnce<T extends { dealId: string }>(id: string, fing
   } catch (error) {
     const state = await store.get<{ phase: string }>(key).catch(() => null);
     if (state?.phase === 'writing' && !(error instanceof DeliveryError)) {
-      console.error('Website-Anfrage benötigt Abgleich mit HubSpot', id);
+      console.error('Website-Anfrage benötigt Abgleich mit dem CRM', id);
       throw new DeliveryError(409, 'Der Eingang dieser Anfrage muss geprüft werden. Bitte nennen Sie uns die Anfrage-ID: ' + id);
     }
     throw error;

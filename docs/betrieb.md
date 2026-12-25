@@ -6,7 +6,7 @@
 
 | Aufgabe | Führendes System | Dokumentationsort |
 | --- | --- | --- |
-| Angebot, Kunde, Deal und Aufgaben | HubSpot | `hubspot.md`, `prozesse.md` |
+| Angebot, Kunde, Auftrag, Aufgaben und Rechnung | Eigenes CRM unter `/intern` | `prozesse.md` |
 | Website, API, Preisrechner, Datenschutz-Code | GitHub / Vercel | `website.md`, `integrations.md` |
 | Fertigung, CAD und Materialwahl | Auftrag und CAD-System | `unternehmen.md`, `projekte.md` |
 | Rechnung und Buchhaltung | Lexware Office | `prozesse.md`, `versand.md` |

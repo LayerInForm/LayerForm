@@ -23,6 +23,7 @@
     "jszip": "^3.10.2",
     "motion": "^12.34.3",
     "occt-import-js": "^0.0.23",
+    "pdf-lib": "^1.17.1",
     "qrcode": "^1.5.4",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",

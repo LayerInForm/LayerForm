@@ -60,6 +60,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     const [col, id] = p.split('/');
     const key = `lf:doc:${p}`;
     if (op === 'get') return res.json({ data: (await r.get(key)) ?? null });
+    // Rechnungen sind festgeschrieben: ändern, stornieren und bezahlt melden nur über /api/intern/rechnung
+    if (col === 'rechnungen') return fail(res, 403, 'readonly', 'Rechnungen lassen sich nicht direkt ändern. Für Korrekturen bitte stornieren.');
     if (op === 'set' || op === 'update') {
       if (!data || typeof data !== 'object' || Array.isArray(data)) return fail(res, 400, 'bad_request', 'Daten fehlen');
       let next: Record<string, unknown> = data;

@@ -11,14 +11,14 @@
 | `layer-form.de` / `www.layer-form.de` | Unternehmenswebsite | https://layer-form.de | Domain im Code und Dokumentation bekannt; Weiterleitungsrichtung in `integrations.md`, Live-Test offen |
 | React + TypeScript + Vite | Website-Frontend | `package.json`, `vite.config.ts` | Code-verifiziert |
 | Vercel Serverless API | Website-Anfrage-, Upload- und Consent-Endpunkte | `api/kontakt.ts`, `api/anfrage.ts`, `api/upload.ts`, `api/consent.ts` | Code-verifiziert |
-| HubSpot | Kontakte, Firmen, Deals, Aufgaben und Lead-Zuordnung | https://app.hubspot.com/contacts/149524579/objects/0-3 | Portal aus `docs/integrations.md` |
+| HubSpot | früher Kontakte und Deals | – | **Abgelöst** (Dez. 2026): Anfragen, Kunden und Aufträge laufen im eigenen CRM unter `/intern` |
 | Upstash Redis | Wiederholungsschutz/Anfrage-Journal, Consent-Protokoll | `api/_lib/inquiries.ts`, `api/consent.ts` | Code-verifiziert; Live-Retention prüfen |
 | Vercel Blob | Öffentliche Datei-Uploads des Preisrechners | `api/anfrage.ts`, `api/upload.ts` | Codepfad verifiziert; Datenschutz prüfen |
 | Resend | Optionale Eingangsbestätigung | `api/kontakt.ts`, `api/anfrage.ts` | Code-verifiziert; reale Zustellung nicht getestet |
 | Vercel Analytics | Optionale Website-Analytics | `package.json`, Frontend-Einbindung separat kontrollieren | Paket verifiziert; Consent prüfen |
 | Google Workspace / Gmail | Geschäftliche Kommunikation | Unternehmenskontext, `integrations.md` | Mitgeteilt; externe Flows live prüfen |
 | Google Apps Script / Workspace Studio | Mögliche Mail-, Rechnungs-, Versand- und CRM-Automationen | `integrations.md` | Dokumentierte Snapshots; Live-Trigger ungeprüft |
-| Lexware Office | Rechnungen/Buchhaltung | https://www.lexware.de/ | Mitgeteilt; keine API-Integration bestätigt |
+| Eigene Rechnungen | Rechnungen, Stornos, Zahlungseingang, CSV für die Steuer | `/intern` → Rechnungen, `api/intern/rechnung.ts` | Seit 25.12.2026; ersetzt Lexware Office |
 | DHL | Versand, Label, Tracking | https://www.dhl.de/ | Sandbox-Vorarbeiten mitgeteilt; Produktionsstatus offen |
 | Ubuntu-Heimserver, Caddy, Tailscale | Private Zusatzinfrastruktur | kein öffentlicher Administrationslink | Mitgeteilt; laufende Dienste nicht vollständig verifiziert |
 
