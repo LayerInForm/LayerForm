@@ -23,7 +23,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import mqtt from 'mqtt';
 
-const VERSION = '2.2.0';
+const VERSION = '2.2.1';
 const EINMAL = process.argv.includes('--einmal');
 const DIR = new URL('./', import.meta.url);
 const CONFIG = new URL('./config.json', DIR);
@@ -226,7 +226,7 @@ class Moonraker {
   }
   offline(e) {
     this.objekte = null; if (!this.offlineSeit) this.offlineSeit = Date.now();
-    this.letzterStatus = { id: this.d.id, name: this.d.id, modell: this.d.modell || 'Snapmaker U1', online: false, zustand: 'offline', fehler: '', ams: [], kamera: false };
+    this.letzterStatus = { id: this.d.id, name: this.d.id, modell: this.d.modell || 'Snapmaker U1', online: false, zustand: 'offline', fehler: this.basis ? `Nicht erreichbar unter ${this.basis.replace(/^https?:\/\//, '')} (${e.message})` : 'Keine Adresse, wird im Netz gesucht', ams: [], kamera: false };
     if (!this.fehlerGemeldet) { log(`${this.d.id}: ${e.message}`); this.fehlerGemeldet = true; }
   }
   status() { return this.letzterStatus || { id: this.d.id, name: this.d.id, online: false, zustand: 'offline', ams: [] }; }
@@ -278,6 +278,7 @@ async function moonrakerSuchen() {
   }
   for (const n of String(process.env.LF_SUCHNETZE || '').split(',').filter(Boolean)) netze.add(n.trim()); // für Tests
   const ziele = []; for (const n of netze) for (let i = 1; i < 255; i++) for (const port of ['', ':7125']) ziele.push(`http://${n}.${i}${port}`);
+  suche.netze = [...netze].map((n) => n + '.x');
   const funde = []; let pos = 0;
   await Promise.all(Array.from({ length: 48 }, async () => { while (pos < ziele.length) { const z = ziele[pos++]; const f = await moonrakerPruefen(z); if (f) funde.push(f); } }));
   return funde.sort((a, b) => Number(b.u1) - Number(a.u1));
@@ -289,18 +290,30 @@ function configSchreiben() {
     fs.renameSync(tmp, CONFIG);
   } catch (e) { log(`config.json konnte nicht gespeichert werden (${e.message}), gilt bis zum Neustart`); }
 }
-let letzteSuche = 0;
+/** Im CRM eingetragene Adresse des U1 übernehmen (Werkstatt → Drucker → Snapmaker → Adresse). */
+function snapmakerAdresse(url) {
+  url = url.replace(/\/+$/, ''); if (!/^https?:\/\/[\d.]+(:\d+)?$/.test(url)) return;
+  let d = drucker.find((x) => x instanceof Moonraker && /snapmaker|u1/i.test(x.d.id)) || drucker.find((x) => x instanceof Moonraker);
+  if (d && d.basis === url) return;
+  if (!d) { const eintrag = { id: 'Snapmaker U1', typ: 'moonraker', url, kamera: true }; cfg.drucker = [...(cfg.drucker || []), eintrag]; drucker.push(new Moonraker(eintrag)); }
+  else { d.d.url = url; d.setzeUrl(url); const e = (cfg.drucker || []).find((x) => x.id === d.d.id); if (e) e.url = url; }
+  configSchreiben(); log(`Snapmaker-Adresse aus dem CRM übernommen: ${url}`);
+}
+let letzteSuche = 0, letzteCrmAdresse = '';
+const suche = { stand: '', zeit: '', netze: [], text: '' };
 async function snapmakerAutomatisch() {
   const mr = drucker.filter((d) => d instanceof Moonraker);
   const fehlt = mr.length === 0 && cfg.snapmakerSuchen !== false;
   const verloren = mr.filter((d) => !d.basis || (d.offlineSeit && Date.now() - d.offlineSeit > 3 * 60_000));
   if (!fehlt && !verloren.length) return;
-  if (Date.now() - letzteSuche < (fehlt ? 6 * 60 * 60_000 : 30 * 60_000)) return;
-  letzteSuche = Date.now();
+  if (Date.now() - letzteSuche < (fehlt ? 15 * 60_000 : 30 * 60_000)) return;
+  letzteSuche = Date.now(); suche.stand = 'sucht'; suche.zeit = new Date().toISOString(); suche.text = '';
   const funde = await moonrakerSuchen();
+  suche.zeit = new Date().toISOString();
   const vergeben = new Set(mr.filter((d) => !verloren.includes(d)).map((d) => d.basis));
   const frei = funde.filter((f) => !vergeben.has(f.url));
-  if (!frei.length) { if (verloren.length) log(`Snapmaker nicht im Netz gefunden (${verloren.map((d) => d.d.id).join(', ')})`); return; }
+  if (!frei.length) { suche.stand = 'nicht_gefunden'; suche.text = `Kein Snapmaker in ${suche.netze.join(', ') || 'keinem Netz'} gefunden`; log(`Snapmaker-Suche: ${suche.text}`); return; }
+  suche.stand = 'gefunden'; suche.text = frei.map((f) => f.url).join(', ');
   if (fehlt) {
     const f = frei[0]; const eintrag = { id: 'Snapmaker U1', typ: 'moonraker', url: f.url, kamera: true };
     if (!f.u1) eintrag.id = 'Klipper-Drucker';
@@ -352,6 +365,7 @@ async function senden(body) {
   if (r.status === 401) throw new Error('CRM lehnt ab: Geheimnis stimmt nicht mit WERKSTATT_SECRET in Vercel überein');
   if (!r.ok) throw new Error(`CRM antwortet ${r.status}`);
   const j = await r.json(); zuschauer = Boolean(j.kamera);
+  if (j.snapmaker?.url && j.snapmaker.zeit !== letzteCrmAdresse) { letzteCrmAdresse = j.snapmaker.zeit; snapmakerAdresse(String(j.snapmaker.url)); }
   bambuToken = j.bambu?.token || null;
   if (j.filamentJetzt) filamentFaellig = 0;
   const offen = (j.auftraege || []).filter((a) => !erledigtIds.has(a.id));
@@ -397,7 +411,7 @@ async function runde() {
         d.kameraFehler = false;
       }));
     }
-    await senden({ drucker: liste, ...(Object.keys(kameras).length ? { kameras } : {}), ...zusatz });
+    await senden({ drucker: liste, ...(Object.keys(kameras).length ? { kameras } : {}), ...(suche.stand ? { suche } : {}), ...zusatz });
     erledigt.splice(0, gemeldet.length);
     letzterText = text; letzteVoll = jetzt; letzterPing = jetzt;
   } else if (jetzt - letzterPing > 20_000) {

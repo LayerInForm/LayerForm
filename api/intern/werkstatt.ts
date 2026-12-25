@@ -16,6 +16,7 @@ import { BambuFehler, ROH, anmelden, kontoHolen, lagerZuBambu, mitCode, neuerCod
  *             { aktion:'abzug', jobId?, drucker, posten:[{spule|slot, gramm}] }
  *  GET  (CRM) → { zeit, drucker, filament }   ?kamera=<id> → { bild, zeit }
  */
+const U1URL = 'lf:werkstatt:u1url';
 const FILAMENT = 'lf:live:filament', AUFTRAEGE = 'lf:live:auftraege', JETZT = 'lf:live:filamentJetzt', ANGELEGT = 'lf:bambu:lagerAngelegt';
 const ZUSTAENDE = new Set(['frei', 'druckt', 'pause', 'fertig', 'fehler', 'offline', 'vorbereitung']);
 
@@ -244,18 +245,21 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
   if (req.method === 'POST' && req.headers['x-lf-bruecke']) {
     if (!geheimOk(req)) return fail(res, 401, 'unauthorized', 'Brücke nicht berechtigt');
-    const b = (req.body || {}) as { drucker?: unknown; kameras?: unknown; nurPing?: unknown; filament?: { ok?: unknown; fehler?: unknown; roh?: unknown }; erledigt?: unknown; version?: unknown };
+    const b = (req.body || {}) as { drucker?: unknown; kameras?: unknown; nurPing?: unknown; filament?: { ok?: unknown; fehler?: unknown; roh?: unknown }; erledigt?: unknown; version?: unknown; suche?: unknown };
     const [zuschauer, konto] = await Promise.all([r.get(ZUSCHAUER), kontoHolen(r)]);
     const version = clip(b.version, 20);
     const antworten = async () => ({
       ok: true, kamera: Boolean(zuschauer), filamentJetzt: Boolean(await r.get(JETZT)), auftraege: [] as Auftrag[],
+      snapmaker: (await r.get<{ url: string; zeit: string }>(U1URL)) || null, // im CRM eingetragene Adresse des U1
       // Ab Brücke 2.1: Bambu-Anfragen laufen über das Heimnetz. Dafür bekommt die Brücke den Zugangsschlüssel und die offenen Aufträge.
       ...(konto && /^\d+\.\d+\.\d+$/.test(version) && neuerAls(version, '2.0.99') ? { bambu: { token: konto.token }, auftraege: ((await r.get<Auftrag[]>(AUFTRAEGE)) || []).slice(0, 25) } : {}),
     });
     if (b.nurPing === true) { await r.set(LIVE, { ...((await r.get<Record<string, unknown>>(LIVE)) || {}), version }, { keepTtl: true }); return res.json(await antworten()); }
     const neu = (Array.isArray(b.drucker) ? b.drucker.slice(0, 12) : []).map((d) => bereinigen(d as Record<string, unknown>)).filter(Boolean) as Live[];
     const alt = ((await r.get<{ drucker?: Live[] }>(LIVE))?.drucker) || [];
-    await r.set(LIVE, { zeit: new Date().toISOString(), drucker: neu, version }, { ex: 600 });
+    const sb = b.suche as Record<string, unknown> | undefined;
+    const suche = sb && typeof sb === 'object' ? { stand: clip(sb.stand, 20), zeit: clip(sb.zeit, 30), netze: Array.isArray(sb.netze) ? sb.netze.slice(0, 6).map((n) => clip(n, 20)) : [], text: clip(sb.text, 200) } : undefined;
+    await r.set(LIVE, { zeit: new Date().toISOString(), drucker: neu, version, ...(suche ? { suche } : {}) }, { ex: 600 });
     if (b.kameras && typeof b.kameras === 'object') {
       for (const [id, bild] of Object.entries(b.kameras as Record<string, unknown>).slice(0, 12)) {
         if (typeof bild === 'string' && bild.length < 600_000 && /^[A-Za-z0-9+/=]+$/.test(bild.slice(0, 200))) await r.set(camKey(id), { bild, zeit: new Date().toISOString() }, { ex: 90 });
@@ -278,7 +282,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (req.method === 'POST') {
     if (!sameOrigin(req)) return fail(res, 403, 'origin', 'Nicht erlaubt');
     if (!(await requireAuth(req, res))) return;
-    const b = (req.body || {}) as { aktion?: string; jobId?: string; drucker?: string; posten?: unknown; email?: unknown; passwort?: unknown; code?: unknown };
+    const b = (req.body || {}) as { aktion?: string; jobId?: string; drucker?: string; posten?: unknown; email?: unknown; passwort?: unknown; code?: unknown; url?: unknown };
     try {
       if (b.aktion === 'bambuLogin' || b.aktion === 'bambuCode') {
         const k = 'lf:bambu:versuche'; const n = await r.incr(k); if (n === 1) await r.expire(k, 900);
@@ -288,6 +292,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         const erg = b.aktion === 'bambuLogin' ? await anmelden(r, email, String(b.passwort || '')) : await mitCode(r, email, clip(b.code, 12).replace(/\s/g, ''));
         if ('konto' in erg) { await r.del(k); const best = await bestandLaden(r, true); return res.json({ ok: true, filament: best }); }
         return res.json({ ok: true, code: true });
+      }
+      if (b.aktion === 'snapmakerAdresse') {
+        let url = clip(b.url, 80).trim(); if (url && !/^https?:\/\//i.test(url)) url = 'http://' + url;
+        if (url && !/^https?:\/\/(10|192\.168|172\.(1[6-9]|2\d|3[01]))\.[\d.]+(:\d{2,5})?\/?$/.test(url)) return res.status(400).json({ error: 'Bitte die IP-Adresse aus deinem Heimnetz eintragen, z. B. 192.168.178.60' });
+        if (url) await r.set(U1URL, { url: url.replace(/\/$/, ''), zeit: new Date().toISOString() }); else await r.del(U1URL);
+        return res.json({ ok: true });
       }
       if (b.aktion === 'bambuNeuerCode') { await neuerCode(clip(b.email, 120).trim()); return res.json({ ok: true }); }
       if (b.aktion === 'bambuTrennen') { await r.del('lf:bambu:konto'); await r.del(ROH); await r.set(FILAMENT, { ok: false, verbunden: false }); return res.json({ ok: true }); }
@@ -322,8 +332,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     const kamera = typeof req.query.kamera === 'string' ? req.query.kamera.slice(0, 60) : '';
     if (kamera) return res.json((await r.get(camKey(kamera))) || { bild: null });
     await r.set(ZUSCHAUER, 1, { ex: 30 });
-    const [live, filament, angelegt, auftraege] = await Promise.all([r.get(LIVE), bestandLaden(r), r.get(ANGELEGT), r.get<Auftrag[]>(AUFTRAEGE)]);
-    return res.json({ ...((live as object) || { zeit: null, drucker: [] }), filament, lagerAngelegt: angelegt || null, offeneAuftraege: (auftraege || []).length });
+    const [live, filament, angelegt, auftraege, u1] = await Promise.all([r.get(LIVE), bestandLaden(r), r.get(ANGELEGT), r.get<Auftrag[]>(AUFTRAEGE), r.get<{ url: string }>(U1URL)]);
+    return res.json({ ...((live as object) || { zeit: null, drucker: [] }), filament, lagerAngelegt: angelegt || null, offeneAuftraege: (auftraege || []).length, snapmakerUrl: u1?.url || '' });
   }
   return fail(res, 405, 'method', 'Nur GET oder POST');
 }

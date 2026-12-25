@@ -529,8 +529,26 @@ function renderDrucker(box) {
         return `<li class="${s.aktiv ? 'an' : ''}"><i style="background:${esc(s.farbe || 'transparent')}"></i><span><b>${esc(s.slot)}</b> ${esc(s.typ || 'leer')}</span><small class="num">${sp?.rest != null ? gr(sp.rest) : s.rest != null && s.rest >= 0 ? `${s.rest} %` : ''}</small></li>`;
       }).join('')}</ul>` : ''}
       ${L && (L.duese != null || L.bett != null) && zs !== 'offline' ? `<footer class="num">Düse ${Math.round(L.duese || 0)} °C · Bett ${Math.round(L.bett || 0)} °C</footer>` : ''}
+      ${zs === 'offline' && /snapmaker|u1/i.test(id) ? snapmakerHilfe(L) : ''}
     </article>`;
-  }).join('')}</div>`;
+  }).join('')}</div>
+  ${live.version ? `<p class="wk-hinweis klein">Druckerbrücke ${esc(live.version)}</p>` : ''}`;
+}
+const versionZahl = (v) => (/^\d+\.\d+\.\d+$/.test(v || '') ? v.split('.').map(Number).reduce((a, n, i) => a + n * [10000, 100, 1][i], 0) : 0);
+/** Warum der Snapmaker offline ist, und Feld für seine IP-Adresse. */
+function snapmakerHilfe(L) {
+  const live = W.live; const su = live.suche || {};
+  let grund;
+  if (L?.fehler) grund = L.fehler;
+  else if (versionZahl(live.version) < 20200) grund = `Deine Druckerbrücke (Version ${live.version || 'unbekannt'}) kennt den U1 noch nicht. Sie holt sich das Update stündlich selbst.`;
+  else if (su.stand === 'sucht') grund = 'Die Druckerbrücke sucht den U1 gerade im Netz …';
+  else if (su.stand === 'nicht_gefunden') grund = `${su.text}. Ist der U1 eingeschaltet und im selben Netz wie der Server?`;
+  else grund = 'Noch nicht gefunden.';
+  return `<div class="wk-u1">
+    <p class="wk-hinweis klein">${esc(grund)}</p>
+    <form id="wkU1Form" class="wk-u1-form"><label class="fld">IP-Adresse des U1<input name="url" inputmode="decimal" autocomplete="off" placeholder="z. B. 192.168.178.60" value="${esc(String(live.snapmakerUrl || '').replace(/^https?:\/\//, ''))}"></label><button class="btn sm">Übernehmen</button></form>
+    <p class="wk-hinweis klein">Die IP steht am Touchscreen des U1 in den Netzwerk- bzw. WLAN-Einstellungen. Die Brücke übernimmt sie beim nächsten Melden.</p>
+  </div>`;
 }
 
 /* ===================== Filament ===================== */
@@ -584,7 +602,7 @@ async function liveHolen() {
     const j = await apiGet('/api/intern/werkstatt');
     const fp = (f) => JSON.stringify([f?.verbunden, f?.ok, f?.fehler, f?.spulen || [], W.live.lagerAngelegt, W.live.offeneAuftraege]);
     const vorherFil = fp(W.live.filament);
-    W.live = { zeit: j.zeit, drucker: j.drucker || [], filament: j.filament, version: j.version, lagerAngelegt: j.lagerAngelegt, offeneAuftraege: j.offeneAuftraege || 0 };
+    W.live = { zeit: j.zeit, drucker: j.drucker || [], filament: j.filament, version: j.version, lagerAngelegt: j.lagerAngelegt, offeneAuftraege: j.offeneAuftraege || 0, suche: j.suche || null, snapmakerUrl: j.snapmakerUrl || '' };
     if (W.tab === 'drucker') {
       await Promise.all(W.live.drucker.filter((d) => d.kamera && d.online).map(async (d) => {
         try { const b = await apiGet('/api/intern/werkstatt?kamera=' + encodeURIComponent(d.id)); if (b.bild) W.bilder[d.id] = { src: 'data:image/jpeg;base64,' + b.bild, zeit: b.zeit }; } catch {}
@@ -782,6 +800,12 @@ ansicht.addEventListener('change', async (e) => {
   }
 });
 ansicht.addEventListener('submit', async (e) => {
+  if (e.target.id === 'wkU1Form') {
+    e.preventDefault(); const f = e.target; const btn = f.querySelector('button'); btn.disabled = true;
+    try { await api('/api/intern/werkstatt', { aktion: 'snapmakerAdresse', url: f.url.value.trim() }); W.live.snapmakerUrl = f.url.value.trim(); toast('Adresse gespeichert. Die Druckerbrücke verbindet sich gleich.'); setTimeout(liveHolen, 15000); }
+    catch (err) { toast(errMsg(err), true); }
+    btn.disabled = false; return;
+  }
   if (e.target.id !== 'wkBambuForm') return; e.preventDefault();
   const f = e.target; const btn = f.querySelector('button.btn:not([type=button])'); btn.disabled = true; btn.textContent = 'Einen Moment …';
   try {
