@@ -18,6 +18,10 @@ import { BambuFehler, ROH, anmelden, kontoHolen, lagerZuBambu, mitCode, neuerCod
  */
 const U1URL = 'lf:werkstatt:u1url';
 const FILAMENT = 'lf:live:filament', AUFTRAEGE = 'lf:live:auftraege', JETZT = 'lf:live:filamentJetzt', ANGELEGT = 'lf:bambu:lagerAngelegt';
+const BEFEHLE = 'lf:werkstatt:befehle', BEFEHL_ERG = 'lf:werkstatt:befehlErg';
+const BEFEHLE_OK = new Set(['pause', 'fortsetzen', 'abbrechen', 'licht', 'tempo']);
+const U1_STANDARD = { url: 'http://192.168.178.164', zeit: 'standard-2026-12-25' }; // IP des Snapmaker U1 im Heimnetz
+type Befehl = { id: string; drucker: string; befehl: string; wert?: unknown; angelegt: string; ablauf: string };
 const ZUSTAENDE = new Set(['frei', 'druckt', 'pause', 'fertig', 'fehler', 'offline', 'vorbereitung']);
 
 type Posten = { slot?: string; uuid?: string; spule?: string; typ?: string; farbe?: string; gramm: number };
@@ -50,6 +54,9 @@ function bereinigen(d: Record<string, unknown>): Live | null {
     id, name: clip(d.name || id, 60), modell: clip(d.modell, 40), zustand, online: d.online !== false, seriennummer: clip(d.seriennummer, 40),
     fortschritt: num(d.fortschritt), restMin: num(d.restMin), datei: clip(d.datei, 160), schicht: num(d.schicht), schichten: num(d.schichten),
     duese: num(d.duese), bett: num(d.bett), fehler: clip(d.fehler, 200), ams, kamera: d.kamera === true, zeit: new Date().toISOString(),
+    licht: typeof d.licht === 'boolean' ? d.licht : null, tempo: num(d.tempo), tempoProzent: num(d.tempoProzent), luefter: num(d.luefter),
+    gewicht: num(d.gewicht), gewichte: Array.isArray(d.gewichte) ? d.gewichte.slice(0, 8).map(num) : null,
+    steuerung: Array.isArray(d.steuerung) ? d.steuerung.filter((x) => BEFEHLE_OK.has(String(x))).map(String) : [],
   };
 }
 function spuleBereinigen(s: Record<string, unknown>) {
@@ -180,6 +187,12 @@ async function abziehen(r: NonNullable<ReturnType<typeof db>>, druckerId: string
   return out;
 }
 
+/** Offene Steuerbefehle an die Brücke geben (jeder genau einmal). */
+async function befehleAbholen(r: NonNullable<ReturnType<typeof db>>) {
+  const liste = (await r.getdel<Befehl[]>(BEFEHLE)) || [];
+  return liste.filter((b) => Date.parse(b.ablauf) > Date.now());
+}
+
 async function uebergaenge(r: NonNullable<ReturnType<typeof db>>, alt: Live[], neu: Live[]) {
   const vorher = (id: string) => alt.find((a) => a.id === id);
   const gestartet = neu.filter((d) => d.zustand === 'druckt' && !['druckt', 'pause'].includes(vorher(d.id)?.zustand || ''));
@@ -199,6 +212,14 @@ async function uebergaenge(r: NonNullable<ReturnType<typeof db>>, alt: Live[], n
       if (await kontoHolen(r)) { try { schnappschuss = Object.fromEntries((await rohAktuell(r)).map((x) => [String(x.id), Number(x.netWeight) || 0])); } catch { /* ohne Schnappschuss */ } }
       const { id, ...rest } = treffer; const neuJob = { ...rest, status: 'druckt', drucker: d.id, gestartet: jetzt, automatisch: true, slots: [], ...(schnappschuss ? { schnappschuss } : {}) };
       Object.assign(treffer, neuJob); await speichern(r, 'drucke', id, neuJob);
+    } else {
+      // Ohne geplante Platte: Druck automatisch im Verlauf festhalten (Gewicht kommt beim U1 aus der G-Code-Datei)
+      const gw = Array.isArray(d.gewichte) ? (d.gewichte as (number | null)[]) : null;
+      const filamente = gw && gw.some((g) => Number(g) > 0) ? gw.map((g, i) => ({ gramm: Number(g) || 0, typ: d.ams?.[i]?.typ, farbe: d.ams?.[i]?.farbe })).filter((f) => f.gramm > 0) : [];
+      const neuJob = { quelle: 'auto', name: String(d.datei || 'Druck').replace(/\.(gcode\.)?3mf$|\.gcode$/i, ''), dateiname: d.datei || '', drucker: d.id, status: 'druckt', gestartet: jetzt, automatisch: true, slots: [],
+        gramm: Number(d.gewicht) || 0, filamente, angelegt: jetzt };
+      const id = 'd' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+      await speichern(r, 'drucke', id, neuJob); jobs.push({ id, ...neuJob } as Job);
     }
   }
   // Benutzte AMS-Fächer während des Drucks mitschreiben (nur bei Änderung)
@@ -245,18 +266,24 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
   if (req.method === 'POST' && req.headers['x-lf-bruecke']) {
     if (!geheimOk(req)) return fail(res, 401, 'unauthorized', 'Brücke nicht berechtigt');
-    const b = (req.body || {}) as { drucker?: unknown; kameras?: unknown; nurPing?: unknown; filament?: { ok?: unknown; fehler?: unknown; roh?: unknown }; erledigt?: unknown; version?: unknown; suche?: unknown };
+    const b = (req.body || {}) as { drucker?: unknown; kameras?: unknown; nurPing?: unknown; filament?: { ok?: unknown; fehler?: unknown; roh?: unknown }; erledigt?: unknown; version?: unknown; suche?: unknown; befehle?: unknown[] };
     const [zuschauer, konto] = await Promise.all([r.get(ZUSCHAUER), kontoHolen(r)]);
     const version = clip(b.version, 20);
     const antworten = async () => ({
       ok: true, kamera: Boolean(zuschauer), filamentJetzt: Boolean(await r.get(JETZT)), auftraege: [] as Auftrag[],
-      snapmaker: (await r.get<{ url: string; zeit: string }>(U1URL)) || null, // im CRM eingetragene Adresse des U1
+      snapmaker: (await r.get<{ url: string; zeit: string }>(U1URL)) || U1_STANDARD, // im CRM eingetragene Adresse des U1
+      befehle: /^\d+\.\d+\.\d+$/.test(version) && neuerAls(version, '2.2.99') ? await befehleAbholen(r) : [],
       // Ab Brücke 2.1: Bambu-Anfragen laufen über das Heimnetz. Dafür bekommt die Brücke den Zugangsschlüssel und die offenen Aufträge.
       ...(konto && /^\d+\.\d+\.\d+$/.test(version) && neuerAls(version, '2.0.99') ? { bambu: { token: konto.token }, auftraege: ((await r.get<Auftrag[]>(AUFTRAEGE)) || []).slice(0, 25) } : {}),
     });
     if (b.nurPing === true) { await r.set(LIVE, { ...((await r.get<Record<string, unknown>>(LIVE)) || {}), version }, { keepTtl: true }); return res.json(await antworten()); }
     const neu = (Array.isArray(b.drucker) ? b.drucker.slice(0, 12) : []).map((d) => bereinigen(d as Record<string, unknown>)).filter(Boolean) as Live[];
     const alt = ((await r.get<{ drucker?: Live[] }>(LIVE))?.drucker) || [];
+    if (Array.isArray(b.befehle) && b.befehle.length) {
+      const alt = (await r.get<Record<string, unknown>[]>(BEFEHL_ERG)) || [];
+      const neuErg = (b.befehle as Record<string, unknown>[]).slice(0, 20).map((x) => ({ id: clip(x.id, 40), ok: x.ok === true, text: clip(x.text, 240), zeit: new Date().toISOString() }));
+      await r.set(BEFEHL_ERG, [...alt, ...neuErg].slice(-30), { ex: 3600 });
+    }
     const sb = b.suche as Record<string, unknown> | undefined;
     const suche = sb && typeof sb === 'object' ? { stand: clip(sb.stand, 20), zeit: clip(sb.zeit, 30), netze: Array.isArray(sb.netze) ? sb.netze.slice(0, 6).map((n) => clip(n, 20)) : [], text: clip(sb.text, 200) } : undefined;
     await r.set(LIVE, { zeit: new Date().toISOString(), drucker: neu, version, ...(suche ? { suche } : {}) }, { ex: 600 });
@@ -282,7 +309,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (req.method === 'POST') {
     if (!sameOrigin(req)) return fail(res, 403, 'origin', 'Nicht erlaubt');
     if (!(await requireAuth(req, res))) return;
-    const b = (req.body || {}) as { aktion?: string; jobId?: string; drucker?: string; posten?: unknown; email?: unknown; passwort?: unknown; code?: unknown; url?: unknown };
+    const b = (req.body || {}) as { aktion?: string; jobId?: string; drucker?: string; posten?: unknown; email?: unknown; passwort?: unknown; code?: unknown; url?: unknown; befehl?: unknown; wert?: unknown };
     try {
       if (b.aktion === 'bambuLogin' || b.aktion === 'bambuCode') {
         const k = 'lf:bambu:versuche'; const n = await r.incr(k); if (n === 1) await r.expire(k, 900);
@@ -292,6 +319,20 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         const erg = b.aktion === 'bambuLogin' ? await anmelden(r, email, String(b.passwort || '')) : await mitCode(r, email, clip(b.code, 12).replace(/\s/g, ''));
         if ('konto' in erg) { await r.del(k); const best = await bestandLaden(r, true); return res.json({ ok: true, filament: best }); }
         return res.json({ ok: true, code: true });
+      }
+      if (b.aktion === 'befehl') {
+        const drucker = clip(b.drucker, 60); const befehl = clip((b as { befehl?: unknown }).befehl, 20);
+        if (!BEFEHLE_OK.has(befehl)) return res.status(400).json({ error: 'Unbekannter Befehl' });
+        const live = (await r.get<{ drucker?: Live[]; version?: string; zeit?: string }>(LIVE)) || {};
+        const d = (live.drucker || []).find((x) => x.id === drucker);
+        if (!d) return res.status(404).json({ error: 'Drucker nicht gefunden' });
+        if (!live.version || !neuerAls(live.version, '2.2.99')) return res.status(409).json({ error: 'Die Druckerbrücke braucht dafür Version 2.3. Sie aktualisiert sich stündlich selbst.' });
+        if (!live.zeit || Date.now() - Date.parse(live.zeit) > 120_000) return res.status(409).json({ error: 'Die Druckerbrücke meldet sich gerade nicht.' });
+        const wert = (b as { wert?: unknown }).wert;
+        const eintrag: Befehl = { id: 'bf' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), drucker, befehl, wert: befehl === 'licht' ? wert === true : befehl === 'tempo' ? Math.min(4, Math.max(1, Math.round(Number(wert) || 2))) : undefined, angelegt: new Date().toISOString(), ablauf: new Date(Date.now() + 90_000).toISOString() };
+        const liste = ((await r.get<Befehl[]>(BEFEHLE)) || []).filter((x) => Date.parse(x.ablauf) > Date.now());
+        await r.set(BEFEHLE, [...liste, eintrag].slice(-20), { ex: 300 });
+        return res.json({ ok: true, id: eintrag.id });
       }
       if (b.aktion === 'snapmakerAdresse') {
         let url = clip(b.url, 80).trim(); if (url && !/^https?:\/\//i.test(url)) url = 'http://' + url;
@@ -332,8 +373,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     const kamera = typeof req.query.kamera === 'string' ? req.query.kamera.slice(0, 60) : '';
     if (kamera) return res.json((await r.get(camKey(kamera))) || { bild: null });
     await r.set(ZUSCHAUER, 1, { ex: 30 });
-    const [live, filament, angelegt, auftraege, u1] = await Promise.all([r.get(LIVE), bestandLaden(r), r.get(ANGELEGT), r.get<Auftrag[]>(AUFTRAEGE), r.get<{ url: string }>(U1URL)]);
-    return res.json({ ...((live as object) || { zeit: null, drucker: [] }), filament, lagerAngelegt: angelegt || null, offeneAuftraege: (auftraege || []).length, snapmakerUrl: u1?.url || '' });
+    const [live, filament, angelegt, auftraege, u1, erg] = await Promise.all([r.get(LIVE), bestandLaden(r), r.get(ANGELEGT), r.get<Auftrag[]>(AUFTRAEGE), r.get<{ url: string }>(U1URL), r.get<{ zeit: string }[]>(BEFEHL_ERG)]);
+    return res.json({ ...((live as object) || { zeit: null, drucker: [] }), filament, lagerAngelegt: angelegt || null, offeneAuftraege: (auftraege || []).length, snapmakerUrl: (u1 || U1_STANDARD).url,
+      befehlErgebnisse: (erg || []).filter((x) => Date.now() - Date.parse(x.zeit) < 10 * 60_000) });
   }
   return fail(res, 405, 'method', 'Nur GET oder POST');
 }

@@ -207,7 +207,7 @@ const VIEWS = [
   { id: 'aufgaben', label: 'Aufgaben', short: 'Aufgaben', icon: 'check' },
   { id: 'kalk', label: 'Kalkulator', short: 'Kalk', icon: 'calc' },
   { id: 'katalog', label: 'Produkte & Vorlagen', short: 'Katalog', icon: 'box' },
-  { id: 'werkstatt', label: 'Werkstatt', short: 'Werkstatt', icon: 'printer' },
+  { id: 'werkstatt', label: 'Drucker', short: 'Drucker', icon: 'printer' },
 ];
 let view = 'start';
 function renderNav() {
@@ -778,7 +778,7 @@ function openDialog(d) {
   const show = () => { if (!history.state?.dlg) history.pushState({ dlg: 1 }, ''); if (!d.open) d.showModal(); };
   if (backPending) afterBack = show; else show();
 }
-['auftragDlg', 'kundeDlg', 'editDlg', 'wkDlg'].forEach((id) => $(id).addEventListener('close', () => {
+['auftragDlg', 'kundeDlg', 'editDlg', 'drDlg'].forEach((id) => $(id).addEventListener('close', () => {
   if (id === 'auftragDlg') { openId = null; aDirty = false; }
   if (id === 'kundeDlg') openKundeId = null;
   if (id === 'editDlg') edit = null;
@@ -1357,7 +1357,7 @@ eBox.addEventListener('submit', async (e) => {
   } catch (err) { toast(errMsg(err), true); }
 });
 
-/* Werkstatt (Teile, Platten, Drucker, Filament) steht in /werkstatt.js */
+/* Drucker-Übersicht steht in /drucker.js */
 
 /* Auftrag duplizieren: Kunde, Positionen, Betrag und Notiz übernehmen, Verlauf und Nachrichten nicht */
 const DUP_FELDER = ['name', 'email', 'telefon', 'firma', 'adresse', 'kanal', 'kundentyp', 'anliegen', 'betrag', 'positionen', 'notiz', 'material', 'kontaktId', 'kundennr', 'zahlungNachLieferung', 'angebotstext'];
@@ -1951,7 +1951,7 @@ async function kalkSendSpeichern(f) {
   return true;
 }
 
-/* Schnittstelle für /werkstatt.js */
+/* Schnittstelle für /drucker.js */
 window.LFI = { S, esc, toast, copyText, errMsg, uid, put, patch, remove, api, apiGet, sync, norm, parseNum, dmyhm, ICON, openDialog, ladeBlob, openAuftrag, aktuelleAnsicht: () => view };
 
 /* ===================== Start ===================== */

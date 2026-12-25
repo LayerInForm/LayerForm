@@ -116,7 +116,7 @@
       ]
     },
     {
-      "source": "/(werkstatt|werkstatt-geo).js",
+      "source": "/drucker.js",
       "headers": [
         {
           "key": "Cache-Control",

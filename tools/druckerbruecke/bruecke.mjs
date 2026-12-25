@@ -23,7 +23,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import mqtt from 'mqtt';
 
-const VERSION = '2.2.1';
+const VERSION = '2.3.0';
 const EINMAL = process.argv.includes('--einmal');
 const DIR = new URL('./', import.meta.url);
 const CONFIG = new URL('./config.json', DIR);
@@ -72,7 +72,11 @@ class Bambu {
       clientId: 'lf-bruecke-' + Math.random().toString(16).slice(2, 10),
     });
     this.client.on('connect', () => { this.verbunden = true; log(`${this.d.id}: verbunden`); this.client.subscribe(`device/${seriennummer}/report`); this.allesAnfordern(); });
-    this.client.on('message', (_t, buf) => { try { const j = JSON.parse(buf.toString()); if (j.print) { verschmelzen(this.stand, j.print); this.letzte = Date.now(); } } catch { /* ignorieren */ } });
+    this.client.on('message', (_t, buf) => { try {
+      const j = JSON.parse(buf.toString());
+      for (const teil of [j.print, j.system]) if (teil?.sequence_id && this.warten?.has(String(teil.sequence_id))) { this.warten.get(String(teil.sequence_id))(teil); this.warten.delete(String(teil.sequence_id)); }
+      if (j.print) { verschmelzen(this.stand, j.print); this.letzte = Date.now(); }
+    } catch { /* ignorieren */ } });
     this.client.on('close', () => { if (this.verbunden) log(`${this.d.id}: Verbindung getrennt`); this.verbunden = false; });
     this.client.on('error', (e) => log(`${this.d.id}: ${e.message}`));
     setInterval(() => this.allesAnfordern(), 5 * 60_000).unref();
@@ -98,7 +102,37 @@ class Bambu {
       duese: p.nozzle_temper != null ? Number(p.nozzle_temper) : null, bett: p.bed_temper != null ? Number(p.bed_temper) : null,
       fehler: fehlerCode ? `Druckerfehler ${fehlerCode.toString(16).toUpperCase()}` : (Array.isArray(p.hms) && p.hms.length ? `${p.hms.length} Hinweis(e) am Drucker (HMS)` : ''),
       ams, kamera: this.d.kamera !== false,
+      licht: Array.isArray(p.lights_report) ? (p.lights_report.find((l) => l.node === 'chamber_light')?.mode === 'on') : null,
+      tempo: p.spd_lvl != null ? Number(p.spd_lvl) : null, tempoProzent: p.spd_mag != null ? Number(p.spd_mag) : null,
+      luefter: p.cooling_fan_speed != null ? Math.round(Number(p.cooling_fan_speed) / 15 * 100) : null,
+      steuerung: ['pause', 'fortsetzen', 'abbrechen', 'licht', 'tempo'],
     };
+  }
+  /** Steuerbefehl über MQTT. Antwortet der Drucker nicht, wird am Zustand geprüft, ob es geklappt hat. */
+  async befehl(b) {
+    if (!this.verbunden) throw new Error('Drucker nicht verbunden');
+    Bambu.seq = ((Bambu.seq || Date.now() % 1e8) + 1) % 1e9; const seq = String(Bambu.seq); let nachricht; let erwartet = null;
+    if (b.befehl === 'pause') { nachricht = { print: { sequence_id: seq, command: 'pause', param: '' } }; erwartet = ['PAUSE']; }
+    else if (b.befehl === 'fortsetzen') { nachricht = { print: { sequence_id: seq, command: 'resume', param: '' } }; erwartet = ['RUNNING', 'PREPARE']; }
+    else if (b.befehl === 'abbrechen') { nachricht = { print: { sequence_id: seq, command: 'stop', param: '' } }; erwartet = ['IDLE', 'FAILED', 'FINISH']; }
+    else if (b.befehl === 'licht') nachricht = { system: { sequence_id: seq, command: 'ledctrl', led_node: 'chamber_light', led_mode: b.wert ? 'on' : 'off', led_on_time: 500, led_off_time: 500, loop_times: 0, interval_time: 0 } };
+    else if (b.befehl === 'tempo') { const st = Math.min(4, Math.max(1, Math.round(Number(b.wert) || 2))); nachricht = { print: { sequence_id: seq, command: 'print_speed', param: String(st) } }; }
+    else throw new Error('Unbekannter Befehl');
+    this.warten = this.warten || new Map();
+    const antwort = new Promise((ok) => { this.warten.set(seq, ok); setTimeout(() => { this.warten.delete(seq); ok(null); }, 6000); });
+    this.client.publish(`device/${this.d.seriennummer}/request`, JSON.stringify(nachricht));
+    const a = await antwort;
+    if (a && a.result && String(a.result).toLowerCase() !== 'success') throw new Error(`Drucker lehnt ab${a.reason ? `: ${a.reason}` : ''}`);
+    // Ohne Antwort am Zustand prüfen, ob der Befehl angekommen ist
+    const passt = () => (b.befehl === 'licht' ? (this.stand.lights_report || []).some((l) => l.node === 'chamber_light' && (l.mode === 'on') === Boolean(b.wert))
+      : b.befehl === 'tempo' ? Number(this.stand.spd_lvl) === Math.min(4, Math.max(1, Math.round(Number(b.wert) || 2)))
+      : erwartet.includes(this.stand.gcode_state));
+    if (!a && !passt()) {
+      this.allesAnfordern(); await new Promise((ok) => setTimeout(ok, 2500));
+      if (!passt()) throw new Error('Der Drucker hat nicht reagiert. Bei neuerer Bambu-Firmware braucht die Steuerung im Heimnetz den LAN-Modus mit Entwicklermodus.');
+    }
+    if (b.befehl === 'licht' || b.befehl === 'tempo') this.allesAnfordern();
+    return a ? 'bestätigt' : 'ausgeführt';
   }
   kamerabild() {
     return mitTimeout(new Promise((resolve, reject) => {
@@ -178,7 +212,7 @@ class Moonraker {
   async objekteLaden() {
     const liste = (await this.holen('/printer/objects/list')).result?.objects || [];
     this.u1 = liste.includes('filament_detect');
-    const gewuenscht = ['print_stats', 'virtual_sdcard', 'display_status', 'heater_bed', 'toolhead', ...EXTRUDER, 'filament_detect', ...[0, 1, 2, 3].map((i) => `filament_motion_sensor e${i}_filament`)];
+    const gewuenscht = ['print_stats', 'virtual_sdcard', 'display_status', 'heater_bed', 'toolhead', 'gcode_move', ...EXTRUDER, 'filament_detect', ...[0, 1, 2, 3].map((i) => `filament_motion_sensor e${i}_filament`)];
     this.objekte = gewuenscht.filter((o) => liste.includes(o));
     if (!this.objekte.length) this.objekte = ['print_stats', 'virtual_sdcard', 'extruder', 'heater_bed'];
   }
@@ -219,6 +253,10 @@ class Moonraker {
         duese: aktiv?.duese ?? st.extruder?.temperature ?? null, bett: st.heater_bed?.temperature ?? null,
         fehler: ps.state === 'error' ? String(ps.message || 'Fehler am Drucker').slice(0, 200) : '',
         ams: ams.map(({ duese, rfid, ...a }) => a), kamera: this.d.kamera !== false,
+        tempoProzent: st.gcode_move?.speed_factor != null ? Math.round(Number(st.gcode_move.speed_factor) * 100) : null,
+        gewicht: ps.filename && this.meta[ps.filename] ? Number(this.meta[ps.filename].filament_weight_total) || null : null,
+        gewichte: ps.filename && Array.isArray(this.meta[ps.filename]?.filament_weights) ? this.meta[ps.filename].filament_weights.map(Number) : null,
+        steuerung: ['pause', 'fortsetzen', 'abbrechen', 'tempo'],
       };
       this.offlineSeit = 0;
     } catch (e) { this.offline(e); return; }
@@ -230,6 +268,19 @@ class Moonraker {
     if (!this.fehlerGemeldet) { log(`${this.d.id}: ${e.message}`); this.fehlerGemeldet = true; }
   }
   status() { return this.letzterStatus || { id: this.d.id, name: this.d.id, online: false, zustand: 'offline', ams: [] }; }
+  async post(pfad) {
+    const r = await fetch(this.basis + pfad, { method: 'POST', headers: this.d.apiKey ? { 'X-Api-Key': this.d.apiKey } : {}, signal: AbortSignal.timeout(15000) });
+    if (!r.ok) { let t = ''; try { t = (await r.json())?.error?.message || ''; } catch { /* egal */ } throw new Error(`Drucker antwortet ${r.status}${t ? `: ${t}` : ''}`); }
+  }
+  async befehl(b) {
+    if (!this.basis) throw new Error('Keine Adresse');
+    if (b.befehl === 'pause') await this.post('/printer/print/pause');
+    else if (b.befehl === 'fortsetzen') await this.post('/printer/print/resume');
+    else if (b.befehl === 'abbrechen') await this.post('/printer/print/cancel');
+    else if (b.befehl === 'tempo') { const pct = { 1: 50, 2: 100, 3: 124, 4: 166 }[Math.min(4, Math.max(1, Math.round(Number(b.wert) || 2)))]; await this.post('/printer/gcode/script?script=' + encodeURIComponent(`M220 S${pct}`)); }
+    else throw new Error('Wird von diesem Drucker nicht unterstützt');
+    return 'ausgeführt';
+  }
   async u1Bild() {
     // Der U1 schreibt camera/monitor.jpg nur, solange jemand zuschaut: alle 20 s wecken
     const frisch = Date.now() - this.geweckt > 20_000;
@@ -353,7 +404,7 @@ async function updatePruefen() {
 if (!EINMAL && (!cfg.geheimnis || cfg.geheimnis.length < 24 || cfg.geheimnis.startsWith('HIER_'))) { console.error('config.json: "geheimnis" fehlt.'); process.exit(1); }
 
 const drucker = (cfg.drucker || []).map((d) => (d.typ === 'moonraker' ? new Moonraker(d) : new Bambu(d)));
-let zuschauer = false, letzterText = '', letzteVoll = 0, letzterPing = 0;
+let zuschauer = false, letzterText = '', letzteVoll = 0, letzterPing = 0, eilig = false;
 let filamentFaellig = 0, filamentFehler = '';
 const erledigt = []; const erledigtIds = new Set(); let auftraegeLaufen = false;
 const letzterZustand = new Map();
@@ -365,6 +416,7 @@ async function senden(body) {
   if (r.status === 401) throw new Error('CRM lehnt ab: Geheimnis stimmt nicht mit WERKSTATT_SECRET in Vercel überein');
   if (!r.ok) throw new Error(`CRM antwortet ${r.status}`);
   const j = await r.json(); zuschauer = Boolean(j.kamera);
+  for (const b of Array.isArray(j.befehle) ? j.befehle : []) { eilig = true; befehlAusfuehren(b); }
   if (j.snapmaker?.url && j.snapmaker.zeit !== letzteCrmAdresse) { letzteCrmAdresse = j.snapmaker.zeit; snapmakerAdresse(String(j.snapmaker.url)); }
   bambuToken = j.bambu?.token || null;
   if (j.filamentJetzt) filamentFaellig = 0;
@@ -377,6 +429,22 @@ async function senden(body) {
     })().catch((e) => log('Bambu-Aufträge:', e.message)).finally(() => { auftraegeLaufen = false; });
   }
   if (erledigtIds.size > 500) erledigtIds.clear();
+}
+
+/** Steuerbefehl vom CRM (Pause, Fortsetzen, Abbrechen, Licht, Tempo). Jede id wird nur einmal ausgeführt. */
+const befehlIds = new Set(); const befehlErgebnisse = [];
+async function befehlAusfuehren(b) {
+  if (!b?.id || befehlIds.has(b.id)) return; befehlIds.add(b.id); if (befehlIds.size > 300) befehlIds.clear();
+  const ablauf = typeof b.ablauf === 'number' ? b.ablauf : Date.parse(b.ablauf || '');
+  if (b.ablauf && !(ablauf > Date.now())) { befehlErgebnisse.push({ id: b.id, ok: false, text: 'Befehl war zu alt und wurde nicht ausgeführt' }); return; }
+  const d = drucker.find((x) => x.d.id === b.drucker);
+  try {
+    if (!d) throw new Error('Drucker unbekannt');
+    if (!['pause', 'fortsetzen', 'abbrechen', 'licht', 'tempo'].includes(b.befehl)) throw new Error('Unbekannter Befehl');
+    const text = await d.befehl(b); log(`${b.drucker}: ${b.befehl}${b.wert != null ? ' ' + b.wert : ''} ${text}`);
+    befehlErgebnisse.push({ id: b.id, ok: true, text });
+  } catch (e) { log(`${b.drucker}: ${b.befehl} fehlgeschlagen: ${e.message}`); befehlErgebnisse.push({ id: b.id, ok: false, text: e.message }); }
+  letzterText = ''; // gleich den neuen Stand melden
 }
 
 async function filamentRunde(erzwingen) {
@@ -401,7 +469,8 @@ async function runde() {
   }
   const fil = await filamentRunde(wechsel);
   const gemeldet = erledigt.slice();
-  const zusatz = { ...(fil ? { filament: fil } : {}), ...(gemeldet.length ? { erledigt: gemeldet } : {}) };
+  const befehleFertig = befehlErgebnisse.splice(0);
+  const zusatz = { ...(fil ? { filament: fil } : {}), ...(gemeldet.length ? { erledigt: gemeldet } : {}), ...(befehleFertig.length ? { befehle: befehleFertig } : {}) };
   if (zuschauer || text !== letzterText || jetzt - letzteVoll > 60_000 || Object.keys(zusatz).length) {
     const kameras = {};
     if (zuschauer) {
@@ -422,7 +491,8 @@ async function runde() {
 async function schleife() {
   try { await runde(); } catch (e) { log('Fehler:', e.message); }
   if (EINMAL) { setTimeout(() => process.exit(0), 200); return; }
-  setTimeout(schleife, zuschauer ? 4000 : 10_000);
+  const warte = eilig ? 2500 : zuschauer ? 4000 : 10_000; eilig = false;
+  setTimeout(schleife, warte);
 }
 log(`Druckerbrücke ${VERSION} startet mit ${drucker.length} Drucker(n): ${drucker.map((d) => d.d.id).join(', ')}`);
 setTimeout(schleife, EINMAL ? 6000 : 3000);
