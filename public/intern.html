@@ -554,6 +554,37 @@ dialog.wide{width:min(1040px,calc(100% - 24px));height:min(860px,calc(100dvh - 2
 .dr-spulen li>span:last-child{text-align:right;font-size:.88rem;display:flex;flex-direction:column;align-items:flex-end;gap:4px}
 .dr-spulen em{display:block;width:64px;height:4px;border-radius:999px;background:var(--surface-3);overflow:hidden}
 .dr-spulen em b{display:block;height:100%;background:var(--cyan);transform-origin:left}.dr-spulen em.knapp b{background:var(--warn)}
+/* Druckplan */
+.dr-naechster{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;background:var(--deep);border-radius:12px;padding:10px 12px}
+.dr-naechster>span{display:flex;flex-direction:column;min-width:0}.dr-naechster small{color:var(--muted);font-size:.76rem}.dr-naechster b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dr-pruefen{display:flex;flex-direction:column;gap:12px;margin-bottom:16px}
+.dr-pruef{display:grid;grid-template-columns:120px minmax(0,1fr);gap:16px;background:var(--surface);border-radius:var(--r);padding:16px;box-shadow:var(--shadow),inset 0 0 0 1.5px var(--cyan)}
+.dr-pruef img{width:120px;height:120px;object-fit:cover;border-radius:12px;background:#EEF2F7}
+.dr-pruef-text{display:flex;flex-direction:column;gap:8px;min-width:0}.dr-pruef-text small{color:var(--muted);font-size:.8rem}.dr-pruef-text h3{font-size:1.1rem;font-weight:600}
+.dr-teile{display:flex;flex-wrap:wrap;gap:6px}
+.dr-teile button{border:0;border-radius:999px;padding:7px 12px;font-size:.84rem;font-weight:500;background:var(--bg);color:var(--fg);box-shadow:inset 0 0 0 1px var(--line-2);transition:background-color .15s,box-shadow .15s}
+.dr-teile button[aria-pressed="true"]{background:rgba(217,58,43,.1);color:var(--warn);box-shadow:inset 0 0 0 1.5px var(--warn);text-decoration:line-through}
+@media(max-width:560px){.dr-pruef{grid-template-columns:minmax(0,1fr)}.dr-pruef img{width:100%;height:160px}}
+.dr-plan{margin-top:26px}
+.dr-plan-kopf{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin-bottom:12px}.dr-plan-kopf h2{font-size:1.25rem;font-weight:600}
+.dr-tage{margin-bottom:12px}.dr-tage .num{opacity:.6;margin-left:2px}
+.dr-jobs{display:flex;flex-direction:column;background:var(--surface);border-radius:var(--r);box-shadow:var(--shadow),inset 0 0 0 1px var(--line);padding:4px 14px}
+.dr-tagkopf{font-size:.78rem;font-weight:600;color:var(--muted);padding:12px 0 4px;border-top:1px solid var(--line)}
+.dr-tagkopf:first-child{border-top:0}
+.dr-job2{display:grid;grid-template-columns:64px minmax(0,1fr) auto;gap:14px;align-items:center;padding:12px 0;border-top:1px solid var(--line)}
+.dr-tagkopf+.dr-job2,.dr-jobs>.dr-job2:first-child{border-top:0}
+.dr-thumb{width:64px;height:64px;border-radius:12px;background:#EEF2F7;overflow:hidden;display:grid;place-items:center;color:var(--subtle);font-size:.75rem;font-weight:600}
+.dr-thumb img{width:100%;height:100%;object-fit:cover}
+.dr-job2-text{display:flex;flex-direction:column;gap:2px;min-width:0}.dr-job2-text b{font-weight:600}.dr-job2-text small{color:var(--muted);font-size:.8rem}
+.dr-job2-akt{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+@media(max-width:700px){.dr-job2{grid-template-columns:56px minmax(0,1fr)}.dr-thumb{width:56px;height:56px}.dr-job2-akt{grid-column:1/-1;justify-content:flex-start}}
+.dr-leer{background:var(--surface);border-radius:var(--r);padding:18px;box-shadow:inset 0 0 0 1px var(--line)}
+.dr-platten{display:flex;flex-direction:column;gap:8px}
+.dr-platte{display:grid;grid-template-columns:auto 84px minmax(0,1fr);gap:12px;align-items:center;padding:10px;border-radius:12px;box-shadow:inset 0 0 0 1px var(--line-2);cursor:pointer}
+.dr-platte.an{box-shadow:inset 0 0 0 1.5px var(--cyan);background:var(--deep)}
+.dr-platte img{width:84px;height:84px;object-fit:cover;border-radius:10px;background:#EEF2F7}
+.dr-platte span{display:flex;flex-direction:column;gap:2px;min-width:0}.dr-platte small{color:var(--muted);font-size:.8rem}
+.dr-upload{display:flex;flex-direction:column;gap:6px}
 @media(prefers-reduced-motion:reduce){.z-druckt .dr-status i{animation:none}}
 .ok-t{color:var(--ok);font-size:.8rem}.warn-t{color:var(--warn);font-size:.8rem}
 </style>

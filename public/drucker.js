@@ -31,6 +31,7 @@ const tagUhr = (d) => { if (!d) return ''; const x = new Date(d); const heute = 
 const versionZahl = (v) => (/^\d+\.\d+\.\d+$/.test(v || '') ? v.split('.').map(Number).reduce((a, n, i) => a + n * [10000, 100, 1][i], 0) : 0);
 
 const W = {
+  fehl: {}, tag: 'alle', neu: null,
   live: { zeit: null, drucker: [] }, bilder: {}, bildZeit: {}, timer: null, laufend: {}, gemeldet: new Set(), vollbild: null, bambuCode: '',
   offen: new Set((() => { try { return JSON.parse(localStorage.getItem('lf:drucker:offen') || '[]'); } catch { return []; } })()),
 };
@@ -52,7 +53,9 @@ function render() {
         : `<span class="warn-t">${W.live.zeit ? `Druckerbrücke zuletzt ${tagUhr(W.live.zeit)} gemeldet` : 'Keine Verbindung zur Druckerbrücke'}</span>`}</p></div>
       <div class="actions"><button class="btn ghost sm" data-d="filament">Filament</button></div>
     </div>
+    ${pruefenHtml()}
     <div class="dr-grid">${DRUCKER.map(karte).join('')}</div>
+    ${planHtml()}
     ${W.live.version ? `<p class="dr-fuss">Druckerbrücke ${esc(W.live.version)}${versionZahl(W.live.version) < 20300 ? ' · Für Pause, Abbrechen, Licht und Tempo braucht sie Version 2.3, sie aktualisiert sich stündlich selbst.' : ''}</p>` : ''}`;
 }
 
@@ -81,6 +84,7 @@ function karte(d) {
           ${L?.schicht != null && L?.schichten ? `<p class="num klein">Schicht ${L.schicht} von ${L.schichten}</p>` : ''}
         </div>` : `<p class="dr-ruhe">${z === 'offline' ? 'Nicht erreichbar' : z === 'fehler' ? 'Fehler am Drucker' : 'Kein Druck aktiv'}</p>`}
         ${L?.fehler ? `<p class="dr-fehler">${esc(L.fehler)}</p>` : ''}
+        ${naechsterHtml(d, L, z)}
         ${offen ? steuerung(d, L, z) + werte(L, z) : L?.ams?.length ? `<ul class="dr-faecher">${L.ams.map((s) => fach(d.id, s, false)).join('')}</ul>` : ''}
       </div>
       ${offen ? details(d, L, z) : ''}
@@ -212,6 +216,260 @@ function filamentRender() {
   </div>`;
 }
 
+/* ===================== Druckplan ===================== */
+const PLAN_OFFEN = ['geplant', 'gesendet', 'druckt', 'abgebrochen'];
+const heuteIso = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); };
+const tagPlus = (n) => { const d = new Date(); d.setDate(d.getDate() + n); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); };
+const tagName = (t) => { if (!t) return 'Ohne Tag'; if (t === heuteIso()) return 'Heute'; if (t === tagPlus(1)) return 'Morgen'; if (t < heuteIso()) return 'Überfällig'; return new Date(t + 'T12:00:00').toLocaleDateString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit' }); };
+const planJobs = () => (S.drucke || []).filter((j) => j.quelle === 'plan' && PLAN_OFFEN.includes(j.status))
+  .sort((a, b) => String(a.tag || '9').localeCompare(String(b.tag || '9')) || (a.reihenfolge || 0) - (b.reihenfolge || 0) || String(a.angelegt).localeCompare(String(b.angelegt)));
+const pruefJobs = () => (S.drucke || []).filter((j) => j.quelle === 'plan' && j.status === 'pruefen');
+const istBambu = (id) => /^Drucker /.test(id);
+const kannDrucken = (j) => {
+  const L = liveVon(j.drucker);
+  if (!j.drucker) return 'Kein Drucker gewählt';
+  if (versionZahl(W.live.version) < 20400) return 'Druckerbrücke braucht Version 2.4 (aktualisiert sich selbst)';
+  if (!L || L.online === false || L.zustand === 'offline') return `${j.drucker} ist offline`;
+  if (!(L.steuerung || []).includes('drucken')) return 'Drucker kann noch keine Dateien annehmen';
+  if (!['frei', 'fertig'].includes(L.zustand)) return `${j.drucker} ist beschäftigt`;
+  if (Object.values(W.laufend).some((b) => b.drucker === j.drucker)) return 'Wird gerade gesendet …';
+  return '';
+};
+const jobInfo = (j) => [j.objekte?.length ? `${j.objekte.length} ${j.objekte.length === 1 ? 'Teil' : 'Teile'}` : '', j.dauerMin ? dauerMin(j.dauerMin) : '', j.gramm ? gr(j.gramm) : '',
+  (j.filamente || []).map((f) => `${matTyp(f.typ) || f.typ} ${farbName(f.farbe)}`.trim()).filter((x, i, a) => x && a.indexOf(x) === i).join(', ')].filter(Boolean).join(' · ');
+const naechsterFuer = (id) => planJobs().find((j) => j.drucker === id && j.status === 'geplant' && (!j.tag || j.tag <= heuteIso()));
+
+function startKnopf(j, klein) {
+  const grund = kannDrucken(j);
+  return `<button class="btn ${klein ? 'sm' : ''}" data-d="planStart" data-job="${esc(j.id)}" ${grund ? `disabled title="${esc(grund)}"` : ''}>Platte frei, jetzt drucken</button>`;
+}
+function naechsterHtml(d, L, z) {
+  if (!['frei', 'fertig'].includes(z)) return '';
+  const j = naechsterFuer(d.id); if (!j) return '';
+  return `<div class="dr-naechster"><span><small>Als Nächstes</small><b>${esc(j.name)}</b><small>${esc(jobInfo(j))}</small></span>${startKnopf(j, true)}</div>`;
+}
+
+function pruefenHtml() {
+  const liste = pruefJobs(); if (!liste.length) return '';
+  return `<section class="dr-pruefen">${liste.map((j) => {
+    const fehl = W.fehl[j.id] || new Set();
+    return `<article class="dr-pruef" data-job="${esc(j.id)}">
+      ${j.bild ? `<img src="${esc(j.bild)}" alt="">` : ''}
+      <div class="dr-pruef-text"><small>${esc(j.drucker || '')} · fertig ${esc(tagUhr(j.fertig))}</small><h3>${esc(j.name)}: Hat alles geklappt?</h3>
+        <p class="note">Tippe die Teile an, die nichts geworden sind. Die kommen als Nachdruck wieder in den Plan, die guten werden dabei übersprungen.</p>
+        <div class="dr-teile">${(j.objekte || []).map((o) => `<button type="button" data-d="teil" data-teil="${esc(o.id)}" aria-pressed="${fehl.has(String(o.id))}">${esc(o.name)}</button>`).join('')}</div>
+        <div class="actions">${fehl.size ? `<button class="btn" data-d="pruefNachdruck">${fehl.size} ${fehl.size === 1 ? 'Teil' : 'Teile'} nachdrucken</button><button class="btn ghost" data-d="pruefKeine">Doch alles gut</button>` : '<button class="btn" data-d="pruefOk">Alles in Ordnung</button>'}</div>
+      </div></article>`;
+  }).join('')}</section>`;
+}
+
+function planHtml() {
+  const alle = planJobs();
+  const tage = [...new Set(alle.map((j) => (j.tag && j.tag < heuteIso() ? 'ueber' : j.tag || 'ohne')))];
+  const reiter = [['alle', 'Alle'], ...(tage.includes('ueber') ? [['ueber', 'Überfällig']] : []), [heuteIso(), 'Heute'], [tagPlus(1), 'Morgen'],
+    ...tage.filter((t) => t > tagPlus(1) && t !== 'ohne' && t !== 'ueber').slice(0, 6).map((t) => [t, tagName(t)]), ...(tage.includes('ohne') ? [['ohne', 'Ohne Tag']] : [])];
+  if (!reiter.some(([k]) => k === W.tag)) W.tag = 'alle';
+  const passt = (j) => W.tag === 'alle' || (W.tag === 'ueber' ? j.tag && j.tag < heuteIso() : W.tag === 'ohne' ? !j.tag : j.tag === W.tag);
+  const liste = alle.filter(passt);
+  const zahl = (k) => alle.filter((j) => k === 'alle' || (k === 'ueber' ? j.tag && j.tag < heuteIso() : k === 'ohne' ? !j.tag : j.tag === k)).length;
+  let letzterTag = null;
+  return `<section class="dr-plan">
+    <div class="dr-plan-kopf"><div><h2>Druckplan</h2><p class="dr-sub">${alle.length ? `${alle.length} ${alle.length === 1 ? 'Druck' : 'Drucke'} geplant` : 'Noch nichts geplant'}</p></div><button class="btn sm" data-d="planNeu">Druck einplanen</button></div>
+    <div class="filters dr-tage">${reiter.map(([k, l]) => `<button data-d="planTag" data-tag="${k}" aria-pressed="${W.tag === k}">${esc(l)}${zahl(k) ? ` <span class="num">${zahl(k)}</span>` : ''}</button>`).join('')}</div>
+    ${liste.length ? `<div class="dr-jobs">${liste.map((j) => {
+      const tk = j.tag && j.tag < heuteIso() ? 'ueber' : j.tag || 'ohne';
+      const tagKopf = W.tag === 'alle' && tk !== letzterTag ? `<h3 class="dr-tagkopf">${esc(tagName(j.tag))}</h3>` : ''; letzterTag = tk;
+      const L = liveVon(j.drucker);
+      const status = j.status === 'gesendet' ? '<span class="chip cy">Wird gestartet …</span>'
+        : j.status === 'druckt' ? `<span class="chip cy">Druckt${L?.fortschritt != null && L?.zustand === 'druckt' ? ` · ${Math.round(L.fortschritt)} %` : ''}</span>`
+        : j.status === 'abgebrochen' ? '<span class="chip warn">Abgebrochen</span>' : '';
+      return `${tagKopf}<article class="dr-job2" data-job="${esc(j.id)}">
+        <div class="dr-thumb">${j.bild ? `<img src="${esc(j.bild)}" alt="">` : '<span>3D</span>'}</div>
+        <div class="dr-job2-text"><b>${esc(j.name)}${j.nachdruckVon ? ' <span class="chip">Nachdruck</span>' : ''}</b><small>${esc(jobInfo(j))}</small>
+          <small>${esc(j.drucker || 'Kein Drucker')}${j.auftragName ? ` · für ${esc(j.auftragName)}` : ''}${j.notiz ? ` · ${esc(j.notiz)}` : ''}</small>
+          ${j.fehler ? `<p class="dr-fehler">${esc(j.fehler)}</p>` : ''}${j.status === 'gesendet' && j.zuordnung?.length ? `<small class="note">${esc(j.zuordnung.join(' · '))}</small>` : ''}</div>
+        <div class="dr-job2-akt">${status}${j.status === 'geplant' ? startKnopf(j, true) : ''}${j.status === 'abgebrochen' ? '<button class="btn sm ghost" data-d="planWieder">Nochmal einplanen</button>' : ''}
+          ${['geplant', 'abgebrochen'].includes(j.status) ? '<button class="btn sm ghost" data-d="planBearbeiten">Bearbeiten</button>' : ''}
+          ${j.status === 'gesendet' && Date.now() - Date.parse(j.gesendet || 0) > 15 * 60000 ? '<button class="btn sm ghost" data-d="planZurueck">Zurück in den Plan</button>' : ''}</div>
+      </article>`;
+    }).join('')}</div>` : `<p class="empty dr-leer">${alle.length ? 'Für diesen Tag ist nichts geplant.' : 'Lade eine fertig gesliced Datei hoch (3MF aus Bambu Studio oder G-Code für den Snapmaker) und leg Tag und Drucker fest.'}</p>`}
+  </section>`;
+}
+
+/* ---- Datei lesen: 3MF (Zip) und G-Code ---- */
+async function zipLesen(file) {
+  const n = file.size;
+  const ende = new DataView(await file.slice(Math.max(0, n - 65557)).arrayBuffer());
+  let eocd = -1; for (let i = ende.byteLength - 22; i >= 0; i--) if (ende.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+  if (eocd < 0) throw new Error('Die Datei ist keine gültige 3MF.');
+  let anzahl = ende.getUint16(eocd + 10, true), cdGroesse = ende.getUint32(eocd + 12, true), cdStart = ende.getUint32(eocd + 16, true);
+  if (cdStart === 0xFFFFFFFF || anzahl === 0xFFFF) {
+    const loc = eocd - 20;
+    if (loc >= 0 && ende.getUint32(loc, true) === 0x07064b50) { const off = Number(ende.getBigUint64(loc + 8, true)); const z = new DataView(await file.slice(off, off + 56).arrayBuffer()); anzahl = Number(z.getBigUint64(32, true)); cdGroesse = Number(z.getBigUint64(40, true)); cdStart = Number(z.getBigUint64(48, true)); }
+  }
+  const cd = new DataView(await file.slice(cdStart, cdStart + cdGroesse).arrayBuffer());
+  const eintraege = {}; const dec = new TextDecoder(); let p = 0;
+  for (let k = 0; k < anzahl && p + 46 <= cd.byteLength && cd.getUint32(p, true) === 0x02014b50; k++) {
+    const methode = cd.getUint16(p + 10, true); let csize = cd.getUint32(p + 20, true), usize = cd.getUint32(p + 24, true);
+    const nl = cd.getUint16(p + 28, true), xl = cd.getUint16(p + 30, true), kl = cd.getUint16(p + 32, true); let off = cd.getUint32(p + 42, true);
+    const name = dec.decode(new Uint8Array(cd.buffer, cd.byteOffset + p + 46, nl));
+    for (let q = p + 46 + nl; q + 4 <= p + 46 + nl + xl;) { const id = cd.getUint16(q, true), len = cd.getUint16(q + 2, true); if (id === 1) { let r = q + 4; if (usize === 0xFFFFFFFF) { usize = Number(cd.getBigUint64(r, true)); r += 8; } if (csize === 0xFFFFFFFF) { csize = Number(cd.getBigUint64(r, true)); r += 8; } if (off === 0xFFFFFFFF) off = Number(cd.getBigUint64(r, true)); } q += 4 + len; }
+    eintraege[name] = { methode, csize, off }; p += 46 + nl + xl + kl;
+  }
+  const lesen = async (name, art = 'text') => {
+    const e = eintraege[name]; if (!e) return null;
+    const lh = new DataView(await file.slice(e.off, e.off + 30).arrayBuffer());
+    const start = e.off + 30 + lh.getUint16(26, true) + lh.getUint16(28, true);
+    let blob = file.slice(start, start + e.csize);
+    if (e.methode === 8) blob = await new Response(blob.stream().pipeThrough(new DecompressionStream('deflate-raw'))).blob();
+    else if (e.methode !== 0) throw new Error('Die 3MF ist ungewöhnlich gepackt.');
+    return art === 'text' ? blob.text() : blob;
+  };
+  return { namen: Object.keys(eintraege), lesen };
+}
+async function vorschau(blob) {
+  try {
+    const bmp = await createImageBitmap(blob); const s = Math.min(1, 240 / Math.max(bmp.width, bmp.height));
+    const c = document.createElement('canvas'); c.width = Math.round(bmp.width * s); c.height = Math.round(bmp.height * s);
+    const g = c.getContext('2d'); g.fillStyle = '#EEF2F7'; g.fillRect(0, 0, c.width, c.height); g.drawImage(bmp, 0, 0, c.width, c.height);
+    return c.toDataURL('image/jpeg', 0.82);
+  } catch { return ''; }
+}
+const nummerieren = (objekte) => { const z = {}; objekte.forEach((o) => { z[o.name] = (z[o.name] || 0) + 1; }); const i = {}; return objekte.map((o) => (z[o.name] > 1 ? { ...o, name: `${o.name} ${(i[o.name] = (i[o.name] || 0) + 1)}` } : o)); };
+const teilName = (n) => String(n || 'Teil').replace(/\.(stl|3mf|step|stp|obj)$/i, '').replace(/_id_\d+_copy_\d+$/i, '').replace(/_/g, ' ').trim() || 'Teil';
+async function bambuLesen(file) {
+  const z = await zipLesen(file);
+  const platten = z.namen.map((x) => /^Metadata\/plate_(\d+)\.gcode$/.exec(x)).filter(Boolean).map((m) => Number(m[1])).sort((a, b) => a - b);
+  if (!platten.length) throw new Error('In dieser 3MF steckt noch kein G-Code. In Bambu Studio erst slicen und dann „Druckplatte exportieren“ bzw. „Alle gesliced exportieren“ wählen.');
+  const xml = await z.lesen('Metadata/slice_info.config');
+  const doc = xml ? new DOMParser().parseFromString(xml, 'application/xml') : null;
+  const out = [];
+  for (const nr of platten) {
+    const pl = doc ? [...doc.getElementsByTagName('plate')].find((p) => [...p.getElementsByTagName('metadata')].some((m) => m.getAttribute('key') === 'index' && m.getAttribute('value') === String(nr))) : null;
+    const meta = (k) => (pl ? [...pl.getElementsByTagName('metadata')].find((m) => m.getAttribute('key') === k)?.getAttribute('value') : null);
+    const objekte = nummerieren(pl ? [...pl.getElementsByTagName('object')].filter((o) => o.getAttribute('skipped') !== 'true').map((o) => ({ id: String(o.getAttribute('identify_id')), name: teilName(o.getAttribute('name')) })) : []);
+    const filamente = pl ? [...pl.getElementsByTagName('filament')].map((f) => ({ idx: Number(f.getAttribute('id')) || 1, typ: f.getAttribute('type') || '', farbe: String(f.getAttribute('color') || '').slice(0, 7).toUpperCase(), gramm: Math.round((Number(f.getAttribute('used_g')) || 0) * 10) / 10 })) : [];
+    const bild = (await z.lesen(`Metadata/plate_${nr}.png`, 'blob')) || (await z.lesen(`Metadata/plate_${nr}_small.png`, 'blob'));
+    out.push({ platte: nr, dauerMin: Math.round((Number(meta('prediction')) || 0) / 60), gramm: Math.round((Number(meta('weight')) || filamente.reduce((s, f) => s + f.gramm, 0)) * 10) / 10, objekte, filamente, bild: bild ? await vorschau(bild) : '' });
+  }
+  return out;
+}
+async function gcodeLesen(file) {
+  const kopf = await file.slice(0, 3_000_000).text(); const fuss = file.size > 3_000_000 ? await file.slice(-600_000).text() : '';
+  const alles = kopf + '\n' + fuss; const w = (re) => (re.exec(alles) || [])[1];
+  const zeit = w(/;\s*estimated printing time[^=]*=\s*([^\n]+)/i) || w(/;\s*total estimated time:\s*([^\n;]+)/i) || '';
+  const sek = (zeit.match(/(\d+)\s*d/) ? 86400 * RegExp.$1 : 0) + (/(\d+)\s*h/.test(zeit) ? 3600 * Number(/(\d+)\s*h/.exec(zeit)[1]) : 0) + (/(\d+)\s*m(?!s)/.test(zeit) ? 60 * Number(/(\d+)\s*m(?!s)/.exec(zeit)[1]) : 0) + (/(\d+)\s*s/.test(zeit) ? Number(/(\d+)\s*s/.exec(zeit)[1]) : 0);
+  const typen = String(w(/;\s*filament_type\s*=\s*([^\n]+)/) || '').split(';').map((s) => s.trim());
+  const farben = String(w(/;\s*filament_colou?r\s*=\s*([^\n]+)/) || '').split(';').map((s) => s.trim().slice(0, 7).toUpperCase());
+  const proTool = String(w(/;\s*filament used \[g\]\s*=\s*([^\n]+)/) || '').split(',').map((s) => Number(s.trim()) || 0);
+  const filamente = proTool.map((g, i) => ({ idx: i + 1, typ: typen[i] || typen[0] || '', farbe: farben[i] || '', gramm: Math.round(g * 10) / 10 })).filter((f) => f.gramm > 0);
+  const gesamt = Number(w(/;\s*total filament used \[g\]\s*=\s*([\d.]+)/)) || filamente.reduce((s, f) => s + f.gramm, 0);
+  const namen = [...new Set([...kopf.matchAll(/EXCLUDE_OBJECT_DEFINE\s+NAME=['"]?([^\s'"]+)/g)].map((m) => m[1]))];
+  let bild = ''; let best = 0;
+  for (const m of kopf.matchAll(/; thumbnail(?:_PNG)? begin (\d+)x(\d+) \d+\r?\n([\s\S]*?); thumbnail(?:_PNG)? end/g)) {
+    if (Number(m[1]) * Number(m[2]) <= best) continue; best = Number(m[1]) * Number(m[2]);
+    try { const b64 = m[3].replace(/^;\s?/gm, '').replace(/\s+/g, ''); const bin = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)); bild = await vorschau(new Blob([bin], { type: 'image/png' })); } catch { /* ohne Bild */ }
+  }
+  return [{ platte: 1, dauerMin: Math.round(sek / 60), gramm: Math.round(gesamt * 10) / 10, objekte: nummerieren(namen.map((n) => ({ id: n, name: teilName(n) }))), filamente, bild }];
+}
+
+/* ---- Dialog: Druck einplanen / bearbeiten ---- */
+function planDialog(job) {
+  W.vollbild = null; W.neu = job ? { job } : { datei: null, platten: [], wahl: new Set() };
+  $('drDlg').classList.add('wide'); planDialogRender(); I.openDialog($('drDlg'));
+}
+function planDialogRender() {
+  const N = W.neu; const box = $('drBox'); const job = N.job;
+  const auftraege = (S.kunden || []).filter((a) => !['abgeschlossen', 'abgesagt'].includes(a.status)).sort((a, b) => String(b.letzteAktivitaet || '').localeCompare(String(a.letzteAktivitaet || '')));
+  const typ = job ? job.datei?.typ : N.typ;
+  const druckerWahl = DRUCKER.filter((d) => !typ || (typ === '3mf' ? istBambu(d.id) : !istBambu(d.id)));
+  const vorDrucker = job?.drucker || N.drucker || druckerWahl[0]?.id || '';
+  const kopf = `<div class="dlg-head"><div class="ttl"><h2>${job ? 'Druck bearbeiten' : 'Druck einplanen'}</h2><p>${job ? esc(job.datei?.name || '') : 'Fertig gesliced Datei hochladen, Tag und Drucker wählen'}</p></div><button class="icon-btn" data-d="zu" aria-label="Schließen">${I.ICON.x}</button></div>`;
+  const platten = !job && N.platten.length ? `<div class="dr-platten">${N.platten.map((p) => `<label class="dr-platte ${N.wahl.has(p.platte) ? 'an' : ''}"><input type="checkbox" data-d="platteWahl" value="${p.platte}" ${N.wahl.has(p.platte) ? 'checked' : ''} ${N.platten.length === 1 ? 'disabled' : ''}>
+      ${p.bild ? `<img src="${esc(p.bild)}" alt="">` : ''}<span><b>${N.platten.length > 1 ? `Platte ${p.platte}` : 'Druckplatte'}</b><small>${esc(jobInfo(p) || 'keine Angaben in der Datei')}</small>
+      ${p.objekte.length ? `<small>${esc(p.objekte.map((o) => o.name).join(', ')).slice(0, 220)}</small>` : '<small class="warn-t">Keine Teileliste gefunden: Nachdruck einzelner Teile geht dann nicht.</small>'}</span></label>`).join('')}</div>` : '';
+  box.innerHTML = `${kopf}<form class="dlg-body" id="drPlanForm" autocomplete="off"><div class="form">
+    ${job ? '' : `<label class="fld full">Datei (3MF aus Bambu Studio oder G-Code)<input type="file" name="datei" accept=".3mf,.gcode" ${N.laedt ? 'disabled' : ''}></label>`}
+    ${N.lesen ? '<p class="note full">Datei wird gelesen …</p>' : ''}${N.fehler ? `<p class="warn-t full">${esc(N.fehler)}</p>` : ''}
+    ${platten ? `<div class="full">${platten}</div>` : ''}
+    ${job || N.platten.length ? `
+    <label class="fld full">Name<input name="name" value="${esc(job?.name || N.name || '')}" required maxlength="80"></label>
+    <label class="fld">Drucktag<input type="date" name="tag" value="${esc(job ? job.tag || '' : N.tag || heuteIso())}"></label>
+    <label class="fld">Drucker<select name="drucker">${druckerWahl.map((d) => `<option ${d.id === vorDrucker ? 'selected' : ''}>${esc(d.id)}</option>`).join('')}</select></label>
+    <label class="fld full">Für Auftrag<select name="auftrag"><option value="">Kein Auftrag (Lager / Etsy)</option>${auftraege.map((a) => `<option value="${esc(a.id)}" ${job?.auftragId === a.id ? 'selected' : ''}>${esc([a.name, a.anliegen].filter(Boolean).join(' · ').slice(0, 80))}</option>`).join('')}</select></label>
+    <label class="fld full">Notiz<input name="notiz" value="${esc(job?.notiz || '')}" maxlength="200" placeholder="optional, z. B. Platte vorher reinigen"></label>` : ''}
+    ${N.laedt ? `<div class="full dr-upload"><div class="dr-balken"><i style="transform:scaleX(${(N.prozent || 0) / 100})"></i></div><small class="note">Wird hochgeladen … ${Math.round(N.prozent || 0)} %</small></div>` : ''}
+  </div><div class="actions">${job ? '<button type="button" class="btn ghost danger" data-d="planLoeschen">Löschen</button>' : ''}<button class="btn" ${(!job && !N.wahl.size) || N.laedt ? 'disabled' : ''}>${job ? 'Speichern' : N.wahl.size > 1 ? `${N.wahl.size} Drucke einplanen` : 'Einplanen'}</button></div></form>`;
+}
+async function dateiGewaehlt(file) {
+  const N = W.neu; if (!N || N.job) return;
+  const typ = /\.3mf$/i.test(file.name) ? '3mf' : /\.gcode$/i.test(file.name) ? 'gcode' : '';
+  Object.assign(N, { datei: file, typ, platten: [], wahl: new Set(), fehler: '', lesen: true }); planDialogRender();
+  try {
+    if (!typ) throw new Error('Bitte eine .3mf oder .gcode Datei wählen.');
+    if (file.size > 200 * 1024 * 1024) throw new Error('Die Datei ist größer als 200 MB.');
+    N.platten = typ === '3mf' ? await bambuLesen(file) : await gcodeLesen(file);
+    N.wahl = new Set(N.platten.map((p) => p.platte));
+    N.name = file.name.replace(/\.(gcode\.)?3mf$|\.gcode$/i, '').replace(/_/g, ' ').slice(0, 80);
+    const frei = DRUCKER.filter((d) => (typ === '3mf' ? istBambu(d.id) : !istBambu(d.id)));
+    N.drucker = (frei.find((d) => !planJobs().some((j) => j.drucker === d.id && j.tag === heuteIso())) || frei[0])?.id;
+  } catch (e) { N.fehler = errMsg(e); }
+  N.lesen = false; planDialogRender();
+}
+async function planSpeichern(f) {
+  const N = W.neu; const v = (k) => (f.elements[k]?.value || '').trim();
+  const auftragId = v('auftrag'); const a = auftragId ? (S.kunden || []).find((x) => x.id === auftragId) : null;
+  const gemeinsam = { name: v('name') || 'Druck', tag: v('tag'), drucker: v('drucker'), auftragId, auftragName: a ? a.name || '' : '', notiz: v('notiz') };
+  if (N.job) { await I.patch('drucke', N.job.id, gemeinsam); $('drDlg').close(); toast('Gespeichert'); return; }
+  const lib = await I.ladeBlob();
+  N.laedt = true; N.prozent = 0; planDialogRender();
+  try {
+    const gid = I.uid('pl'); const safe = N.datei.name.replace(/[^\w.\-]+/g, '_').slice(-120);
+    const blob = await lib.upload(`drucke/${gid}/${safe}`, N.datei, { access: 'public', handleUploadUrl: '/api/upload', headers: { 'X-LF-Intern': '1' }, multipart: N.datei.size > 30 * 1024 * 1024,
+      onUploadProgress: (p) => { N.prozent = p.percentage; const bar = $('drBox').querySelector('.dr-upload i'); if (bar) bar.style.transform = `scaleX(${p.percentage / 100})`; const t = $('drBox').querySelector('.dr-upload small'); if (t) t.textContent = `Wird hochgeladen … ${Math.round(p.percentage)} %`; } });
+    const gewaehlt = N.platten.filter((p) => N.wahl.has(p.platte));
+    let i = 0;
+    for (const p of gewaehlt) {
+      const id = I.uid('d');
+      await I.put('drucke', id, { quelle: 'plan', status: 'geplant', ...gemeinsam, name: gewaehlt.length > 1 ? `${gemeinsam.name} · Platte ${p.platte}` : gemeinsam.name,
+        datei: { url: blob.url, name: N.datei.name, typ: N.typ, groesse: N.datei.size }, platte: p.platte, objekte: p.objekte, alleObjekte: p.objekte, skip: [], filamente: p.filamente,
+        gramm: p.gramm, dauerMin: p.dauerMin, bild: p.bild, angelegt: new Date().toISOString(), reihenfolge: Date.now() + i++ });
+    }
+    W.tag = gemeinsam.tag || 'ohne';
+    $('drDlg').close(); toast(gewaehlt.length > 1 ? `${gewaehlt.length} Drucke eingeplant` : 'Eingeplant');
+  } catch (e) { N.laedt = false; N.fehler = errMsg(e); planDialogRender(); }
+}
+async function planStart(jobId) {
+  const j = (S.drucke || []).find((x) => x.id === jobId); if (!j) return;
+  const grund = kannDrucken(j); if (grund) { toast(grund, true); return; }
+  if (!confirm(`Ist die Druckplatte von ${j.drucker} frei?\n\n„${j.name}“ wird jetzt an den Drucker geschickt und gestartet.${j.skip?.length ? `\n${j.skip.length} schon gute Teile werden übersprungen.` : ''}`)) return;
+  try {
+    const r = await api('/api/intern/werkstatt', { aktion: 'befehl', drucker: j.drucker, befehl: 'drucken', wert: { job: j.id } });
+    W.laufend[r.id] = { drucker: j.drucker, befehl: 'drucken', zeit: Date.now(), name: j.name };
+    await I.sync(); render(); takt();
+    toast(`${j.name} wird an ${j.drucker} geschickt …${r.zuordnung?.length ? ` (${r.zuordnung.join(', ')})` : ''}`);
+  } catch (e) { toast(errMsg(e), true); }
+}
+async function pruefAbschliessen(jobId, mitNachdruck) {
+  const j = (S.drucke || []).find((x) => x.id === jobId); if (!j) return;
+  const fehl = mitNachdruck ? [...(W.fehl[jobId] || [])] : [];
+  try {
+    if (fehl.length) {
+      const alle = j.alleObjekte?.length ? j.alleObjekte : j.objekte || [];
+      const neuObj = alle.filter((o) => fehl.includes(String(o.id)));
+      const anteil = neuObj.length / Math.max(1, (j.objekte || []).length);
+      const { id: _x, status: _s, gesendet: _g, gestartet: _st, fertig: _f, abzug: _a, slots: _sl, schnappschuss: _sn, ergebnis: _e, fehler: _fe, zuordnung: _z, startText: _t, ...basis } = j;
+      await I.put('drucke', I.uid('d'), { ...basis, status: 'geplant', name: j.name.replace(/ · Nachdruck$/, '') + ' · Nachdruck', objekte: neuObj, alleObjekte: alle,
+        skip: alle.filter((o) => !fehl.includes(String(o.id))).map((o) => o.id), tag: heuteIso(), nachdruckVon: j.nachdruckVon || j.id,
+        gramm: Math.round((j.gramm || 0) * anteil * 10) / 10, dauerMin: Math.round((j.dauerMin || 0) * Math.max(anteil, 0.3)),
+        filamente: (j.filamente || []).map((f) => ({ ...f, gramm: Math.round((f.gramm || 0) * anteil * 10) / 10 })), angelegt: new Date().toISOString(), reihenfolge: Date.now() });
+    }
+    await I.patch('drucke', jobId, { status: 'fertig', ergebnis: { gut: (j.objekte || []).length - fehl.length, fehl: (j.objekte || []).filter((o) => fehl.includes(String(o.id))).map((o) => o.name) }, geprueft: new Date().toISOString() });
+    delete W.fehl[jobId];
+    toast(fehl.length ? `${fehl.length} ${fehl.length === 1 ? 'Teil ist' : 'Teile sind'} für heute zum Nachdruck eingeplant` : 'Abgehakt');
+  } catch (e) { toast(errMsg(e), true); }
+}
+
 /* ===================== Live-Daten ===================== */
 async function liveHolen() {
   try {
@@ -248,9 +506,11 @@ function ergebnissePruefen(liste) {
   for (const e of liste) {
     const b = W.laufend[e.id]; if (!b || W.gemeldet.has(e.id)) continue;
     W.gemeldet.add(e.id); delete W.laufend[e.id];
-    toast(e.ok ? `${b.drucker}: ${BEFEHL_TEXT[b.befehl] || b.befehl} ${e.text === 'bestätigt' ? 'bestätigt' : 'ausgeführt'}` : `${b.drucker}: ${e.text || 'Befehl fehlgeschlagen'}`, !e.ok);
+    if (b.befehl === 'drucken') toast(e.ok ? `${b.drucker}: ${b.name || 'Druck'} ${e.text || 'gestartet'}` : `${b.drucker}: ${e.text || 'Start fehlgeschlagen'}`, !e.ok);
+    else toast(e.ok ? `${b.drucker}: ${BEFEHL_TEXT[b.befehl] || b.befehl} ${e.text === 'bestätigt' ? 'bestätigt' : 'ausgeführt'}` : `${b.drucker}: ${e.text || 'Befehl fehlgeschlagen'}`, !e.ok);
+    if (b.befehl === 'drucken') I.sync();
   }
-  for (const [id, b] of Object.entries(W.laufend)) if (Date.now() - b.zeit > 45000) { delete W.laufend[id]; toast(`${b.drucker}: keine Rückmeldung von der Druckerbrücke`, true); }
+  for (const [id, b] of Object.entries(W.laufend)) if (Date.now() - b.zeit > (b.befehl === 'drucken' ? 300000 : 45000)) { delete W.laufend[id]; toast(`${b.drucker}: keine Rückmeldung von der Druckerbrücke`, true); }
 }
 function takt() {
   clearTimeout(W.timer);
@@ -276,12 +536,28 @@ function klick(e) {
   if (d === 'vollbild') { vollbildOeffnen(id); return; }
   if (d === 'befehl') { befehlSenden(id, t.dataset.b, t.dataset.w); return; }
   if (d === 'filament') { filamentDialog(); return; }
+  const jobId = t.dataset.job || t.closest('[data-job]')?.dataset.job;
+  if (d === 'planNeu') { planDialog(); return; }
+  if (d === 'planTag') { W.tag = t.dataset.tag; render(); return; }
+  if (d === 'planStart') { planStart(jobId); return; }
+  if (d === 'planBearbeiten') { const j = (S.drucke || []).find((x) => x.id === jobId); if (j) planDialog(j); return; }
+  if (d === 'planWieder') { I.patch('drucke', jobId, { status: 'geplant', tag: heuteIso(), fehler: '' }).catch((e) => toast(errMsg(e), true)); return; }
+  if (d === 'planZurueck') { I.patch('drucke', jobId, { status: 'geplant', fehler: 'Der Druck hat nicht begonnen.' }).catch((e) => toast(errMsg(e), true)); return; }
+  if (d === 'teil') { const s = W.fehl[jobId] || (W.fehl[jobId] = new Set()); const k = t.dataset.teil; if (s.has(k)) s.delete(k); else s.add(k); render(); return; }
+  if (d === 'pruefOk' || d === 'pruefKeine') { pruefAbschliessen(jobId, false); return; }
+  if (d === 'pruefNachdruck') { pruefAbschliessen(jobId, true); return; }
 }
 async function dialogKlick(e) {
   const t = e.target.closest('[data-d]'); if (!t) return;
   const d = t.dataset.d;
   try {
     if (d === 'zu') { $('drDlg').close(); return; }
+    if (d === 'planLoeschen' && W.neu?.job) {
+      const j = W.neu.job; if (!confirm(`„${j.name}“ aus dem Plan löschen?`)) return;
+      await I.remove('drucke', j.id); $('drDlg').close(); toast('Gelöscht');
+      if (j.datei?.url) api('/api/intern/werkstatt', { aktion: 'dateiLoeschen', url: j.datei.url }).catch(() => {});
+      return;
+    }
     if (d === 'filamentJetzt') { const j = await api('/api/intern/werkstatt', { aktion: 'filament' }); W.live.filament = j.filament; filamentRender(); toast(j.filament?.ok ? 'Bestand aktualisiert' : (j.filament?.fehler || 'Nicht geklappt'), !j.filament?.ok); return; }
     if (d === 'bambuTrennen') { if (!confirm('Verbindung zum Bambu-Konto trennen?')) return; await api('/api/intern/werkstatt', { aktion: 'bambuTrennen' }); W.live.filament = { ok: false, verbunden: false }; filamentRender(); return; }
     if (d === 'bambuZurueck') { W.bambuCode = ''; filamentRender(); return; }
@@ -296,6 +572,7 @@ async function absenden(e) {
     catch (err) { toast(errMsg(err), true); }
     btn.disabled = false; return;
   }
+  if (f.id === 'drPlanForm') { e.preventDefault(); try { await planSpeichern(f); } catch (err) { toast(errMsg(err), true); } return; }
   if (f.id === 'drBambuForm') {
     e.preventDefault(); const btn = f.querySelector('button.btn:not([type=button])'); btn.disabled = true; btn.textContent = 'Einen Moment …';
     try {
@@ -314,7 +591,11 @@ ansicht?.addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key ==
 ansicht?.addEventListener('submit', absenden);
 $('drBox')?.addEventListener('click', dialogKlick);
 $('drBox')?.addEventListener('submit', absenden);
-$('drDlg')?.addEventListener('close', () => { W.vollbild = null; });
+$('drBox')?.addEventListener('change', (e) => {
+  if (e.target.name === 'datei' && e.target.files?.[0]) { dateiGewaehlt(e.target.files[0]); return; }
+  if (e.target.dataset.d === 'platteWahl' && W.neu) { const n = Number(e.target.value); if (e.target.checked) W.neu.wahl.add(n); else W.neu.wahl.delete(n); const f = $('drPlanForm'); const keep = f ? { name: f.elements.name?.value, tag: f.elements.tag?.value, drucker: f.elements.drucker?.value } : {}; Object.assign(W.neu, keep); planDialogRender(); }
+});
+$('drDlg')?.addEventListener('close', () => { W.vollbild = null; if (W.neu && !W.neu.laedt) W.neu = null; });
 document.addEventListener('visibilitychange', () => { if (!document.hidden && I.aktuelleAnsicht() === 'werkstatt') { liveHolen(); takt(); } });
 
 window.LFWerkstatt = {

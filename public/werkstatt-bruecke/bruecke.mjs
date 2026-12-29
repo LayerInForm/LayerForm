@@ -23,7 +23,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import mqtt from 'mqtt';
 
-const VERSION = '2.3.0';
+const VERSION = '2.4.0';
 const EINMAL = process.argv.includes('--einmal');
 const DIR = new URL('./', import.meta.url);
 const CONFIG = new URL('./config.json', DIR);
@@ -63,6 +63,53 @@ async function auftragAusfuehren(a) {
 
 /* ---------------- Bambu Lab (lokal) ---------------- */
 const BAMBU_ZUSTAND = { IDLE: 'frei', PREPARE: 'vorbereitung', SLICING: 'vorbereitung', INIT: 'vorbereitung', RUNNING: 'druckt', PAUSE: 'pause', FINISH: 'fertig', FAILED: 'fehler' };
+/* ---------- Druckdateien: laden, auf den Drucker bringen ---------- */
+const MAX_DATEI = 300 * 1024 * 1024;
+async function dateiLaden(url) {
+  if (!/^https:\/\/[\w.-]+\.blob\.vercel-storage\.com\//.test(String(url)) && !(process.env.LF_TEST_DATEIEN && String(url).startsWith(process.env.LF_TEST_DATEIEN))) throw new Error('Unzulässige Dateiquelle');
+  const r = await fetch(url, { signal: AbortSignal.timeout(180_000) });
+  if (!r.ok) throw new Error(`Datei nicht abrufbar (HTTP ${r.status})`);
+  const buf = Buffer.from(await r.arrayBuffer());
+  if (!buf.length || buf.length > MAX_DATEI) throw new Error('Datei leer oder zu groß');
+  return buf;
+}
+const sicherName = (n, endung) => (String(n || 'druck').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w.-]+/g, '_').replace(/_+/g, '_').replace(/^[_.]+/, '').slice(0, 60) || 'druck') + endung;
+
+/** Minimaler FTPS-Client (implizites TLS, Port 990) für die SD-Karte der Bambu-Drucker. Datenkanal mit TLS-Sitzungswiederverwendung. */
+async function ftpsHochladen({ host, pass, name, buf, port = 990 }) {
+  const ctrl = tls.connect({ host, port, rejectUnauthorized: false, timeout: 20000 });
+  let puffer = ''; const wartend = [];
+  const fertig = new Promise((ok, err) => { ctrl.once('secureConnect', ok); ctrl.once('error', err); ctrl.once('timeout', () => err(new Error('FTP-Zeitüberschreitung'))); });
+  ctrl.on('data', (d) => {
+    puffer += d.toString('latin1');
+    let m;
+    while ((m = /^(\d{3})([ -])(.*)\r?\n/m.exec(puffer))) {
+      const zeile = m[0]; const idx = puffer.indexOf(zeile);
+      if (m[2] === '-') { const ende = new RegExp(`^${m[1]} .*\\r?\\n`, 'm').exec(puffer.slice(idx + zeile.length)); if (!ende) break; const bis = idx + zeile.length + ende.index + ende[0].length; puffer = puffer.slice(bis); wartend.shift()?.({ code: Number(m[1]), text: ende[0].trim() }); continue; }
+      puffer = puffer.slice(idx + zeile.length); wartend.shift()?.({ code: Number(m[1]), text: m[3].trim() });
+    }
+  });
+  const antwort = () => new Promise((ok, err) => { wartend.push(ok); setTimeout(() => err(new Error('FTP antwortet nicht')), 30000); });
+  const befehl = async (c, erwartet) => { const a = antwort(); ctrl.write(c + '\r\n'); const r = await a; if (erwartet && !erwartet.includes(Math.floor(r.code / 100))) throw new Error(`FTP ${c.split(' ')[0]}: ${r.code} ${r.text}`); return r; };
+  try {
+    const begruessung = antwort(); await fertig; await begruessung;
+    await befehl('USER bblp', [2, 3]); await befehl(`PASS ${pass}`, [2]);
+    await befehl('PBSZ 0', [2]); await befehl('PROT P', [2]); await befehl('TYPE I', [2]);
+    const pasv = await befehl('PASV', [2]);
+    const z = /(\d+),(\d+),(\d+),(\d+),(\d+),(\d+)/.exec(pasv.text); if (!z) throw new Error('FTP PASV unverständlich');
+    const dport = Number(z[5]) * 256 + Number(z[6]);
+    const daten = tls.connect({ host, port: dport, rejectUnauthorized: false, session: ctrl.getSession(), timeout: 60000 });
+    await new Promise((ok, err) => { daten.once('secureConnect', ok); daten.once('error', err); daten.once('timeout', () => err(new Error('FTP-Datenkanal Zeitüberschreitung'))); });
+    const start = antwort(); ctrl.write(`STOR ${name}\r\n`);
+    const s = await start; if (![1, 2].includes(Math.floor(s.code / 100))) { daten.destroy(); throw new Error(`FTP STOR: ${s.code} ${s.text}`); }
+    const ende = s.code >= 200 ? Promise.resolve(s) : antwort();
+    await new Promise((ok, err) => { daten.once('error', err); daten.end(buf, ok); });
+    await new Promise((ok) => { daten.once('close', ok); setTimeout(ok, 5000); });
+    const e = await ende; if (Math.floor(e.code / 100) !== 2) throw new Error(`FTP Übertragung: ${e.code} ${e.text}`);
+    try { await befehl('QUIT'); } catch { /* egal */ }
+  } finally { ctrl.destroy(); }
+}
+
 class Bambu {
   constructor(d) { this.d = d; this.stand = {}; this.letzte = 0; this.verbunden = false; this.verbinden(); }
   verbinden() {
@@ -105,12 +152,13 @@ class Bambu {
       licht: Array.isArray(p.lights_report) ? (p.lights_report.find((l) => l.node === 'chamber_light')?.mode === 'on') : null,
       tempo: p.spd_lvl != null ? Number(p.spd_lvl) : null, tempoProzent: p.spd_mag != null ? Number(p.spd_mag) : null,
       luefter: p.cooling_fan_speed != null ? Math.round(Number(p.cooling_fan_speed) / 15 * 100) : null,
-      steuerung: ['pause', 'fortsetzen', 'abbrechen', 'licht', 'tempo'],
+      steuerung: ['pause', 'fortsetzen', 'abbrechen', 'licht', 'tempo', 'drucken'],
     };
   }
   /** Steuerbefehl über MQTT. Antwortet der Drucker nicht, wird am Zustand geprüft, ob es geklappt hat. */
   async befehl(b) {
     if (!this.verbunden) throw new Error('Drucker nicht verbunden');
+    if (b.befehl === 'drucken') return this.drucken(b.wert || {});
     Bambu.seq = ((Bambu.seq || Date.now() % 1e8) + 1) % 1e9; const seq = String(Bambu.seq); let nachricht; let erwartet = null;
     if (b.befehl === 'pause') { nachricht = { print: { sequence_id: seq, command: 'pause', param: '' } }; erwartet = ['PAUSE']; }
     else if (b.befehl === 'fortsetzen') { nachricht = { print: { sequence_id: seq, command: 'resume', param: '' } }; erwartet = ['RUNNING', 'PREPARE']; }
@@ -133,6 +181,50 @@ class Bambu {
     }
     if (b.befehl === 'licht' || b.befehl === 'tempo') this.allesAnfordern();
     return a ? 'bestätigt' : 'ausgeführt';
+  }
+  /** Datei aus dem CRM holen, per FTPS auf die SD-Karte legen und starten. Danach, falls gewünscht, Teile überspringen. */
+  async drucken(w) {
+    const z = this.stand.gcode_state;
+    if (['RUNNING', 'PREPARE', 'PAUSE', 'SLICING'].includes(z)) throw new Error('Der Drucker druckt gerade');
+    const name = sicherName(w.name, '.gcode.3mf');
+    const buf = await dateiLaden(w.url);
+    log(`${this.d.id}: lade ${name} hoch (${Math.round(buf.length / 1024)} KB)`);
+    try { await ftpsHochladen({ host: this.d.ip, pass: String(this.d.zugangscode), name, buf }); }
+    catch (e) { throw new Error(`Hochladen auf den Drucker fehlgeschlagen: ${e.message}`); }
+    Bambu.seq = ((Bambu.seq || Date.now() % 1e8) + 1) % 1e9;
+    const platte = Math.max(1, Math.round(Number(w.platte) || 1));
+    const mapping = Array.isArray(w.amsMapping) && w.amsMapping.length ? w.amsMapping.map((n) => Math.round(Number(n))) : null;
+    const nachricht = { print: {
+      sequence_id: String(Bambu.seq), command: 'project_file', param: `Metadata/plate_${platte}.gcode`, url: `file:///sdcard/${name}`, md5: '',
+      project_id: '0', profile_id: '0', task_id: '0', subtask_id: '0', subtask_name: String(w.titel || name.replace(/\.gcode\.3mf$/, '')).slice(0, 80),
+      timelapse: false, bed_type: 'auto', bed_leveling: true, bed_levelling: true, flow_cali: false, vibration_cali: false, layer_inspect: false,
+      use_ams: Boolean(mapping && mapping.some((n) => n >= 0 && n < 254)), ams_mapping: mapping || [0],
+    } };
+    this.client.publish(`device/${this.d.seriennummer}/request`, JSON.stringify(nachricht));
+    // Start abwarten (Drucker meldet PREPARE/RUNNING)
+    const bis = Date.now() + 45_000;
+    while (Date.now() < bis) {
+      await new Promise((ok) => setTimeout(ok, 2000)); this.allesAnfordern();
+      if (['PREPARE', 'RUNNING', 'SLICING'].includes(this.stand.gcode_state)) break;
+      if (this.stand.gcode_state === 'FAILED' && Number(this.stand.print_error)) throw new Error(`Drucker meldet Fehler ${Number(this.stand.print_error).toString(16).toUpperCase()}`);
+    }
+    if (!['PREPARE', 'RUNNING', 'SLICING'].includes(this.stand.gcode_state)) throw new Error('Der Drucker hat den Druck nicht gestartet. Bei neuerer Bambu-Firmware braucht das den LAN-Modus mit Entwicklermodus.');
+    const skip = (Array.isArray(w.skip) ? w.skip : []).map(Number).filter((n) => Number.isFinite(n));
+    if (skip.length) this.ueberspringen(skip).catch((e) => log(`${this.d.id}: Teile überspringen fehlgeschlagen: ${e.message}`));
+    return skip.length ? `gestartet, ${skip.length} Teil(e) werden übersprungen` : 'gestartet';
+  }
+  /** Fertige Teile beim Nachdruck auslassen (Bambu „Objekte überspringen“). Wird gesendet, sobald der Druck läuft. */
+  async ueberspringen(ids) {
+    const bis = Date.now() + 20 * 60_000;
+    while (Date.now() < bis && this.stand.gcode_state !== 'RUNNING') { await new Promise((ok) => setTimeout(ok, 3000)); if (Date.now() % 30000 < 3000) this.allesAnfordern(); if (['IDLE', 'FAILED', 'FINISH'].includes(this.stand.gcode_state)) return; }
+    for (let versuch = 0; versuch < 3; versuch++) {
+      Bambu.seq = ((Bambu.seq || Date.now() % 1e8) + 1) % 1e9;
+      this.client.publish(`device/${this.d.seriennummer}/request`, JSON.stringify({ print: { sequence_id: String(Bambu.seq), command: 'skip_objects', obj_list: ids } }));
+      await new Promise((ok) => setTimeout(ok, 4000)); this.allesAnfordern(); await new Promise((ok) => setTimeout(ok, 1500));
+      const gesehen = (this.stand.s_obj || []).map(Number);
+      if (!this.stand.s_obj || ids.every((i) => gesehen.includes(i))) { log(`${this.d.id}: ${ids.length} Teil(e) übersprungen`); return; }
+    }
+    log(`${this.d.id}: Überspringen nicht bestätigt`);
   }
   kamerabild() {
     return mitTimeout(new Promise((resolve, reject) => {
@@ -256,7 +348,7 @@ class Moonraker {
         tempoProzent: st.gcode_move?.speed_factor != null ? Math.round(Number(st.gcode_move.speed_factor) * 100) : null,
         gewicht: ps.filename && this.meta[ps.filename] ? Number(this.meta[ps.filename].filament_weight_total) || null : null,
         gewichte: ps.filename && Array.isArray(this.meta[ps.filename]?.filament_weights) ? this.meta[ps.filename].filament_weights.map(Number) : null,
-        steuerung: ['pause', 'fortsetzen', 'abbrechen', 'tempo'],
+        steuerung: ['pause', 'fortsetzen', 'abbrechen', 'tempo', 'drucken'],
       };
       this.offlineSeit = 0;
     } catch (e) { this.offline(e); return; }
@@ -274,12 +366,39 @@ class Moonraker {
   }
   async befehl(b) {
     if (!this.basis) throw new Error('Keine Adresse');
+    if (b.befehl === 'drucken') return this.drucken(b.wert || {});
     if (b.befehl === 'pause') await this.post('/printer/print/pause');
     else if (b.befehl === 'fortsetzen') await this.post('/printer/print/resume');
     else if (b.befehl === 'abbrechen') await this.post('/printer/print/cancel');
     else if (b.befehl === 'tempo') { const pct = { 1: 50, 2: 100, 3: 124, 4: 166 }[Math.min(4, Math.max(1, Math.round(Number(b.wert) || 2)))]; await this.post('/printer/gcode/script?script=' + encodeURIComponent(`M220 S${pct}`)); }
     else throw new Error('Wird von diesem Drucker nicht unterstützt');
     return 'ausgeführt';
+  }
+  /** G-Code hochladen und sofort starten; beim Nachdruck fertige Teile per EXCLUDE_OBJECT auslassen. */
+  async drucken(w) {
+    const z = this.letzterStatus?.zustand;
+    if (['druckt', 'pause'].includes(z)) throw new Error('Der Drucker druckt gerade');
+    const name = sicherName(w.name, '.gcode');
+    const buf = await dateiLaden(w.url);
+    log(`${this.d.id}: lade ${name} hoch (${Math.round(buf.length / 1024)} KB)`);
+    const fd = new FormData(); fd.append('root', 'gcodes'); fd.append('print', 'true'); fd.append('file', new Blob([buf]), name);
+    const r = await fetch(this.basis + '/server/files/upload', { method: 'POST', body: fd, headers: this.d.apiKey ? { 'X-Api-Key': this.d.apiKey } : {}, signal: AbortSignal.timeout(180_000) });
+    if (!r.ok) { let t = ''; try { t = (await r.json())?.error?.message || ''; } catch { /* egal */ } throw new Error(`Hochladen fehlgeschlagen (${r.status}${t ? `: ${t}` : ''})`); }
+    const skip = (Array.isArray(w.skip) ? w.skip : []).map(String).filter((n) => /^[\w.\-]{1,120}$/.test(n));
+    if (skip.length) this.ueberspringen(skip).catch((e) => log(`${this.d.id}: Teile überspringen fehlgeschlagen: ${e.message}`));
+    return skip.length ? `gestartet, ${skip.length} Teil(e) werden übersprungen` : 'gestartet';
+  }
+  async ueberspringen(namen) {
+    const bis = Date.now() + 20 * 60_000;
+    while (Date.now() < bis) {
+      await new Promise((ok) => setTimeout(ok, 3000));
+      let ex; try { ex = (await this.holen('/printer/objects/query?exclude_object&print_stats')).result?.status; } catch { continue; }
+      if (['complete', 'cancelled', 'error', 'standby'].includes(ex?.print_stats?.state) && Date.now() > bis - 19 * 60_000) return;
+      const bekannt = (ex?.exclude_object?.objects || []).map((o) => String(o.name));
+      if (!bekannt.length) continue;
+      for (const n of namen) { const echt = bekannt.find((b) => b.toLowerCase() === n.toLowerCase()); if (echt) await this.post('/printer/gcode/script?script=' + encodeURIComponent(`EXCLUDE_OBJECT NAME=${echt}`)); }
+      log(`${this.d.id}: ${namen.length} Teil(e) übersprungen`); return;
+    }
   }
   async u1Bild() {
     // Der U1 schreibt camera/monitor.jpg nur, solange jemand zuschaut: alle 20 s wecken
@@ -440,8 +559,8 @@ async function befehlAusfuehren(b) {
   const d = drucker.find((x) => x.d.id === b.drucker);
   try {
     if (!d) throw new Error('Drucker unbekannt');
-    if (!['pause', 'fortsetzen', 'abbrechen', 'licht', 'tempo'].includes(b.befehl)) throw new Error('Unbekannter Befehl');
-    const text = await d.befehl(b); log(`${b.drucker}: ${b.befehl}${b.wert != null ? ' ' + b.wert : ''} ${text}`);
+    if (!['pause', 'fortsetzen', 'abbrechen', 'licht', 'tempo', 'drucken'].includes(b.befehl)) throw new Error('Unbekannter Befehl');
+    const text = await d.befehl(b); log(`${b.drucker}: ${b.befehl}${b.wert != null && typeof b.wert !== 'object' ? ' ' + b.wert : ''} ${text}`);
     befehlErgebnisse.push({ id: b.id, ok: true, text });
   } catch (e) { log(`${b.drucker}: ${b.befehl} fehlgeschlagen: ${e.message}`); befehlErgebnisse.push({ id: b.id, ok: false, text: e.message }); }
   letzterText = ''; // gleich den neuen Stand melden

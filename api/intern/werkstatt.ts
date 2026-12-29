@@ -19,7 +19,9 @@ import { BambuFehler, ROH, anmelden, kontoHolen, lagerZuBambu, mitCode, neuerCod
 const U1URL = 'lf:werkstatt:u1url';
 const FILAMENT = 'lf:live:filament', AUFTRAEGE = 'lf:live:auftraege', JETZT = 'lf:live:filamentJetzt', ANGELEGT = 'lf:bambu:lagerAngelegt';
 const BEFEHLE = 'lf:werkstatt:befehle', BEFEHL_ERG = 'lf:werkstatt:befehlErg';
-const BEFEHLE_OK = new Set(['pause', 'fortsetzen', 'abbrechen', 'licht', 'tempo']);
+const BEFEHLE_OK = new Set(['pause', 'fortsetzen', 'abbrechen', 'licht', 'tempo', 'drucken']);
+const befehlJobKey = (id: string) => `lf:werkstatt:befehlJob:${id}`;
+const BLOB_URL = /^https:\/\/[\w.-]+\.blob\.vercel-storage\.com\/drucke\//;
 const U1_STANDARD = { url: 'http://192.168.178.164', zeit: 'standard-2026-12-25' }; // IP des Snapmaker U1 im Heimnetz
 type Befehl = { id: string; drucker: string; befehl: string; wert?: unknown; angelegt: string; ablauf: string };
 const ZUSTAENDE = new Set(['frei', 'druckt', 'pause', 'fertig', 'fehler', 'offline', 'vorbereitung']);
@@ -204,8 +206,8 @@ async function uebergaenge(r: NonNullable<ReturnType<typeof db>>, alt: Live[], n
   for (const d of gestartet) {
     if (jobs.some((j) => j.status === 'druckt' && j.drucker === d.id)) continue;
     const st = stamm(d.datei);
-    const wartend = jobs.filter((j) => j.status === 'wartend' || j.status === 'geplant');
-    const treffer = wartend.find((j) => st && (stamm(j.datei?.name) === st || stamm(j.name) === st || stamm(j.dateiname) === st))
+    const wartend = jobs.filter((j) => j.status === 'wartend' || j.status === 'geplant' || j.status === 'gesendet');
+    const treffer = wartend.find((j) => j.status === 'gesendet' && j.drucker === d.id) || wartend.find((j) => st && (stamm(j.datei?.name) === st || stamm(j.name) === st || stamm(j.dateiname) === st))
       || (wartend.filter((j) => j.drucker === d.id && j.status === 'wartend').length === 1 ? wartend.find((j) => j.drucker === d.id && j.status === 'wartend') : undefined);
     if (treffer) {
       let schnappschuss: Record<string, number> | undefined;
@@ -236,7 +238,9 @@ async function uebergaenge(r: NonNullable<ReturnType<typeof db>>, alt: Live[], n
     if (d.zustand !== 'fertig') { await speichern(r, 'drucke', id, { ...rest, status: 'abgebrochen', beendet: jetzt, automatisch: true }); continue; }
     const posten = postenFuer(job, vorher(d.id)?.ams || []);
     const abzug = posten.length ? await abziehen(r, d.id, posten, rest.schnappschuss as Record<string, number> | undefined, id) : [];
-    await speichern(r, 'drucke', id, { ...rest, status: 'fertig', fertig: jetzt, automatisch: true, abzug });
+    // Geplante Drucke mit Teileliste: erst nach der Prüfung („Hat alles geklappt?“) erledigt
+    const pruefen = rest.quelle === 'plan' && Array.isArray(rest.objekte) && rest.objekte.length > 0;
+    await speichern(r, 'drucke', id, { ...rest, status: pruefen ? 'pruefen' : 'fertig', fertig: jetzt, automatisch: true, abzug });
   }
 }
 
@@ -283,6 +287,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       const alt = (await r.get<Record<string, unknown>[]>(BEFEHL_ERG)) || [];
       const neuErg = (b.befehle as Record<string, unknown>[]).slice(0, 20).map((x) => ({ id: clip(x.id, 40), ok: x.ok === true, text: clip(x.text, 240), zeit: new Date().toISOString() }));
       await r.set(BEFEHL_ERG, [...alt, ...neuErg].slice(-30), { ex: 3600 });
+      // Druckstart fehlgeschlagen: Auftrag zurück in die Planung
+      for (const e of neuErg) {
+        const jobId = await r.get<string>(befehlJobKey(e.id)); if (!jobId) continue;
+        await r.del(befehlJobKey(e.id));
+        const job = await holen<Job>(r, 'drucke', jobId);
+        if (job && job.status === 'gesendet') await speichern(r, 'drucke', jobId, e.ok ? { ...job, startText: e.text } : { ...job, status: 'geplant', fehler: e.text || 'Start fehlgeschlagen', gesendet: undefined });
+      }
     }
     const sb = b.suche as Record<string, unknown> | undefined;
     const suche = sb && typeof sb === 'object' ? { stand: clip(sb.stand, 20), zeit: clip(sb.zeit, 30), netze: Array.isArray(sb.netze) ? sb.netze.slice(0, 6).map((n) => clip(n, 20)) : [], text: clip(sb.text, 200) } : undefined;
@@ -329,10 +340,57 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         if (!live.version || !neuerAls(live.version, '2.2.99')) return res.status(409).json({ error: 'Die Druckerbrücke braucht dafür Version 2.3. Sie aktualisiert sich stündlich selbst.' });
         if (!live.zeit || Date.now() - Date.parse(live.zeit) > 120_000) return res.status(409).json({ error: 'Die Druckerbrücke meldet sich gerade nicht.' });
         const wert = (b as { wert?: unknown }).wert;
+        if (befehl === 'drucken') {
+          if (!neuerAls(live.version, '2.3.99')) return res.status(409).json({ error: 'Zum Starten braucht die Druckerbrücke Version 2.4. Sie aktualisiert sich stündlich selbst.' });
+          if (!(d.steuerung as string[] | undefined)?.includes('drucken')) return res.status(409).json({ error: 'Dieser Drucker kann noch keine Dateien vom CRM annehmen.' });
+          if (!['frei', 'fertig'].includes(d.zustand)) return res.status(409).json({ error: d.zustand === 'offline' ? 'Der Drucker ist offline.' : 'Der Drucker ist gerade beschäftigt.' });
+          const jobId = clip((wert as { job?: unknown } | undefined)?.job, 60);
+          const job = jobId ? await holen<Job>(r, 'drucke', jobId) : null;
+          if (!job) return res.status(404).json({ error: 'Druckauftrag nicht gefunden' });
+          if (!['geplant', 'abgebrochen'].includes(String(job.status))) return res.status(409).json({ error: 'Dieser Druck läuft schon oder ist erledigt.' });
+          const datei = job.datei as { url?: string; name?: string; typ?: string } | undefined;
+          if (!datei?.url || !BLOB_URL.test(datei.url)) return res.status(400).json({ error: 'Zu diesem Druck gibt es keine Datei.' });
+          const bambu = typeof d.seriennummer === 'string' || /^A\d|^[B-D]\d/.test(String(d.ams?.[0]?.slot || '')) || String(d.modell || '').toLowerCase().includes('bambu');
+          if (bambu && datei.typ !== '3mf') return res.status(400).json({ error: 'Bambu-Drucker brauchen die gesliced 3MF (in Bambu Studio „Druckplatte exportieren“).' });
+          if (!bambu && datei.typ !== 'gcode') return res.status(400).json({ error: 'Der Snapmaker braucht eine G-Code-Datei.' });
+          // AMS-Fächer nach Material und Farbe zuordnen (Bambu)
+          let amsMapping: number[] = []; const zuordnung: string[] = [];
+          if (bambu) {
+            const faecher = (d.ams || []).filter((s) => s.typ && /^[A-D][1-4]$|^Ext$/.test(String(s.slot)));
+            const fil = (Array.isArray(job.filamente) ? job.filamente : []) as { idx?: number; typ?: string; farbe?: string; gramm?: number }[];
+            if (faecher.length && fil.length) {
+              amsMapping = Array.from({ length: Math.max(...fil.map((f) => Number(f.idx) || 1)) }, () => -1);
+              for (const f of fil) {
+                const passend = faecher.filter((s) => matTyp(s.typ) === matTyp(f.typ)).sort((a, c) => abstand(a.farbe, f.farbe) - abstand(c.farbe, f.farbe));
+                const s = passend[0];
+                if (!s) return res.status(409).json({ error: `In ${drucker} ist kein ${matTyp(f.typ)} eingelegt (gebraucht: ${f.typ || 'Filament'}${f.farbe ? ` ${f.farbe}` : ''}).` });
+                const slot = String(s.slot);
+                amsMapping[(Number(f.idx) || 1) - 1] = slot === 'Ext' ? 254 : (slot.charCodeAt(0) - 65) * 4 + Number(slot[1]) - 1;
+                zuordnung.push(`${f.typ || 'Filament'} → ${slot}${abstand(s.farbe, f.farbe) > 120 ? ' (Farbe weicht ab)' : ''}`);
+              }
+            }
+          }
+          const eintrag: Befehl = { id: 'bf' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), drucker, befehl, angelegt: new Date().toISOString(), ablauf: new Date(Date.now() + 120_000).toISOString(),
+            wert: { url: datei.url, name: String(job.name || datei.name || 'druck'), titel: String(job.name || ''), platte: Number(job.platte) || 1, amsMapping, skip: Array.isArray(job.skip) ? job.skip : [] } };
+          const liste = ((await r.get<Befehl[]>(BEFEHLE)) || []).filter((x) => Date.parse(x.ablauf) > Date.now());
+          await r.set(BEFEHLE, [...liste, eintrag].slice(-20), { ex: 300 });
+          await r.set(befehlJobKey(eintrag.id), jobId, { ex: 3600 });
+          const { id: _i, ...rest } = job;
+          await speichern(r, 'drucke', jobId, { ...rest, status: 'gesendet', drucker, gesendet: new Date().toISOString(), fehler: '', zuordnung });
+          await r.set(ZUSCHAUER, 1, { ex: 120 });
+          return res.json({ ok: true, id: eintrag.id, zuordnung });
+        }
         const eintrag: Befehl = { id: 'bf' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), drucker, befehl, wert: befehl === 'licht' ? wert === true : befehl === 'tempo' ? Math.min(4, Math.max(1, Math.round(Number(wert) || 2))) : undefined, angelegt: new Date().toISOString(), ablauf: new Date(Date.now() + 90_000).toISOString() };
         const liste = ((await r.get<Befehl[]>(BEFEHLE)) || []).filter((x) => Date.parse(x.ablauf) > Date.now());
         await r.set(BEFEHLE, [...liste, eintrag].slice(-20), { ex: 300 });
         return res.json({ ok: true, id: eintrag.id });
+      }
+      if (b.aktion === 'dateiLoeschen') {
+        const url = clip(b.url, 400);
+        if (!BLOB_URL.test(url)) return res.status(400).json({ error: 'Ungültige Datei' });
+        const benutzt = (await alle<Job>(r, 'drucke')).some((j) => (j.datei as { url?: string } | undefined)?.url === url);
+        if (!benutzt && process.env.BLOB_READ_WRITE_TOKEN) { try { const { del } = await import('@vercel/blob'); await del(url); } catch (e) { console.error('Blob löschen', e instanceof Error ? e.message : e); } }
+        return res.json({ ok: true, geloescht: !benutzt });
       }
       if (b.aktion === 'snapmakerAdresse') {
         let url = clip(b.url, 80).trim(); if (url && !/^https?:\/\//i.test(url)) url = 'http://' + url;
