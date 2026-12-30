@@ -7,12 +7,12 @@ QUELLE=https://www.layer-form.de/werkstatt-bruecke
 [ "$(id -u)" -eq 0 ] || { echo "Bitte mit sudo starten."; exit 1; }
 [ -f "$ZIEL/config.json" ] || { echo "Keine installierte Brücke unter $ZIEL gefunden. Bitte zuerst mit einrichten.sh installieren."; exit 1; }
 echo "Lade die neue Brücke …"
-curl -fsSL "$QUELLE/bruecke.mjs" -o "$ZIEL/bruecke.mjs.neu"
+curl -fsSL "$QUELLE/bruecke.mjs" -o "$ZIEL/bruecke.neu.mjs"
 SOLL=$(curl -fsSL "$QUELLE/version.json" | sed -n 's/.*"sha256": *"\([0-9a-f]*\)".*/\1/p')
-IST=$(sha256sum "$ZIEL/bruecke.mjs.neu" | cut -d' ' -f1)
-[ -n "$SOLL" ] && [ "$SOLL" = "$IST" ] || { rm -f "$ZIEL/bruecke.mjs.neu"; echo "Prüfsumme stimmt nicht, abgebrochen."; exit 1; }
-node --check "$ZIEL/bruecke.mjs.neu"
-mv "$ZIEL/bruecke.mjs.neu" "$ZIEL/bruecke.mjs"
+IST=$(sha256sum "$ZIEL/bruecke.neu.mjs" | cut -d' ' -f1)
+[ -n "$SOLL" ] && [ "$SOLL" = "$IST" ] || { rm -f "$ZIEL/bruecke.neu.mjs"; echo "Prüfsumme stimmt nicht, abgebrochen."; exit 1; }
+node --check "$ZIEL/bruecke.neu.mjs"
+mv "$ZIEL/bruecke.neu.mjs" "$ZIEL/bruecke.mjs"
 chown -R lfbruecke:lfbruecke "$ZIEL"
 systemctl restart layerform-bruecke
 echo "Brücke aktualisiert: $(grep -o "VERSION = '[0-9.]*'" "$ZIEL/bruecke.mjs" | cut -d"'" -f2)"

@@ -23,7 +23,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import mqtt from 'mqtt';
 
-const VERSION = '2.4.1';
+const VERSION = '2.4.2';
 const EINMAL = process.argv.includes('--einmal');
 const DIR = new URL('./', import.meta.url);
 const CONFIG = new URL('./config.json', DIR);
@@ -519,7 +519,7 @@ async function updatePruefen() {
     if (!v?.version || !neuer(v.version, VERSION) || !/^[0-9a-f]{64}$/.test(v.sha256 || '')) return;
     const code = Buffer.from(await (await fetch(`${CRM}/werkstatt-bruecke/bruecke.mjs`, { cache: 'no-store', signal: AbortSignal.timeout(30000) })).arrayBuffer());
     if (crypto.createHash('sha256').update(code).digest('hex') !== v.sha256) { log('Update: Prüfsumme stimmt nicht, übersprungen'); return; }
-    const neu = new URL('./bruecke.mjs.neu', DIR);
+    const neu = new URL('./bruecke.neu.mjs', DIR);
     fs.writeFileSync(neu, code);
     const check = spawnSync(process.execPath, ['--check', fileURLToPath(neu)]);
     if (check.status !== 0) { fs.rmSync(neu, { force: true }); log('Update: neue Version fehlerhaft, übersprungen'); return; }
