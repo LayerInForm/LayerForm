@@ -26,4 +26,4 @@ cd "$ZIEL" && sudo -u lfbruecke node bruecke.mjs --anmelden </dev/tty
 chmod 600 "$ZIEL/cloud.json" 2>/dev/null || true
 systemctl restart layerform-bruecke
 echo
-echo "Fertig. Das CRM zeigt dein Filament unter Werkstatt → Filament (dauert bis zu einer Minute)."
+echo "Fertig. Das CRM zeigt dein Filament unter Drucker → Filament (dauert bis zu einer Minute)."
