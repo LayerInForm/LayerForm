@@ -152,7 +152,7 @@ function u1Block(L, z) {
   return `<section class="dr-block">
     <h3>Netzwerk</h3>
     ${grund ? `<p class="note">${esc(grund)}</p>` : ''}
-    <form class="dr-ip" id="drU1Form"><label class="fld">IP-Adresse des U1<input name="url" inputmode="decimal" autocomplete="off" placeholder="z. B. 192.168.178.164" value="${esc(String(W.live.snapmakerUrl || '').replace(/^https?:\/\//, ''))}"></label><button class="btn ghost sm">Speichern</button></form>
+    <form class="dr-ip" id="drU1Form"><label class="fld">IP-Adresse des U1<input name="url" inputmode="decimal" autocomplete="off" placeholder="z. B. 192.168.178.164:7125" value="${esc(String(W.live.snapmakerUrl || '').replace(/^https?:\/\//, ''))}"></label><button class="btn ghost sm">Speichern</button></form>
   </section>`;
 }
 

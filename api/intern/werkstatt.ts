@@ -22,7 +22,7 @@ const BEFEHLE = 'lf:werkstatt:befehle', BEFEHL_ERG = 'lf:werkstatt:befehlErg';
 const BEFEHLE_OK = new Set(['pause', 'fortsetzen', 'abbrechen', 'licht', 'tempo', 'drucken']);
 const befehlJobKey = (id: string) => `lf:werkstatt:befehlJob:${id}`;
 const BLOB_URL = /^https:\/\/[\w.-]+\.blob\.vercel-storage\.com\/drucke\//;
-const U1_STANDARD = { url: 'http://192.168.178.164', zeit: 'standard-2026-12-25' }; // IP des Snapmaker U1 im Heimnetz
+const U1_STANDARD = { url: 'http://192.168.178.164:7125', zeit: 'standard-2026-12-30' }; // IP des Snapmaker U1 im Heimnetz
 type Befehl = { id: string; drucker: string; befehl: string; wert?: unknown; angelegt: string; ablauf: string };
 const ZUSTAENDE = new Set(['frei', 'druckt', 'pause', 'fertig', 'fehler', 'offline', 'vorbereitung']);
 

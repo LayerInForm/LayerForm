@@ -23,7 +23,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import mqtt from 'mqtt';
 
-const VERSION = '2.4.0';
+const VERSION = '2.4.1';
 const EINMAL = process.argv.includes('--einmal');
 const DIR = new URL('./', import.meta.url);
 const CONFIG = new URL('./config.json', DIR);
@@ -293,9 +293,15 @@ function wsAufruf(basis, methode, params) {
 }
 const istJpeg = (b) => b.length > 4 && b[0] === 0xff && b[1] === 0xd8 && b[b.length - 2] === 0xff && b[b.length - 1] === 0xd9;
 
+/** Moonraker hört standardmäßig auf Port 7125. Ohne Portangabe wird zuerst 7125, dann Port 80 (Weboberfläche) probiert. */
+function moonrakerKandidaten(url) {
+  const u = String(url || '').trim().replace(/\/+$/, ''); if (!u) return [];
+  const mitSchema = /^https?:\/\//i.test(u) ? u : 'http://' + u;
+  return /^https?:\/\/[^/]+:\d+$/i.test(mitSchema) ? [mitSchema] : [mitSchema + ':7125', mitSchema];
+}
 class Moonraker {
-  constructor(d) { this.d = d; this.basis = String(d.url || '').replace(/\/+$/, ''); this.letzterStatus = null; this.meta = {}; this.kameraUrl = null; this.objekte = null; this.u1 = false; this.geweckt = 0; this.offlineSeit = 0; this.u1Kamera = null; }
-  setzeUrl(url) { this.basis = String(url).replace(/\/+$/, ''); this.objekte = null; this.kameraUrl = null; this.offlineSeit = 0; this.u1Kamera = null; this.geweckt = 0; }
+  constructor(d) { this.d = d; this.letzterStatus = null; this.meta = {}; this.u1 = false; this.setzeUrl(d.url || ''); }
+  setzeUrl(url) { this.kandidaten = moonrakerKandidaten(url); this.kIdx = 0; this.basis = this.kandidaten[0] || ''; this.objekte = null; this.kameraUrl = null; this.offlineSeit = 0; this.u1Kamera = null; this.geweckt = 0; this.fehlerGemeldet = false; }
   async holen(pfad, art = 'json') {
     const r = await fetch(this.basis + pfad, { headers: this.d.apiKey ? { 'X-Api-Key': this.d.apiKey } : {}, signal: AbortSignal.timeout(8000) });
     if (!r.ok) throw new Error(`HTTP ${r.status}`);
@@ -356,7 +362,11 @@ class Moonraker {
   }
   offline(e) {
     this.objekte = null; if (!this.offlineSeit) this.offlineSeit = Date.now();
-    this.letzterStatus = { id: this.d.id, name: this.d.id, modell: this.d.modell || 'Snapmaker U1', online: false, zustand: 'offline', fehler: this.basis ? `Nicht erreichbar unter ${this.basis.replace(/^https?:\/\//, '')} (${e.message})` : 'Keine Adresse, wird im Netz gesucht', ams: [], kamera: false };
+    const versucht = this.kandidaten?.length > 1 ? this.kandidaten.map((k) => k.replace(/^https?:\/\//, '')).join(' und ') : this.basis.replace(/^https?:\/\//, '');
+    const grund = /401|403/.test(String(e.message)) ? 'der Drucker verlangt eine Anmeldung (API-Schlüssel)' : e.message;
+    this.letzterStatus = { id: this.d.id, name: this.d.id, modell: this.d.modell || 'Snapmaker U1', online: false, zustand: 'offline', fehler: this.basis ? `Nicht erreichbar unter ${versucht} (${grund})` : 'Keine Adresse, wird im Netz gesucht', ams: [], kamera: false };
+    // Nächsten Port probieren (7125 ↔ 80)
+    if (this.kandidaten?.length > 1) { this.kIdx = (this.kIdx + 1) % this.kandidaten.length; this.basis = this.kandidaten[this.kIdx]; this.kameraUrl = null; this.u1Kamera = null; }
     if (!this.fehlerGemeldet) { log(`${this.d.id}: ${e.message}`); this.fehlerGemeldet = true; }
   }
   status() { return this.letzterStatus || { id: this.d.id, name: this.d.id, online: false, zustand: 'offline', ams: [] }; }
