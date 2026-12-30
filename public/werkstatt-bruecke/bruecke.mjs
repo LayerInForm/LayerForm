@@ -23,7 +23,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import mqtt from 'mqtt';
 
-const VERSION = '2.4.2';
+const VERSION = '2.4.3';
 const EINMAL = process.argv.includes('--einmal');
 const DIR = new URL('./', import.meta.url);
 const CONFIG = new URL('./config.json', DIR);
@@ -299,6 +299,13 @@ function moonrakerKandidaten(url) {
   const mitSchema = /^https?:\/\//i.test(u) ? u : 'http://' + u;
   return /^https?:\/\/[^/]+:\d+$/i.test(mitSchema) ? [mitSchema] : [mitSchema + ':7125', mitSchema];
 }
+/** Klipper: LED (color_data) oder Schaltausgang (value) an? */
+function lichtAn(o) {
+  if (!o) return null;
+  if (Array.isArray(o.color_data)) return o.color_data.some((c) => Array.isArray(c) && c.some((x) => Number(x) > 0.01));
+  if (o.value != null) return Number(o.value) > 0.01;
+  return null;
+}
 class Moonraker {
   constructor(d) { this.d = d; this.letzterStatus = null; this.meta = {}; this.u1 = false; this.setzeUrl(d.url || ''); }
   setzeUrl(url) { this.kandidaten = moonrakerKandidaten(url); this.kIdx = 0; this.basis = this.kandidaten[0] || ''; this.objekte = null; this.kameraUrl = null; this.offlineSeit = 0; this.u1Kamera = null; this.geweckt = 0; this.fehlerGemeldet = false; }
@@ -313,6 +320,11 @@ class Moonraker {
     const gewuenscht = ['print_stats', 'virtual_sdcard', 'display_status', 'heater_bed', 'toolhead', 'gcode_move', ...EXTRUDER, 'filament_detect', ...[0, 1, 2, 3].map((i) => `filament_motion_sensor e${i}_filament`)];
     this.objekte = gewuenscht.filter((o) => liste.includes(o));
     if (!this.objekte.length) this.objekte = ['print_stats', 'virtual_sdcard', 'extruder', 'heater_bed'];
+    // Bauteillüfter und Beleuchtung, soweit der Drucker sie hat
+    if (liste.includes('fan')) this.objekte.push('fan');
+    const lichtTest = /light|licht|lamp|cavity|chamber|beleucht|case|led/i;
+    this.licht = liste.filter((o) => /^(led|neopixel|dotstar|pca9533|pca9632) /.test(o) && lichtTest.test(o)).concat(liste.filter((o) => /^output_pin /.test(o) && /light|licht|lamp|cavity|chamber|beleucht|case_led|led/i.test(o)))[0] || null;
+    if (this.licht) this.objekte.push(this.licht);
   }
   faecher(st) {
     if (!this.u1 && !st.extruder1) return [];
@@ -354,7 +366,9 @@ class Moonraker {
         tempoProzent: st.gcode_move?.speed_factor != null ? Math.round(Number(st.gcode_move.speed_factor) * 100) : null,
         gewicht: ps.filename && this.meta[ps.filename] ? Number(this.meta[ps.filename].filament_weight_total) || null : null,
         gewichte: ps.filename && Array.isArray(this.meta[ps.filename]?.filament_weights) ? this.meta[ps.filename].filament_weights.map(Number) : null,
-        steuerung: ['pause', 'fortsetzen', 'abbrechen', 'tempo', 'drucken'],
+        luefter: st.fan?.speed != null ? Math.round(Number(st.fan.speed) * 100) : null,
+        licht: this.licht ? lichtAn(st[this.licht]) : null,
+        steuerung: ['pause', 'fortsetzen', 'abbrechen', 'tempo', 'drucken', ...(this.licht ? ['licht'] : [])],
       };
       this.offlineSeit = 0;
     } catch (e) { this.offline(e); return; }
@@ -377,6 +391,13 @@ class Moonraker {
   async befehl(b) {
     if (!this.basis) throw new Error('Keine Adresse');
     if (b.befehl === 'drucken') return this.drucken(b.wert || {});
+    if (b.befehl === 'licht') {
+      if (!this.licht) throw new Error('Dieser Drucker hat keine steuerbare Beleuchtung');
+      const [art, ...rest] = this.licht.split(' '); const name = rest.join(' ');
+      const v = b.wert ? 1 : 0;
+      const g = art === 'output_pin' ? `SET_PIN PIN=${name} VALUE=${v}` : /cavity/i.test(name) ? `SET_LED LED=${name} WHITE=${v}` : `SET_LED LED=${name} RED=${v} GREEN=${v} BLUE=${v} WHITE=${v}`;
+      await this.post('/printer/gcode/script?script=' + encodeURIComponent(g)); return 'ausgeführt';
+    }
     if (b.befehl === 'pause') await this.post('/printer/print/pause');
     else if (b.befehl === 'fortsetzen') await this.post('/printer/print/resume');
     else if (b.befehl === 'abbrechen') await this.post('/printer/print/cancel');
