@@ -84,6 +84,7 @@ function karte(d) {
           ${L?.schicht != null && L?.schichten ? `<p class="num klein">Schicht ${L.schicht} von ${L.schichten}</p>` : ''}
         </div>` : `<p class="dr-ruhe">${z === 'offline' ? 'Nicht erreichbar' : z === 'fehler' ? 'Fehler am Drucker' : 'Kein Druck aktiv'}</p>`}
         ${L?.fehler ? `<p class="dr-fehler">${esc(L.fehler)}</p>` : ''}
+        ${!L && W.live.zeit ? `<p class="dr-fehler">${verbunden() ? `Die Druckerbrücke (Version ${esc(W.live.version || 'unbekannt')}) meldet diesen Drucker gar nicht.${versionZahl(W.live.version) < 20401 ? ' Sie ist noch nicht auf dem neuesten Stand (2.4.1) und holt sich das Update stündlich selbst.' : ''}` : 'Die Druckerbrücke meldet sich gerade nicht.'}</p>` : ''}
         ${naechsterHtml(d, L, z)}
         ${offen ? steuerung(d, L, z) + werte(L, z) : L?.ams?.length ? `<ul class="dr-faecher">${L.ams.map((s) => fach(d.id, s, false)).join('')}</ul>` : ''}
       </div>
