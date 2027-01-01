@@ -5,6 +5,9 @@ Schlüssel: LF_JARVIS_SCHLUESSEL in ~/.jarvis/crm.env (im CRM unter Menü → Sp
 
   lf ueberblick                      Was steht an? (Anfragen, Aufgaben, Aufträge, Rechnungen, Druckplan)
   lf drucker                         Status der vier Drucker
+  lf filamente                       Eingelegte Filamente und Spulen im Regal
+  lf druckplan [--tag YYYY-MM-DD]    Was noch gedruckt werden muss, mit Filament-Check
+  lf passt TYP [FARBE]               Wo ist z. B. PETG weiß eingelegt?
   lf suche TEXT                      Auftrag finden (Name, Firma, Anliegen)
   lf auftrag ID                      Details zu einem Auftrag
   lf vorlagen                        E-Mail-Vorlagen
@@ -77,10 +80,18 @@ def main():
     x = s.add_parser('aufgabe'); x.add_argument('titel', nargs='+'); x.add_argument('--in-tagen', type=int); x.add_argument('--auftrag')
     x = s.add_parser('notiz'); x.add_argument('id'); x.add_argument('text', nargs='+')
     x = s.add_parser('stopp'); x.add_argument('id')
+    s.add_parser('filamente')
+    x = s.add_parser('druckplan'); x.add_argument('--tag')
+    x = s.add_parser('passt'); x.add_argument('typ'); x.add_argument('farbe', nargs='?', default='')
     a = p.parse_args()
     c = a.cmd
     if c == 'ueberblick':
         j = anfrage('GET', {'was': 'ueberblick'}); print(j.get('text', '')); print('Drucker: ' + j.get('drucker', ''))
+    elif c in ('filamente', 'druckplan', 'passt'):
+        p = {'was': c}
+        if c == 'druckplan' and a.tag: p['tag'] = a.tag
+        if c == 'passt': p.update(typ=a.typ, farbe=a.farbe)
+        zeig(anfrage('GET', p))
     elif c == 'drucker':
         print(anfrage('GET', {'was': 'drucker'}).get('text', ''))
     elif c in ('vorlagen', 'aufgaben', 'geplant'):

@@ -4,6 +4,7 @@ import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { db, fail, requireAuth, sameOrigin } from '../_lib/intern.js';
 import { alle, holen, speichern } from '../_lib/crm.js';
 import { BambuFehler, ROH, anmelden, kontoHolen, lagerZuBambu, mitCode, neuerCode, spuleSetzen, spulenHolen, type LagerSpule, type RohSpule } from '../_lib/bambu.js';
+import { abstand, matTyp } from '../_lib/filament.js';
 
 /**
  * Live-Werkstatt.
@@ -70,9 +71,6 @@ function spuleBereinigen(s: Record<string, unknown>) {
   };
 }
 
-const rgb = (h: string | undefined) => { const m = /^#?([0-9a-f]{6})/i.exec(h || ''); if (!m) return null; const v = parseInt(m[1], 16); return [v >> 16 & 255, v >> 8 & 255, v & 255]; };
-const abstand = (a?: string, b?: string) => { const x = rgb(a), y = rgb(b); return x && y ? Math.hypot(x[0] - y[0], x[1] - y[1], x[2] - y[2]) : 999; };
-const matTyp = (m: unknown) => { const u = String(m || '').toUpperCase(); return u.includes('TPU') ? 'TPU' : u.includes('PETG') ? 'PETG' : u.includes('ABS') ? 'ABS' : u.includes('ASA') ? 'ASA' : u.includes('PLA') ? 'PLA' : 'Sonstige'; };
 const stamm = (s: unknown) => String(s || '').toLowerCase().replace(/\.(gcode\.)?3mf$|\.gcode$/i, '').replace(/^.*[\\/]/, '').replace(/^lf[\s_-]+/, '').replace(/[_\s-]*plate[_\s-]*\d+$/, '').replace(/[^a-z0-9äöüß]+/g, '');
 
 /** Wie viel Gramm von welchem AMS-Fach? */

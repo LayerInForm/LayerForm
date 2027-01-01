@@ -7,13 +7,15 @@ import { LIVE } from '../_lib/live.js';
 import { fuellen, offeneStellen, vorlagenLaden } from '../_lib/vorlagen.js';
 import { GEPLANT, type Geplant } from '../_lib/geplant.js';
 import { kundenMailSenden, MAIL, MailFehler } from '../_lib/kundenmail.js';
+import { abstand, farbeGleich, farbHex, farbName, matTyp } from '../_lib/filament.js';
 
 /**
  * Sprachassistent „Jarvis“ (Echo Dot → Home Assistant → Jarvis-Brücke → Claude) greift hierüber aufs CRM zu.
  * Anmeldung: "Authorization: Bearer lfj_…" (Schlüssel im CRM unter Menü → Sprachassistent erzeugen; gespeichert wird nur der Hash).
  * Das CRM selbst (Sitzung) darf dieselben Aufrufe nutzen, z. B. für die Liste geplanter Mails.
  *
- * GET  ?was=ueberblick | suche&q= | auftrag&id= | vorlagen | drucker | aufgaben | geplant
+ * GET  ?was=ueberblick | suche&q= | auftrag&id= | vorlagen | drucker | aufgaben | geplant | filamente | druckplan[&tag=] | passt&typ=&farbe=
+ *      | werkzeuge (Werkzeugliste für die Jarvis-Brücke: neue Abfragen kommen so ohne Update der Brücke dazu)
  * POST aktion: mail (Entwurf, muss bestätigt werden) | bestaetigen | verwerfen | status | aufgabe | notiz | geplantLoeschen
  *      Sitzung: schluesselNeu | schluesselLoeschen | schluesselStatus
  * Mails an Kunden gehen nie ohne Bestätigung raus: "mail" legt einen Entwurf für 5 Minuten ab, erst "bestaetigen" sendet oder plant ihn.
@@ -122,6 +124,122 @@ async function auftragInfo(r: Redis, id: string) {
   };
 }
 
+/* ---------------- Filamente & Druckplan ---------------- */
+const FILAMENT = 'lf:live:filament';
+type Fach = { slot: string; typ?: string; farbe?: string; rest?: number | null; aktiv?: boolean; name?: string };
+type LiveDrucker = { id: string; name?: string; modell?: string; zustand?: string; seriennummer?: string; ams?: Fach[] };
+type Spule = { typ?: string; name?: string; hersteller?: string; farbe?: string; rest?: number | null; imDrucker?: boolean; leer?: boolean; drucker?: string; slot?: string };
+type PlanJob = { id: string; quelle?: string; status?: string; name?: string; tag?: string; drucker?: string; auftragId?: string; auftragName?: string; dauerMin?: number; gramm?: number;
+  filamente?: { idx?: number; typ?: string; farbe?: string; gramm?: number }[]; datei?: { typ?: string }; fehler?: string; reihenfolge?: number; angelegt?: string; skip?: unknown[]; objekte?: unknown[] };
+
+const dauerText = (min?: number | null) => { const m = Math.round(Number(min) || 0); if (!m) return ''; return m >= 60 ? `${Math.floor(m / 60)} Stunden${m % 60 ? ` ${m % 60} Minuten` : ''}` : `${m} Minuten`; };
+const fachName = (slot: string) => (slot === 'Ext' ? 'extern' : slot);
+const eingelegt = (d: LiveDrucker) => (d.ams || []).filter((f) => f.typ && !/^(unbekannt|leer|empty)$/i.test(f.typ));
+const istBambu = (d: LiveDrucker) => Boolean(d.seriennummer) || (d.ams || []).some((f) => /^([A-D]\d|Ext)$/.test(f.slot)) || /bambu|p1s|p1p|x1|a1/i.test(String(d.modell || ''));
+const fachText = (f: Fach) => `${fachName(f.slot)} ${f.typ}${farbName(f.farbe) ? ` ${farbName(f.farbe)}` : ''}${f.rest != null && f.rest >= 0 ? ` (${Math.round(f.rest)} Prozent)` : ''}`;
+const filText = (f: { typ?: string; farbe?: string }) => `${matTyp(f.typ) === 'Sonstige' ? f.typ || 'Filament' : matTyp(f.typ)}${farbName(f.farbe) ? ` ${farbName(f.farbe)}` : ''}`;
+const tagWort = (tag?: string) => { if (!tag) return 'ohne Tag'; const h = tagIso(); if (tag < h) return `vom ${datum(tag)}, überfällig`; if (tag === h) return 'heute'; if (tag === tagIso(1)) return 'morgen'; if (tag === tagIso(2)) return 'übermorgen'; return `am ${datum(tag)}`; };
+
+/** Passt das Filament eines Drucks auf einen Drucker? Pro Filament das beste Fach. */
+function pruefeDrucker(job: PlanJob, d: LiveDrucker) {
+  const gcode = job.datei?.typ === 'gcode';
+  if (gcode === istBambu(d)) return { stand: 'nein' as const, fehlt: [], abweichend: [], text: gcode ? 'G-Code geht nur auf den Snapmaker' : '3MF geht nur auf die Bambu-Drucker' };
+  const fil = (job.filamente || []).filter((f) => f.typ || f.farbe);
+  const faecher = eingelegt(d);
+  const fehlt: string[] = [], abweichend: string[] = [], faecherText: string[] = [];
+  for (const f of fil) {
+    const passend = faecher.filter((x) => matTyp(x.typ) === matTyp(f.typ)).sort((a, b) => abstand(a.farbe, f.farbe) - abstand(b.farbe, f.farbe));
+    const s = passend[0];
+    if (!s) { fehlt.push(filText(f)); continue; }
+    if (f.farbe && !farbeGleich(s.farbe, f.farbe)) abweichend.push(`${filText(f)} (eingelegt ist ${fachText(s)})`);
+    else faecherText.push(`${filText(f)} in ${fachName(s.slot)}${s.rest != null && s.rest >= 0 && s.rest < 15 ? `, nur noch ${Math.round(s.rest)} Prozent` : ''}`);
+  }
+  const stand = fehlt.length ? 'nein' as const : abweichend.length ? 'farbe' as const : 'ja' as const;
+  return { stand, fehlt, abweichend, text: stand === 'ja' ? (faecherText.length ? faecherText.join(', ') : 'kein Filament angegeben') : [fehlt.length ? `fehlt: ${fehlt.join(', ')}` : '', abweichend.length ? `andere Farbe: ${abweichend.join('; ')}` : ''].filter(Boolean).join('. ') };
+}
+
+async function filamente(r: Redis) {
+  const [live, bestand] = await Promise.all([r.get<{ drucker?: LiveDrucker[]; zeit?: string }>(LIVE), r.get<{ spulen?: Spule[]; stand?: string }>(FILAMENT)]);
+  const drucker = (live?.drucker || []).map((d) => ({ drucker: d.id, zustand: d.zustand, faecher: (d.ams || []).map((f) => ({ fach: f.slot, material: f.typ || 'leer', farbe: farbName(f.farbe), restProzent: f.rest ?? null, aktiv: f.aktiv || false, name: f.name || '' })) }));
+  const regal = (bestand?.spulen || []).filter((s) => !s.imDrucker && !s.leer && !s.drucker);
+  const teile = (live?.drucker || []).map((d) => { const e = eingelegt(d); return `${d.id}: ${e.length ? e.map(fachText).join(', ') : d.zustand === 'offline' ? 'ist offline' : 'nichts eingelegt gemeldet'}`; });
+  const proTyp = new Map<string, number>(); for (const s of regal) proTyp.set(matTyp(s.typ), (proTyp.get(matTyp(s.typ)) || 0) + 1);
+  const regalText = regal.length ? `Im Regal liegen ${regal.length} Spulen: ${[...proTyp].map(([k, n]) => `${n} ${k}`).join(', ')}.` : '';
+  return {
+    text: (teile.length ? teile.join('. ') + '.' : 'Die Druckerbrücke meldet gerade keine Drucker.') + (regalText ? ' ' + regalText : ''),
+    drucker, regal: regal.slice(0, 60).map((s) => ({ material: s.typ, name: s.name || '', hersteller: s.hersteller || '', farbe: farbName(s.farbe), restGramm: s.rest ?? null })),
+    bestandStand: bestand?.stand || null,
+  };
+}
+
+async function passt(r: Redis, typ: string, farbe: string) {
+  const [live, bestand] = await Promise.all([r.get<{ drucker?: LiveDrucker[] }>(LIVE), r.get<{ spulen?: Spule[] }>(FILAMENT)]);
+  const hex = farbHex(farbe); const mt = matTyp(typ);
+  const gleich = (t?: string, f?: string) => matTyp(t) === mt && (!hex || farbeGleich(f, hex));
+  const drin = (live?.drucker || []).flatMap((d) => eingelegt(d).filter((f) => gleich(f.typ, f.farbe)).map((f) => ({ drucker: d.id, fach: fachName(f.slot), restProzent: f.rest ?? null, zustand: d.zustand })));
+  const regal = (bestand?.spulen || []).filter((s) => !s.imDrucker && !s.leer && !s.drucker && gleich(s.typ, s.farbe)).map((s) => ({ name: s.name || s.typ, hersteller: s.hersteller || '', restGramm: s.rest ?? null }));
+  const was = `${mt}${hex ? ` ${farbName(hex)}` : ''}`;
+  const text = drin.length
+    ? `${was} ist eingelegt in ${drin.map((x) => `${x.drucker} Fach ${x.fach}`).join(', ')}.${regal.length ? ` Dazu ${regal.length} Spule${regal.length > 1 ? 'n' : ''} im Regal.` : ''}`
+    : regal.length ? `${was} ist in keinem Drucker eingelegt, aber ${regal.length === 1 ? 'eine Spule liegt' : `${regal.length} Spulen liegen`} im Regal.` : `${was} habe ich weder in einem Drucker noch im Regal gefunden.`;
+  return { text, eingelegt: drin, regal };
+}
+
+async function druckplan(r: Redis, nurTag = '') {
+  const [jobs, kunden, live, bestand] = await Promise.all([alle<PlanJob>(r, 'drucke'), alle<Auftrag>(r, 'kunden'), r.get<{ drucker?: LiveDrucker[] }>(LIVE), r.get<{ spulen?: Spule[] }>(FILAMENT)]);
+  const drucker = live?.drucker || [];
+  const regal = (bestand?.spulen || []).filter((s) => !s.imDrucker && !s.leer && !s.drucker);
+  const imRegal = (txt: string) => regal.some((s) => filText(s) === txt);
+  const offen = jobs.filter((j) => j.quelle === 'plan' && ['geplant', 'abgebrochen', 'gesendet', 'pruefen'].includes(String(j.status)))
+    .sort((a, b) => String(a.tag || '9').localeCompare(String(b.tag || '9')) || (Number(a.reihenfolge) || 0) - (Number(b.reihenfolge) || 0) || String(a.angelegt).localeCompare(String(b.angelegt)));
+  const gefiltert = nurTag ? offen.filter((j) => (j.tag || '') === nurTag || (nurTag === tagIso() && j.tag && j.tag < nurTag)) : offen;
+  let nr = 0;
+  const liste = [...gefiltert.filter((j) => j.status !== 'pruefen'), ...gefiltert.filter((j) => j.status === 'pruefen')].map((j) => {
+    const pruefen = j.status === 'pruefen';
+    const d = drucker.find((x) => x.id === j.drucker);
+    const p = d && !pruefen ? pruefeDrucker(j, d) : null;
+    const alternativ = pruefen ? [] : drucker.filter((x) => x.id !== j.drucker && x.zustand !== 'offline' && pruefeDrucker(j, x).stand === 'ja').map((x) => `${x.id} (${x.zustand || '?'})`);
+    const regalHinweis = p ? p.fehlt.filter(imRegal).map((x) => `${x} liegt im Regal`).join(', ') : '';
+    return {
+      nr: pruefen ? null : ++nr, id: j.id, name: j.name || 'Druck', tag: j.tag || '', wann: tagWort(j.tag), drucker: j.drucker || '', auftrag: j.auftragName || '',
+      status: ({ geplant: 'geplant', abgebrochen: 'abgebrochen, neu starten', gesendet: 'wird gerade gestartet', pruefen: 'fertig, wartet auf Prüfung' } as Record<string, string>)[String(j.status)] || j.status,
+      dauer: dauerText(j.dauerMin), gramm: j.gramm || null, nachdruck: Array.isArray(j.skip) && j.skip.length > 0,
+      filament: (j.filamente || []).map(filText).filter((x, k, a) => a.indexOf(x) === k).join(', '),
+      filamentPasst: pruefen ? '' : p ? p.stand : 'drucker unbekannt', filamentHinweis: pruefen ? '' : p ? p.text + (regalHinweis ? ` (${regalHinweis})` : '') : `${j.drucker || 'Kein Drucker'} meldet sich gerade nicht`, passtAuch: alternativ, fehler: j.fehler || '',
+    };
+  });
+  const eingeplant = new Set(offen.map((j) => j.auftragId).filter(Boolean));
+  const nichtEingeplant = kunden.filter((k) => (k.status === 'bezahlt' || k.status === 'druck') && !eingeplant.has(k.id)).map((k) => ({ id: k.id, name: k.name || '', anliegen: k.anliegen || '', status: STATUS_NAME[String(k.status)] }));
+  const zuDrucken = liste.filter((j) => j.status !== 'fertig, wartet auf Prüfung');
+  const s: string[] = [];
+  if (!zuDrucken.length) s.push(nurTag ? `Für ${tagWort(nurTag)} ist nichts im Druckplan.` : 'Im Druckplan steht gerade nichts.');
+  else {
+    s.push(`${zuDrucken.length === 1 ? 'Ein Druck steht' : `${zuDrucken.length} Drucke stehen`} im Druckplan.`);
+    for (const j of zuDrucken.slice(0, 5)) {
+      const fil = j.filamentPasst === 'ja' ? 'Filament passt' : j.filamentPasst === 'farbe' ? `Achtung, ${j.filamentHinweis}` : j.filamentPasst === 'nein' ? `Achtung, ${j.filamentHinweis}${j.passtAuch.length ? `, passt aber auf ${j.passtAuch.map((x) => x.split(' (')[0]).join(' oder ')}` : ''}` : j.filamentHinweis;
+      s.push(`${j.nr}. ${j.wann}: ${j.name}${j.auftrag && j.auftrag !== j.name ? ` für ${j.auftrag}` : ''} auf ${j.drucker || 'keinem Drucker'}${j.dauer ? `, ${j.dauer}` : ''}${j.nachdruck ? ', Nachdruck' : ''}. ${fil}.`);
+    }
+    if (zuDrucken.length > 5) s.push(`Dazu ${zuDrucken.length - 5} weitere.`);
+  }
+  const pruef = liste.length - zuDrucken.length;
+  if (pruef) s.push(`${pruef === 1 ? 'Ein fertiger Druck wartet' : `${pruef} fertige Drucke warten`} auf deine Prüfung.`);
+  if (nichtEingeplant.length) s.push(`Noch nicht eingeplant: ${nichtEingeplant.slice(0, 4).map((k) => k.name || k.anliegen).join(', ')}.`);
+  return { text: s.join(' '), drucke: liste, nichtEingeplant };
+}
+
+/** Werkzeuge, die die Jarvis-Brücke Claude anbietet (zusätzlich zu ihren eingebauten). Nur Lesezugriffe. */
+const WERKZEUGE = [
+  { name: 'crm_filamente', get: 'filamente', description: 'Welche Filamente (Material, Farbe, Rest in Prozent) in welchem Drucker und AMS-Fach eingelegt sind, plus die Spulen im Regal aus dem Bambu-Filamentmanager.', inputSchema: { type: 'object', properties: {} } },
+  { name: 'crm_druckplan', get: 'druckplan', description: 'Der Druckplan in der geplanten Reihenfolge: Tag, Drucker, Auftrag, Dauer, benötigtes Filament, ob es auf dem geplanten Drucker eingelegt ist und welche Drucker es sonst könnten. Dazu bezahlte Aufträge, die noch nicht eingeplant sind.', inputSchema: { type: 'object', properties: { tag: { type: 'string', description: 'Nur diesen Tag (YYYY-MM-DD), leer für alles Offene' } } } },
+  { name: 'crm_filament_passt', get: 'passt', description: 'Wo ein Material in einer Farbe eingelegt ist (Drucker und Fach) oder ob eine passende Spule im Regal liegt.', inputSchema: { type: 'object', properties: { typ: { type: 'string', description: 'Material, z. B. PLA, PETG, TPU' }, farbe: { type: 'string', description: 'Farbname, z. B. schwarz, weiß, rot' } }, required: ['typ'] } },
+];
+/** Sätze, die die Brücke ohne Claude beantwortet (Python-kompatible Regex, Text ist kleingeschrieben). */
+const SCHNELL = [
+  { muster: '\\b(welche filamente|welches filament|filamentstatus|filament status|filamente status|was ist (alles |gerade )?eingelegt|was ist (alles )?in den druckern( eingelegt)?|was liegt in den druckern|welche farben sind eingelegt)\\b', was: 'filamente' },
+  { muster: '\\b(druckplan|was muss (ich )?(noch )?gedruckt werden|was (muss|soll) ich (als nächstes |heute |noch )?drucken|was steht zum drucken an|was wird als nächstes gedruckt)\\b', was: 'druckplan' },
+];
+const HINWEISE = 'Der Druckplan ist nach Tag und Reihenfolge sortiert, so soll gedruckt werden. Passt das Filament nicht, sag welches fehlt und auf welchem anderen Drucker es passt. Drucke starten kannst du nicht, das macht Benjamin im CRM, wenn die Druckplatte frei ist.';
+
 /* ---------------- Handler ---------------- */
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   res.setHeader('Cache-Control', 'no-store');
@@ -137,6 +255,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       if (was === 'drucker') return res.json({ text: druckerText(await r.get(LIVE)) });
       if (was === 'aufgaben') { const kunden = await alle<Auftrag>(r, 'kunden'); return res.json({ aufgaben: (await alle<{ titel?: string; faellig?: string; erledigt?: boolean; kundeId?: string }>(r, 'aufgaben')).filter((a) => !a.erledigt).sort((x, y) => String(x.faellig || '9').localeCompare(String(y.faellig || '9'))).slice(0, 15).map((a) => ({ titel: a.titel, faellig: a.faellig || '', kunde: kunden.find((k) => k.id === a.kundeId)?.name || '' })) }); }
       if (was === 'geplant') return res.json({ geplant: ((await r.get<Geplant[]>(GEPLANT)) || []).sort((x, y) => x.am.localeCompare(y.am)).map(({ text: _t, ...g }) => g) });
+      if (was === 'filamente') return res.json(await filamente(r));
+      if (was === 'druckplan') return res.json(await druckplan(r, ISO.test(String(req.query.tag || '')) ? String(req.query.tag) : ''));
+      if (was === 'passt') { const typ = clip(req.query.typ, 30); if (!typ) return fail(res, 400, 'bad_request', 'Material fehlt'); return res.json(await passt(r, typ, clip(req.query.farbe, 30))); }
+      if (was === 'werkzeuge') return res.json({ version: 1, werkzeuge: WERKZEUGE, schnell: SCHNELL, hinweise: HINWEISE });
       if (was === 'schluessel' && wer === 'crm') return res.json({ verbunden: Boolean(await r.get(TOKEN)), zuletzt: (await r.get<string>(ZULETZT)) || null });
       return fail(res, 400, 'bad_request', 'Unbekannte Abfrage');
     }
