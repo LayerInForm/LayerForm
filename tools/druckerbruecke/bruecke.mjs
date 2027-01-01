@@ -23,7 +23,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import mqtt from 'mqtt';
 
-const VERSION = '2.4.3';
+const VERSION = '2.4.4';
 const EINMAL = process.argv.includes('--einmal');
 const DIR = new URL('./', import.meta.url);
 const CONFIG = new URL('./config.json', DIR);
@@ -515,6 +515,8 @@ async function snapmakerAutomatisch() {
   const frei = funde.filter((f) => !vergeben.has(f.url));
   if (!frei.length) { suche.stand = 'nicht_gefunden'; suche.text = `Kein Snapmaker in ${suche.netze.join(', ') || 'keinem Netz'} gefunden`; log(`Snapmaker-Suche: ${suche.text}`); return; }
   suche.stand = 'gefunden'; suche.text = frei.map((f) => f.url).join(', ');
+  // Während der Suche kann die Adresse schon aus dem CRM gekommen sein: dann nichts doppelt anlegen
+  if (fehlt && drucker.some((d) => d instanceof Moonraker)) { suche.stand = 'gefunden'; return; }
   if (fehlt) {
     const f = frei[0]; const eintrag = { id: 'Snapmaker U1', typ: 'moonraker', url: f.url, kamera: true };
     if (!f.u1) eintrag.id = 'Klipper-Drucker';
@@ -553,6 +555,8 @@ async function updatePruefen() {
 /* ---------------- Hauptschleife ---------------- */
 if (!EINMAL && (!cfg.geheimnis || cfg.geheimnis.length < 24 || cfg.geheimnis.startsWith('HIER_'))) { console.error('config.json: "geheimnis" fehlt.'); process.exit(1); }
 
+// Doppelte Einträge (gleiche ID) aus älteren Versionen entfernen
+{ const ids = new Set(); const vorher = (cfg.drucker || []).length; cfg.drucker = (cfg.drucker || []).filter((d) => { const k = String(d.id || '').toLowerCase(); if (ids.has(k)) return false; ids.add(k); return true; }); if (cfg.drucker.length !== vorher) { log(`${vorher - cfg.drucker.length} doppelte(r) Drucker-Eintrag entfernt`); configSchreiben(); } }
 const drucker = (cfg.drucker || []).map((d) => (d.typ === 'moonraker' ? new Moonraker(d) : new Bambu(d)));
 let zuschauer = false, letzterText = '', letzteVoll = 0, letzterPing = 0, eilig = false;
 let filamentFaellig = 0, filamentFehler = '';

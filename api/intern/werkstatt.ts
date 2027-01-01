@@ -281,7 +281,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       ...(konto && /^\d+\.\d+\.\d+$/.test(version) && neuerAls(version, '2.0.99') ? { bambu: { token: konto.token }, auftraege: ((await r.get<Auftrag[]>(AUFTRAEGE)) || []).slice(0, 25) } : {}),
     });
     if (b.nurPing === true) { await r.set(LIVE, { ...((await r.get<Record<string, unknown>>(LIVE)) || {}), version }, { keepTtl: true }); return res.json(await antworten()); }
-    const neu = (Array.isArray(b.drucker) ? b.drucker.slice(0, 12) : []).map((d) => bereinigen(d as Record<string, unknown>)).filter(Boolean) as Live[];
+    const neu = (Array.isArray(b.drucker) ? b.drucker.slice(0, 12) : []).map((d) => bereinigen(d as Record<string, unknown>)).filter(Boolean).filter((d, i, l) => l.findIndex((x) => x!.id === d!.id) === i) as Live[];
     const alt = ((await r.get<{ drucker?: Live[] }>(LIVE))?.drucker) || [];
     if (Array.isArray(b.befehle) && b.befehle.length) {
       const alt = (await r.get<Record<string, unknown>[]>(BEFEHL_ERG)) || [];
