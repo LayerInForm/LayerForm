@@ -300,7 +300,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       if (am && am <= tagIso()) am = '';
       const o: Offen = { typ: 'mail', auftrag: id, name: String(a.name || ''), an, betreff, text, vorlage, am: am || undefined, angelegt: new Date().toISOString() };
       await r.set(OFFEN, o, { ex: 300 });
-      return res.json({ ok: true, bestaetigung: true, frage: `${am ? `Am ${datum(am)} ` : 'Jetzt '}die E-Mail „${betreff}“ an ${a.name || an} (${an}) senden?`, vorschau: { an, betreff, text, am: am || null } });
+      return res.json({ ok: true, bestaetigung: true, name: String(a.name || an), frage: `${am ? `Am ${datum(am)} ` : 'Jetzt '}die E-Mail „${betreff}“ an ${a.name || an} (${an}) senden?`, vorschau: { an, betreff, text, am: am || null } });
     }
     if (aktion === 'bestaetigen' || aktion === 'verwerfen') {
       const o = await r.get<Offen>(OFFEN); await r.del(OFFEN);
