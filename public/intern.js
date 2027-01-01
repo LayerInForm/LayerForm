@@ -264,6 +264,7 @@ $('menu').onclick = async (e) => {
         toast(`${r.verknuepft} Aufträge verknüpft, ${r.neu} neue Kunden angelegt.`);
         break;
       }
+      case 'jarvis': await jarvisDialog(); break;
       case 'export': await exportData(); break;
       case 'import': $('importFile').click(); break;
       case 'logout': await api('/api/intern/login', { op: 'abmelden' }); location.reload(); break;
@@ -780,7 +781,7 @@ function openDialog(d) {
   const show = () => { if (!history.state?.dlg) history.pushState({ dlg: 1 }, ''); if (!d.open) d.showModal(); };
   if (backPending) afterBack = show; else show();
 }
-['auftragDlg', 'kundeDlg', 'editDlg', 'drDlg', 'firmaDlg'].forEach((id) => $(id).addEventListener('close', () => {
+['auftragDlg', 'kundeDlg', 'editDlg', 'drDlg', 'firmaDlg', 'jarvisDlg'].forEach((id) => $(id).addEventListener('close', () => {
   if (id === 'auftragDlg') { openId = null; aDirty = false; }
   if (id === 'kundeDlg') openKundeId = null;
   if (id === 'editDlg') edit = null;
@@ -1360,6 +1361,48 @@ $('firmaBox').addEventListener('submit', async (e) => {
   try { await put('meta', 'firma', d); $('firmaDlg').close(); toast('Firmendaten gespeichert'); if ($('auftragDlg').open && openId) refreshAuftrag(); } catch (err) { toast(errMsg(err), true); }
 });
 
+
+/* ===================== Sprachassistent (Jarvis) ===================== */
+const JV = '/api/intern/jarvis';
+let jvSchluessel = '';
+async function jarvisDialog() {
+  const box = $('jarvisBox');
+  box.innerHTML = `<div class="dlg-head"><div class="ttl"><h2>Sprachassistent Jarvis</h2><p>Zugang für deinen Echo Dot über Home Assistant</p></div><button class="icon-btn" data-a="close" aria-label="Schließen">${ICON.x}</button></div><div class="dlg-body"><p class="empty">Wird geladen …</p></div>`;
+  openDialog($('jarvisDlg'));
+  try {
+    const [s, g] = await Promise.all([apiGet(JV + '?was=schluessel'), apiGet(JV + '?was=geplant')]);
+    jarvisRender(s, g.geplant || []);
+  } catch (e) { box.querySelector('.dlg-body').innerHTML = `<p class="warn-t">${esc(errMsg(e))}</p>`; }
+}
+function jarvisRender(s, geplant) {
+  const box = $('jarvisBox');
+  box.querySelector('.dlg-body').innerHTML = `
+    <div class="jv-status"><span class="chip ${s.verbunden ? 'ok' : ''}">${s.verbunden ? 'Schlüssel eingerichtet' : 'Noch nicht verbunden'}</span>${s.zuletzt ? `<span class="note">Zuletzt benutzt ${esc(dmyhm(s.zuletzt))}</span>` : ''}</div>
+    ${jvSchluessel ? `<div class="jv-schluessel"><b>Dein neuer Schlüssel</b><p class="note">Wird nur jetzt angezeigt. Auf dem Server einmal einrichten:</p>
+      <pre>echo 'LF_JARVIS_SCHLUESSEL=${esc(jvSchluessel)}' > ~/.jarvis/crm.env
+chmod 600 ~/.jarvis/crm.env</pre><div class="actions"><button class="btn sm" data-a="jvKopieren">Befehl kopieren</button></div></div>` : ''}
+    <p class="note">Jarvis kann damit: Tagesüberblick vorlesen, Aufträge finden, Status setzen, Aufgaben und Notizen anlegen und Kunden-Mails aus deinen Vorlagen senden oder für später planen. Jede Mail an einen Kunden fragt vorher nach deinem „Ja“.</p>
+    <div class="actions"><button class="btn ${s.verbunden ? 'ghost' : ''} sm" data-a="jvNeu">${s.verbunden ? 'Neuen Schlüssel erzeugen' : 'Schlüssel erzeugen'}</button>${s.verbunden ? '<button class="btn ghost danger sm" data-a="jvTrennen">Verbindung trennen</button>' : ''}</div>
+    <h3 class="jv-h">Geplante Mails</h3>
+    ${geplant.length ? `<div class="rows">${geplant.map((g) => `<div class="row"><span class="main"><b>${esc(g.betreff)}</b><small>${esc(g.name || g.an)} · am ${esc(dmy(g.am))}${g.fehler ? ` · ${esc(g.fehler)}` : ''}</small></span><span class="side"><button class="btn ghost sm" data-a="jvStopp" data-id="${esc(g.id)}">Nicht senden</button></span></div>`).join('')}</div>` : '<p class="note">Keine geplanten Mails.</p>'}`;
+}
+$('jarvisBox').addEventListener('click', async (e) => {
+  const a = e.target.closest('[data-a]')?.dataset.a; if (!a) return;
+  try {
+    if (a === 'close') { $('jarvisDlg').close(); return; }
+    if (a === 'jvKopieren') { if (await copyText(`echo 'LF_JARVIS_SCHLUESSEL=${jvSchluessel}' > ~/.jarvis/crm.env && chmod 600 ~/.jarvis/crm.env`)) toast('Kopiert. Auf dem Server einfügen.'); return; }
+    if (a === 'jvNeu') {
+      const s0 = await apiGet(JV + '?was=schluessel');
+      if (s0.verbunden && !confirm('Neuen Schlüssel erzeugen? Der alte funktioniert dann nicht mehr, Jarvis braucht den neuen.')) return;
+      jvSchluessel = (await api(JV, { aktion: 'schluesselNeu' })).schluessel;
+    }
+    if (a === 'jvTrennen') { if (!confirm('Jarvis vom CRM trennen?')) return; await api(JV, { aktion: 'schluesselLoeschen' }); jvSchluessel = ''; }
+    if (a === 'jvStopp') { const r = await api(JV, { aktion: 'geplantLoeschen', id: e.target.closest('[data-id]').dataset.id }); toast(r.text || 'Gestoppt'); }
+    const [s, g] = await Promise.all([apiGet(JV + '?was=schluessel'), apiGet(JV + '?was=geplant')]);
+    jarvisRender(s, g.geplant || []);
+  } catch (err) { toast(errMsg(err), true); }
+});
+$('jarvisDlg').addEventListener('close', () => { jvSchluessel = ''; });
 /* ===================== Kunde (Kundenkarte) ===================== */
 let openKundeId = null;
 function openKunde(id) {

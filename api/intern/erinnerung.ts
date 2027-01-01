@@ -3,6 +3,7 @@ import { Resend } from 'resend';
 import { timingSafeEqual } from 'node:crypto';
 import { db } from '../_lib/intern.js';
 import { alle, dauerauftraegeAusfuehren } from '../_lib/crm.js';
+import { geplanteMailsSenden } from '../_lib/geplant.js';
 
 /**
  * Tägliche Erinnerung (Vercel Cron, siehe vercel.json): fällige Aufgaben, Wiedervorlagen und offene Schritte per E-Mail.
@@ -33,6 +34,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   const heute = tag();
   let neueDauer: string[] = [];
   try { neueDauer = await dauerauftraegeAusfuehren(r, heute); } catch (e) { console.error('Daueraufträge', e instanceof Error ? e.message : e); }
+  let geplant: { name: string; betreff: string; fehler?: string }[] = [];
+  try { geplant = await geplanteMailsSenden(r); } catch (e) { console.error('Geplante Mails', e instanceof Error ? e.message : e); }
   const [aufgaben, kunden] = await Promise.all([
     alle<{ titel?: string; faellig?: string; erledigt?: boolean; kundeId?: string }>(r, 'aufgaben'),
     alle<{ name?: string; status?: string; wiedervorlage?: string; naechster?: string; neu?: boolean; anliegen?: string }>(r, 'kunden'),
@@ -49,7 +52,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   const bezahlt: Zeile[] = kunden.filter((k) => k.status === 'bezahlt').map((k) => ({ text: 'Druck starten', sub: wer(k) }));
   const versand: Zeile[] = kunden.filter((k) => k.status === 'versandbereit').map((k) => ({ text: 'Versenden', sub: wer(k) }));
 
-  const gruppen: [string, Zeile[]][] = [['Daueraufträge – heute erstellt', dauer], ['Fällige Aufgaben', faellig], ['Wiedervorlagen', wv], ['Neue Anfragen', neu], ['Antworten von Kunden', antworten], ['Bezahlt, Druck starten', bezahlt], ['Versandbereit', versand]];
+  const gepl: Zeile[] = geplant.map((g) => ({ text: g.fehler ? `Nicht gesendet: ${g.betreff}` : `Gesendet: ${g.betreff}`, sub: [g.name, g.fehler].filter(Boolean).join(' · ') }));
+  const gruppen: [string, Zeile[]][] = [['Geplante Mails', gepl], ['Daueraufträge – heute erstellt', dauer], ['Fällige Aufgaben', faellig], ['Wiedervorlagen', wv], ['Neue Anfragen', neu], ['Antworten von Kunden', antworten], ['Bezahlt, Druck starten', bezahlt], ['Versandbereit', versand]];
   const voll = gruppen.filter(([, l]) => l.length);
   const anzahl = voll.reduce((s, [, l]) => s + l.length, 0);
   if (!anzahl) return res.json({ ok: true, gesendet: false });

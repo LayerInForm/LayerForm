@@ -1,0 +1,128 @@
+#!/usr/bin/env python3
+"""lf – LayerForm-CRM für den Sprachassistenten Jarvis (nur Python-Standardbibliothek).
+
+Schlüssel: LF_JARVIS_SCHLUESSEL in ~/.jarvis/crm.env (im CRM unter Menü → Sprachassistent erzeugen).
+
+  lf ueberblick                      Was steht an? (Anfragen, Aufgaben, Aufträge, Rechnungen, Druckplan)
+  lf drucker                         Status der vier Drucker
+  lf suche TEXT                      Auftrag finden (Name, Firma, Anliegen)
+  lf auftrag ID                      Details zu einem Auftrag
+  lf vorlagen                        E-Mail-Vorlagen
+  lf aufgaben                        offene Aufgaben
+  lf geplant                         geplante Mails
+  lf mail ID --vorlage V [--in-tagen N | --am JJJJ-MM-TT] [--feld Name=Wert] [--zusatz TEXT]
+  lf mail ID --text TEXT [--betreff B] [--in-tagen N]
+                                     legt einen Entwurf an; gesendet wird erst nach  lf ja
+  lf ja | lf nein                    wartenden Entwurf senden/planen oder verwerfen
+  lf status ID STATUS                anfrage|angebot|rechnung|bezahlt|druck|versandbereit|abgeschlossen|abgesagt
+  lf aufgabe TITEL [--in-tagen N] [--auftrag ID]
+  lf notiz ID TEXT
+  lf stopp GEPLANT_ID                geplante Mail nicht senden
+"""
+import argparse, json, os, sys, urllib.error, urllib.parse, urllib.request
+
+URL = os.environ.get('LF_CRM_URL', 'https://www.layer-form.de/api/intern/jarvis')
+
+def schluessel():
+    k = os.environ.get('LF_JARVIS_SCHLUESSEL', '')
+    if not k:
+        pfad = os.path.expanduser('~/.jarvis/crm.env')
+        try:
+            for z in open(pfad, encoding='utf-8'):
+                if z.startswith('LF_JARVIS_SCHLUESSEL='):
+                    k = z.split('=', 1)[1].strip().strip('"\'')
+        except OSError:
+            pass
+    if not k:
+        sys.exit('Kein CRM-Schlüssel. Im CRM unter Menü → Sprachassistent einen Schlüssel erzeugen und in ~/.jarvis/crm.env eintragen.')
+    return k
+
+def anfrage(methode, params=None, daten=None):
+    url = URL + ('?' + urllib.parse.urlencode(params) if params else '')
+    body = json.dumps(daten).encode() if daten is not None else None
+    req = urllib.request.Request(url, data=body, method=methode, headers={'Authorization': 'Bearer ' + schluessel(), 'Content-Type': 'application/json', 'User-Agent': 'lf-jarvis/1'})
+    try:
+        with urllib.request.urlopen(req, timeout=30) as r:
+            return json.loads(r.read().decode() or '{}')
+    except urllib.error.HTTPError as e:
+        try:
+            j = json.loads(e.read().decode())
+        except Exception:
+            j = {}
+        if e.code == 401:
+            sys.exit('Der CRM-Schlüssel ist ungültig. Im CRM einen neuen erzeugen.')
+        if j.get('fehlt'):
+            print('FEHLT: ' + ', '.join(j['fehlt']) + '. ' + j.get('fehler', ''))
+            sys.exit(2)
+        sys.exit(j.get('fehler') or j.get('error') or f'CRM-Fehler {e.code}')
+    except urllib.error.URLError as e:
+        sys.exit(f'CRM nicht erreichbar: {e.reason}')
+
+def zeig(j):
+    if isinstance(j, dict) and set(j) <= {'ok', 'text'} and 'text' in j:
+        print(j['text'])
+    else:
+        print(json.dumps(j, ensure_ascii=False, indent=1))
+
+def main():
+    p = argparse.ArgumentParser(prog='lf', description='LayerForm-CRM für Jarvis')
+    s = p.add_subparsers(dest='cmd', required=True)
+    for n in ('ueberblick', 'drucker', 'vorlagen', 'aufgaben', 'geplant', 'ja', 'nein'):
+        s.add_parser(n)
+    x = s.add_parser('suche'); x.add_argument('text', nargs='+')
+    x = s.add_parser('auftrag'); x.add_argument('id')
+    x = s.add_parser('mail'); x.add_argument('id'); x.add_argument('--vorlage'); x.add_argument('--text'); x.add_argument('--betreff')
+    x.add_argument('--in-tagen', type=int); x.add_argument('--am'); x.add_argument('--feld', action='append', default=[]); x.add_argument('--zusatz'); x.add_argument('--an')
+    x = s.add_parser('status'); x.add_argument('id'); x.add_argument('status')
+    x = s.add_parser('aufgabe'); x.add_argument('titel', nargs='+'); x.add_argument('--in-tagen', type=int); x.add_argument('--auftrag')
+    x = s.add_parser('notiz'); x.add_argument('id'); x.add_argument('text', nargs='+')
+    x = s.add_parser('stopp'); x.add_argument('id')
+    a = p.parse_args()
+    c = a.cmd
+    if c == 'ueberblick':
+        j = anfrage('GET', {'was': 'ueberblick'}); print(j.get('text', '')); print('Drucker: ' + j.get('drucker', ''))
+    elif c == 'drucker':
+        print(anfrage('GET', {'was': 'drucker'}).get('text', ''))
+    elif c in ('vorlagen', 'aufgaben', 'geplant'):
+        zeig(anfrage('GET', {'was': c}))
+    elif c == 'suche':
+        t = anfrage('GET', {'was': 'suche', 'q': ' '.join(a.text)}).get('treffer', [])
+        if not t:
+            print('Kein passender Auftrag gefunden.')
+        for x in t:
+            print(f"{x['id']} | {x['name']} | {x['anliegen']} | {x['status']}" + (f" | als Nächstes: {x['naechster']}" if x.get('naechster') else '') + (f" | {x['email']}" if x.get('email') else ' | keine E-Mail'))
+    elif c == 'auftrag':
+        zeig(anfrage('GET', {'was': 'auftrag', 'id': a.id}))
+    elif c == 'mail':
+        d = {'aktion': 'mail', 'auftrag': a.id}
+        if a.vorlage: d['vorlage'] = a.vorlage
+        if a.text: d['text'] = a.text
+        if a.betreff: d['betreff'] = a.betreff
+        if a.in_tagen: d['inTagen'] = a.in_tagen
+        if a.am: d['am'] = a.am
+        if a.zusatz: d['zusatz'] = a.zusatz
+        if a.an: d['an'] = a.an
+        if a.feld: d['felder'] = dict(f.split('=', 1) for f in a.feld if '=' in f)
+        j = anfrage('POST', daten=d)
+        if j.get('ok') is False:
+            sys.exit(j.get('fehler', 'Nicht möglich'))
+        print('BESTÄTIGUNG NÖTIG: ' + j.get('frage', ''))
+        v = j.get('vorschau') or {}
+        print('--- Vorschau ---\nBetreff: ' + v.get('betreff', '') + '\n' + v.get('text', ''))
+        print('--- Erst nach einem klaren Ja:  lf ja  (sonst  lf nein) ---')
+    elif c in ('ja', 'nein'):
+        zeig(anfrage('POST', daten={'aktion': 'bestaetigen' if c == 'ja' else 'verwerfen'}))
+    elif c == 'status':
+        zeig(anfrage('POST', daten={'aktion': 'status', 'auftrag': a.id, 'status': a.status}))
+    elif c == 'aufgabe':
+        d = {'aktion': 'aufgabe', 'titel': ' '.join(a.titel)}
+        if a.in_tagen is not None: d['inTagen'] = a.in_tagen
+        if a.auftrag: d['auftrag'] = a.auftrag
+        zeig(anfrage('POST', daten=d))
+    elif c == 'notiz':
+        zeig(anfrage('POST', daten={'aktion': 'notiz', 'auftrag': a.id, 'text': ' '.join(a.text)}))
+    elif c == 'stopp':
+        zeig(anfrage('POST', daten={'aktion': 'geplantLoeschen', 'id': a.id}))
+
+if __name__ == '__main__':
+    main()

@@ -456,6 +456,11 @@ dialog.wide{width:min(1040px,calc(100% - 24px));height:min(860px,calc(100dvh - 2
 .save-row input{flex:1;min-width:0;height:46px;border-radius:999px;border:1px solid rgba(17,28,46,0.12);background:#FFFFFF;color:var(--fg);padding:0 16px;font-size:16px;outline:none}
 .linkbtn{background:none;border:0;color:var(--muted);font-weight:600;font-size:.88rem;text-decoration:underline;text-underline-offset:4px;align-self:flex-start;padding:4px 0}
 
+/* Sprachassistent */
+.jv-status{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.jv-schluessel{background:var(--deep);border-radius:14px;padding:14px;margin-bottom:12px;display:flex;flex-direction:column;gap:6px}
+.jv-schluessel pre{background:#0E1626;color:#E6EAF0;border-radius:10px;padding:10px 12px;font-size:.8rem;white-space:pre-wrap;word-break:break-all;margin:0}
+.jv-h{font-size:.95rem;font-weight:600;margin:18px 0 6px}
 /* Rechnungen */
 .re-hinweis{background:linear-gradient(140deg,var(--deep),var(--surface) 80%);border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:6px;box-shadow:inset 0 0 0 1px var(--line);margin-bottom:14px}
 .re-hinweis b{font-weight:600}.re-hinweis p{color:var(--muted);font-size:.9rem}
@@ -625,6 +630,7 @@ dialog.wide{width:min(1040px,calc(100% - 24px));height:min(860px,calc(100dvh - 2
       <div class="menu" id="menu" hidden>
         <button data-m="sync">Jetzt aktualisieren</button>
         <button data-m="kundenstamm">Kundenstamm aus Aufträgen aufbauen</button>
+        <button data-m="jarvis">Sprachassistent (Jarvis)</button>
         <button data-m="export">Daten sichern (Export)</button>
         <button data-m="import">Daten importieren</button>
         <button data-m="logout">Abmelden</button>
@@ -651,6 +657,7 @@ dialog.wide{width:min(1040px,calc(100% - 24px));height:min(860px,calc(100dvh - 2
 <dialog id="auftragDlg" class="wide" aria-labelledby="aTitle"><div class="dlg" id="auftragBox"></div></dialog>
 <dialog id="kundeDlg" class="wide" aria-labelledby="kTitle"><div class="dlg" id="kundeBox"></div></dialog>
 <dialog id="editDlg" class="wide" aria-label="Bearbeiten"><div class="dlg" id="editBox"></div></dialog>
+<dialog id="jarvisDlg" aria-label="Sprachassistent"><div class="dlg" id="jarvisBox"></div></dialog>
 <dialog id="firmaDlg" class="wide" aria-label="Firmendaten"><div class="dlg" id="firmaBox"></div></dialog>
 <dialog id="drDlg" class="wide" aria-label="Drucker"><div class="dlg" id="drBox"></div></dialog>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
